@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "mode": "strict",
+  "enabled": false,
+  "listen": "192.0.2.15",
+  "port": 3389,
+  "sources": ["198.51.100.0/28"],
+  "authorization_group": "remote-desktop@example.test",
+  "hostname": "rdp.example.test",
+  "certificate": "/etc/omarchy-enterprise/rdp/server.pem",
+  "key": "/etc/omarchy-enterprise/rdp/server-key.pem"
+}

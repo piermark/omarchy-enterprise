@@ -13,6 +13,7 @@ from pathlib import Path
 from . import ad_diagnostics, directory, graphical, lab, operations, policy, profiles, provision, session, windows, windows_storage, wizard
 from . import __version__
 from . import bookmarks, deployment, pilot_desktop, pilot_publication, pilot_session, remote_desktop
+from . import services_apply
 from . import diagnostics as host_diagnostics, installation, legacy_review, migration
 from . import phase11_cli
 from . import operational_cli
@@ -128,17 +129,51 @@ def report_checks(checks):
     return 0 if all(checks.values()) else 1
 
 
+def rdp_status(*, sessions=False):
+    """Readable Remote Desktop service status for the terminal and the Omarchy menu."""
+    from . import diagnostics as host
+    report = host.inbound_rdp(runtime=True)
+    if report["product_capability"] != "AVAILABLE":
+        print("Remote Desktop: the omarchy-enterprise-rdp package is not installed.")
+        return 1
+    live = services_apply.status(services_apply.Host())
+    print(f"Remote Desktop service (oe-rdp): {live['active']}, start at boot: {live['enabled']}")
+    print("Authentication: Kerberos (NLA) with the domain computer account; NTLM refused")
+    document = live.get("document")
+    if document:
+        mode = "multisession (like Windows Server RDS)" if document["session_mode"] == "multisession" \
+            else "workstation (like Windows 11 Pro)"
+        print(f"Mode: {mode}")
+        print(f"Allowed AD groups: {', '.join(document['allowed_groups'])}")
+        print(f"One session per user: {'yes' if document['single_session_per_user'] else 'no'}")
+        print(f"Maximum sessions: {document['max_sessions']}, disconnected timeout: "
+              f"{document['disconnected_timeout_minutes']} min, idle timeout: "
+              f"{document.get('idle_timeout_minutes', 0) or 'never'}"
+              f"{' min' if document.get('idle_timeout_minutes') else ''}")
+        print(f"Per-session limits: memory {document['session_memory_max']}, CPU {document['session_cpu_quota']}, "
+              f"processes {document['session_tasks_max']}")
+    else:
+        print("Settings: not configured — run: sudo oe-rdp-setup --allowed-group \"domain users@example.com\"")
+    print(f"Console privacy: {'available' if Path('/usr/lib/oe-rdp/oe-rdp-console-privacy').exists() else 'missing'}")
+    print("Change settings: Omarchy Enterprise Control Center → Remote Desktop")
+    if sessions:
+        print()
+        return subprocess.call(["sudo", "/usr/bin/oe-rdp-sessions", "list"])
+    print("Sessions: sudo oe-rdp-sessions list")
+    return 0
+
+
 def console(store):
     resources = refresh(store, SYSTEM_POLICY)
     with store.locked():
         saved = store.snapshot()["profile.json"]
     profile = json.loads(saved) if saved else {}
     windows_enabled = profile.get("windows", False)
-    print("Omarchy Enterprise\n1. Diagnostics")
+    print("Omarchy Enterprise\n1. Diagnostics\n2. Remote Desktop service and sessions")
     if windows_enabled:
-        print("2. Windows Remote Desktop")
+        print("3. Windows Remote Desktop")
     entries = list(resources.items())
-    first_share = 3 if windows_enabled else 2
+    first_share = 4 if windows_enabled else 3
     for index, (label, _) in enumerate(entries, first_share):
         print(f"{index}. Network share / {label}")
     choice = input("Choose an action or press Enter to exit: ").strip()
@@ -146,7 +181,9 @@ def console(store):
         return 0
     if choice == "1":
         return doctor(store)
-    if windows_enabled and choice == "2":
+    if choice == "2":
+        return rdp_status(sessions=True)
+    if windows_enabled and choice == "3":
         host = input("Windows certificate DNS name: ").strip()
         account = input("Windows account: ").strip()
         return subprocess.call(windows.rdp_command(host, account, 3389))
@@ -237,6 +274,7 @@ def parser():
     result.add_argument("--state-dir", type=Path, default=state / "omarchy-enterprise")
     commands = result.add_subparsers(dest="command", required=True)
     deployment.add_parser(commands)
+    services_apply.add_parser(commands)
     install = commands.add_parser("install")
     install.add_argument("--profile", choices=profiles.PROFILES)
     install.add_argument("--domain")
@@ -274,6 +312,8 @@ def parser():
     phase11_cli.add_arguments(commands.add_parser("phase11", help="synthetic deployment and administration"))
     operational_cli.arguments(commands.add_parser("operational", help="real operating-system integration"))
     commands.add_parser("console")
+    rdp = commands.add_parser("rdp-status", help="Remote Desktop service status (and sessions with --sessions)")
+    rdp.add_argument("--sessions", action="store_true", help="also list sessions (asks for sudo)")
     commands.add_parser("desktop").add_argument("--zenity", action="store_true")
     commands.add_parser("inventory")
     commands.add_parser("updates")
@@ -325,7 +365,7 @@ def parser():
         step = image_actions.add_parser(action)
         step.add_argument("--yes", action="store_true")
         if action == "remove":
-            step.add_argument("--component", choices=("all", *provision.REMOVABLE), default="all")
+            step.add_argument("--component", choices=("all", *provision.REMOVABLE, "remote-desktop"), default="all")
         if action == "recover":
             step.add_argument("--abort", action="store_true")
     gui = commands.add_parser("provision-wizard")
@@ -346,7 +386,14 @@ def parser():
     commands.add_parser("windows-connect")
     remote = commands.add_parser("remote-desktop", help="inspect Remote Desktop prerequisites and review policy offline")
     remote.add_argument("--policy", type=Path, help="review an explicit policy without activating it")
-    remote.add_argument("--acknowledge-delegation", action="store_true", help=remote_desktop.DELEGATION_WARNING)
+    review = remote.add_mutually_exclusive_group()
+    review.add_argument("--acknowledge-delegation", action="store_true", help=remote_desktop.DELEGATION_WARNING)
+    review.add_argument("--deployment-plan", action="store_true", help="render a nondeploying service and firewall plan")
+    review.add_argument("--graphics-toml", action="store_true", help="render managed headless lab graphics settings")
+    review.add_argument("--migrate-policy", action="store_true", help="write a migrated review policy to standard output")
+    review.add_argument("--require-ready", action="store_true", help="exit unsuccessfully when production is blocked")
+    remote.add_argument("--check-port", action="store_true", help="include a read-only TCP listener conflict check")
+    remote.add_argument("--tls-directory", type=Path, help="inspect a private workstation TLS store offline")
     windows_actions = commands.add_parser("windows-lifecycle")
     windows_actions.add_argument("action", choices=("start", "stop", "restart", "status", "settings"))
     resource_actions = commands.add_parser("file-servers")
@@ -396,7 +443,12 @@ def provision_image(args):
         print(serialize(detection), end="")
         if detection["review_only"]:
             raise ValueError("Existing unmanaged integration requires review. Choose a clean staging directory.")
-        reviewed_history = (target.history(),)
+        history = target.history()
+        reviewed_history = (history,)
+        previous_profile = json.loads(history["after"]["profile.json"] or "{}") if history else {}
+        rdp_policy = previous_profile.get("remote_desktop") if previous_profile.get("profile") == args.profile else None
+        if args.rdp_policy:
+            rdp_policy = policy.load_file(args.rdp_policy.absolute())
         files = provision.render(args.profile, domain=args.domain, workgroup=args.workgroup,
                                  users=args.users, admins=args.admins, printer=args.printer,
                                  image=args.image, cpu=args.cpu, memory=args.memory, disk=args.disk,
@@ -407,7 +459,7 @@ def provision_image(args):
                                  windows_base=target.root / provision.CONFIG / "windows",
                                  existing_windows=target.windows_settings() if args.image else None,
                                  file_servers=policy.load_file(args.file_servers.absolute()) if args.file_servers else None,
-                                 rdp_policy=policy.load_file(args.rdp_policy.absolute()) if args.rdp_policy else None)
+                                 rdp_policy=rdp_policy)
         changes = target.plan(files)
         rdp_review = json.loads(files["profile.json"]).get("remote_desktop")
         print(wizard.preview(changes, provision.health(args.profile, bool(args.image)), rdp_review), end="")
@@ -475,6 +527,8 @@ def file_server_session(args, *, product=False):
 
 def main():
     args = parser().parse_args()
+    if args.command == "services-apply":
+        return services_apply.main(args)
     if args.command == "deploy":
         try:
             return deployment.execute(args)
@@ -577,13 +631,35 @@ def main():
             from .control_center.launcher import run
             return run(store, SYSTEM_POLICY, lambda: desktop_console(store), force=args.zenity)
         elif args.command == "remote-desktop":
+            if args.check_port and not args.deployment_plan:
+                raise ValueError("--check-port requires --deployment-plan")
             document = policy.load_file(args.policy.absolute()) if args.policy else None
+            if args.tls_directory is not None and (
+                    not isinstance(document, dict) or not document.keys() & {"workstation", "enterprise"}
+                    or args.acknowledge_delegation or args.graphics_toml or args.migrate_policy or args.require_ready):
+                raise ValueError("--tls-directory requires Enterprise RDP policy review")
             if args.acknowledge_delegation:
                 print(remote_desktop.DELEGATION_WARNING, file=sys.stderr)
                 print(serialize(remote_desktop.acknowledge_delegation(document)), end="")
+            elif args.deployment_plan:
+                print(serialize(remote_desktop.deployment_plan(
+                    document, check_port=args.check_port, tls_directory=args.tls_directory)), end="")
+            elif args.graphics_toml:
+                from . import hypr_rdp
+                candidate = remote_desktop.validate(document)
+                if candidate["backend"] != hypr_rdp.BACKEND:
+                    raise ValueError("Managed graphics export requires a hypr-rdp policy")
+                print(hypr_rdp.managed_toml(candidate["hypr_rdp"]), end="")
+            elif args.migrate_policy:
+                print(serialize(remote_desktop.migrate(document)), end="")
+            elif args.require_ready:
+                candidate = remote_desktop.validate(document) if args.policy else remote_desktop.defaults()
+                readiness = remote_desktop.production_readiness(candidate)
+                print(serialize(readiness), end="")
+                return 0 if readiness["ready"] else 1
             else:
                 candidate = remote_desktop.validate(document) if args.policy else None
-                print(serialize(remote_desktop.diagnostics(candidate)), end="")
+                print(serialize(remote_desktop.diagnostics(candidate, tls_directory=args.tls_directory)), end="")
         elif args.command == "inventory":
             print(serialize(operations.inventory()), end="")
         elif args.command == "updates":
@@ -610,8 +686,7 @@ def main():
         elif args.command == "lab-provision":
             inputs = ((args.domain, args.workgroup, args.users, args.admins)
                       if args.lab_action == "apply" else ())
-            changed = lab.run(args.lab_action, args.root, inputs, abort=getattr(args, "abort", False), expected_history=reviewed_history,
-                                 component=getattr(args, "component", "all"))
+            changed = lab.run(args.lab_action, args.root, inputs, abort=getattr(args, "abort", False))
             if not changed:
                 print("No pending transaction or rollback.")
         elif args.command == "provision-image":
@@ -635,6 +710,8 @@ def main():
                                        product=args.command == "desktop-integration")
         elif args.command == "pilot-session":
             return file_server_session(args)
+        elif args.command == "rdp-status":
+            return rdp_status(sessions=args.sessions)
         elif args.command == "console":
             return console(store)
         elif args.command == "windows-plan":

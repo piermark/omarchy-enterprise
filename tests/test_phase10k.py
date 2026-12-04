@@ -195,10 +195,22 @@ class DiagnosticTests(unittest.TestCase):
         for policy, expected in ((None, "NOT TESTED"), ({"enabled": False}, "OFF"),
                                  ({"enabled": True}, "ENABLE REQUESTED")):
             with self.subTest(policy=policy):
-                self.assertEqual(diagnostics.inbound_rdp(policy), {
+                self.assertEqual(diagnostics.inbound_rdp(policy, root=self.root), {
                     "product_capability": "DISABLED", "configured_policy": expected,
-                    "qualified_backend": False, "runtime_state": "NOT TESTED",
+                    "qualified_backend": False, "runtime_state": "NOT TESTED", "service_settings": "NOT TESTED",
                 })
+
+    def test_installed_remote_desktop_service_is_reported(self):
+        (self.root / "usr/lib/oe-rdp").mkdir(parents=True)
+        (self.root / "usr/lib/oe-rdp/hypr-rdp").write_text("")
+        report = diagnostics.inbound_rdp(root=self.root)
+        self.assertEqual(report["product_capability"], "AVAILABLE")
+        self.assertEqual(report["service_settings"], "NOT CONFIGURED")
+        self.assertFalse(report["qualified_backend"], "production qualification needs the security review")
+        (self.root / "etc/oe-rdp").mkdir(parents=True)
+        for name in ("oe-rdp.toml", "oe-rdp.env"):
+            (self.root / "etc/oe-rdp" / name).write_text("")
+        self.assertEqual(diagnostics.inbound_rdp(root=self.root)["service_settings"], "CONFIGURED")
 
     def test_sssd_validator_counts_and_missing_unit_states(self):
         success = "Issues identified by validators: 0\nMessages generated during configuration merging: 0\n"

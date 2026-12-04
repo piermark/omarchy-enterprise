@@ -1,0 +1,10 @@
+[Unit]
+Description=Omarchy Enterprise: start the Windows VM container
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=CONTAINER=windows
+EnvironmentFile=-/etc/omarchy-enterprise/windows-vm.conf
+ExecStart=/usr/bin/docker start ${CONTAINER}

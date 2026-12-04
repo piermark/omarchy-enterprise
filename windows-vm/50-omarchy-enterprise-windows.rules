@@ -1,0 +1,11 @@
+// Omarchy Enterprise: any user seated at the workstation (local or domain account) may start or shut down
+// the Windows VM. Only these two units and only the "start" verb; no other Docker or systemd access.
+polkit.addRule(function(action, subject) {
+    if (action.id == "org.freedesktop.systemd1.manage-units" &&
+        (action.lookup("unit") == "omarchy-enterprise-windows-start.service" ||
+         action.lookup("unit") == "omarchy-enterprise-windows-stop.service") &&
+        action.lookup("verb") == "start" &&
+        subject.local && subject.active) {
+        return polkit.Result.YES;
+    }
+});

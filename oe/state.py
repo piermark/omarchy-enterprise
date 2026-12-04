@@ -19,7 +19,7 @@ def sync_directory(path):
         os.close(fd)
 
 
-def read(path, *, private=False):
+def read(path, *, private=False, limit=None):
     try:
         fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except FileNotFoundError:
@@ -34,7 +34,14 @@ def read(path, *, private=False):
             raise ValueError(f"Expected a regular file: {path}")
         if private and (info.st_uid != os.getuid() or info.st_mode & 0o077 or info.st_nlink != 1):
             raise ValueError("The transaction record must be private and user-owned")
-        return stream.read()
+        if limit is None:
+            return stream.read()
+        if info.st_size > limit:
+            raise ValueError("The transaction record exceeds its limit")
+        content = stream.read(limit + 1)
+        if len(content) > limit:
+            raise ValueError("The transaction record exceeds its limit")
+        return content
 
 
 def write(path, content, *, mode=0o600):

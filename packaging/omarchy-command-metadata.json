@@ -1,0 +1,70 @@
+{
+  "omarchy-enterprise": {
+    "summary": "Omarchy Enterprise command line (Control Center with no arguments)",
+    "args": "[command] [options]"
+  },
+  "omarchy-enterprise-windows": {
+    "summary": "Start the Windows VM and sign in with your account",
+    "args": "[--stop | --forget-password]"
+  },
+  "omarchy-enterprise-doctor": {
+    "summary": "Check the Enterprise workstation and print a report"
+  },
+  "omarchy-enterprise-guard": {
+    "summary": "Compare managed configuration with the saved baseline",
+    "args": "<check|list|backup>",
+    "requires-sudo": "true"
+  },
+  "omarchy-enterprise-updates": {
+    "summary": "Check updates, snapshots and configuration after updates",
+    "args": "<action>"
+  },
+  "omarchy-enterprise-printers": {
+    "summary": "List, discover and manage CUPS printers (--help for actions)",
+    "args": "<action>"
+  },
+  "omarchy-enterprise-printer-monitor": {
+    "summary": "Show printer status and supplies over SNMP",
+    "args": "<host>"
+  },
+  "omarchy-enterprise-inventory": {
+    "summary": "Show the hardware and software inventory",
+    "args": "[--json] [--software] [--network]"
+  },
+  "omarchy-enterprise-compliance": {
+    "summary": "Check the workstation against the security baseline",
+    "args": "[--export]"
+  },
+  "omarchy-enterprise-audit": {
+    "summary": "Show audit rules and recent security events",
+    "args": "<action>",
+    "requires-sudo": "true"
+  },
+  "omarchy-enterprise-certificates": {
+    "summary": "List, inspect, install or remove trusted CA certificates",
+    "args": "<action>"
+  },
+  "omarchy-enterprise-policy": {
+    "summary": "Validate, plan and apply the file server policy",
+    "args": "<action>"
+  },
+  "omarchy-enterprise-admin": {
+    "summary": "Administrator deploy, rollback and recovery with approval tokens",
+    "requires-sudo": "true",
+    "hidden": "true"
+  },
+  "omarchy-enterprise-ad-testjoin": {
+    "summary": "Verify the machine trust with the domain",
+    "requires-sudo": "true",
+    "hidden": "true"
+  },
+  "omarchy-enterprise-provision-user": {
+    "summary": "Prepare a directory user at login (used by the login hook)",
+    "hidden": "true"
+  },
+  "omarchy-enterprise-view": {
+    "summary": "Show an Enterprise view in the terminal (used by the menu)",
+    "args": "<action>",
+    "hidden": "true"
+  }
+}

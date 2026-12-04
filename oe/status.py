@@ -81,8 +81,17 @@ def summary(store, source, *, root=Path("/"), which=shutil.which):
         "windows_runtime": host["windows_runtime"],
         "configuration_validation": host["configuration_validation"],
         "functional_acceptance": host["functional_acceptance"],
-        "inbound_rdp": {**remote_desktop.diagnostics(), **diagnostics.inbound_rdp(profile.get("remote_desktop"))},
+        "inbound_rdp": _inbound_rdp(root, profile.get("remote_desktop")),
     }
+
+
+def _inbound_rdp(root, policy):
+    """The installed Remote Desktop service first; the earlier review model only as "review_model"."""
+    service = diagnostics.inbound_rdp(policy, root=root, runtime=root == Path("/"))
+    if service["product_capability"] != "AVAILABLE":
+        return {**remote_desktop.diagnostics(), **service}
+    return {**service, "service": "omarchy-enterprise-rdp (oe-rdp)",
+            "settings": "/etc/oe-rdp/oe-rdp.toml", "review_model": remote_desktop.diagnostics()}
 
 
 def service_status(*, executable="/usr/bin/systemctl", run=subprocess.run):

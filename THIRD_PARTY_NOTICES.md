@@ -11,10 +11,44 @@ developed as reference-host command imports. They are distributed under the
 MIT License by the project owner, Marco Porro, together with their packaged
 adaptations in the [Arch packaging adapter](packaging/build-reference.py).
 
+## hypr-rdp
+
+[rdp_graphics.py](oe/rdp_graphics.py) adapts presentation geometry and pointer
+mapping from [hypr-rdp v0.1.9](https://github.com/munenick/hypr-rdp/blob/952870d42bd33d8da4b4a0497a36f18bb1e06f6b/src/display/geometry.rs).
+
+MIT License
+
+Copyright (c) 2026 munenick
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 ## Separately supplied components
 
+The optional Enterprise lab engine uses hypr-rdp, IronRDP (MIT or Apache-2.0)
+and the Cisco OpenH264 codec (BSD-2-Clause). The native package carries the
+upstream license texts for these components. The
+[pinned dependency inventory](docs/development/rdp-enterprise/RDP_DEPENDENCY_INVENTORY.json)
+records Cargo license declarations and lock entries, including dependencies for
+other targets and tests.
+
 Omarchy, GTK, Libadwaita, PyGObject, Samba, SSSD, Kerberos, CUPS, GVFS,
-Docker and FreeRDP carry their own licenses. CI fetches the GitHub checkout
+Docker, FreeRDP, OpenSSL, OpenH264 and FFmpeg carry their own licenses. CI fetches the GitHub checkout
 action separately. Dockur images and Windows installation media are supplied
 separately under their respective terms. Omarchy Enterprise is not affiliated
 with or endorsed by Omarchy.

@@ -1,0 +1,17 @@
+# /etc/omarchy-enterprise/windows-vm.conf — Windows VM launcher (omarchy-enterprise-windows). Simple KEY=value lines.
+# Docker container of the VM (dockur/windows) and its RDP endpoint (keep it on localhost).
+CONTAINER=windows
+HOST=127.0.0.1
+PORT=3389
+# Window and notification title.
+TITLE=Windows
+# SHA-256 fingerprint of the VM's RDP certificate (recommended). Empty = trust on first use.
+CERT_FINGERPRINT=
+# Optional krb5.conf for FreeRDP (for example to keep domain Kerberos away from the local VM).
+KRB5_CONFIG_FILE=
+# Domain users (user@domain) sign in to the VM with the same account (VM joined to the domain). Any domain.
+DOMAIN_LOGIN=yes
+# Optional NetBIOS domain name: when set the account is sent as NETBIOS\user, otherwise as user@domain.
+DOMAIN_NETBIOS=
+# Seconds to wait for the VM to boot.
+WAIT=240

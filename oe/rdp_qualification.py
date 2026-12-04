@@ -2,10 +2,13 @@
 """Offline evidence and a fail-closed boundary for inbound RDP adapters."""
 
 from dataclasses import dataclass
+from ipaddress import ip_address
 from pathlib import Path
 import re
 import stat
 import subprocess
+
+from .policy import HOST
 
 
 @dataclass(frozen=True)
@@ -136,3 +139,98 @@ def mode_readiness(mode):
         "reasons": ["administratively disabled" if mode == "off" else "authentication mode unqualified"],
         "unverified_requirements": list(required),
     }
+
+
+DOMAIN_ATTESTATIONS = ("domain_membership", "time_synchronized", "kdc_discovery",
+                       "sssd_identity_mapping", "rdp_authorization_policy")
+DNS_LABEL = re.compile(r"[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?")
+OWNER_LABEL = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}")
+
+
+def _check(value):
+    return {True: "PASS_OFFLINE", False: "FAIL", None: "OPERATOR_REQUIRED"}[value]
+
+
+def _dns_name(value, pattern):
+    if not isinstance(value, str) or not pattern.fullmatch(value.removesuffix(".")):
+        raise ValueError("Invalid DNS name in domain metadata")
+    return value.removesuffix(".").lower()
+
+
+def _address_set(entries):
+    if type(entries) is not list or len(entries) > 32:
+        raise ValueError("Invalid DNS address evidence")
+    addresses = set()
+    for entry in entries:
+        if not isinstance(entry, str) or "%" in entry:
+            raise ValueError("Expected unscoped IP addresses")
+        address = ip_address(entry)
+        if address.is_loopback or address.is_unspecified or address.is_multicast or address.is_link_local:
+            raise ValueError("Expected unicast endpoint addresses")
+        addresses.add(address)
+    return addresses
+
+
+def _spn_state(entries, expected_owner):
+    if entries is None:
+        return "OPERATOR_REQUIRED", None
+    if not entries:
+        return "FAIL", "MISSING"
+    if len(entries) > 1:
+        return "FAIL", "DUPLICATE"
+    if expected_owner is None:
+        return "OPERATOR_REQUIRED", None
+    return ("PASS_OFFLINE", None) if entries[0] == expected_owner else ("FAIL", "CONFLICT")
+
+
+def assess_domain_metadata(document):
+    """Check operator-supplied metadata and return only redacted findings."""
+    fields = {"schema", "short_name", "fqdn", "directory_fqdn", "endpoint_addresses", "short_dns",
+              "fqdn_dns", "expected_spn_owner", "spn_owners", *DOMAIN_ATTESTATIONS}
+    if (type(document) is not dict or document.keys() - fields or type(document.get("schema")) is not int
+            or document["schema"] != 1):
+        raise ValueError("Expected versioned domain metadata")
+    checks = {}
+    for name in DOMAIN_ATTESTATIONS:
+        value = document.get(name)
+        if value is not None and type(value) is not bool:
+            raise ValueError("Expected a Boolean or unknown domain attestation")
+        checks[name] = _check(value)
+
+    short, fqdn, directory_fqdn = (
+        _dns_name(document[name], pattern) if name in document else None
+        for name, pattern in (("short_name", DNS_LABEL), ("fqdn", HOST), ("directory_fqdn", HOST))
+    )
+    checks["hostname_consistency"] = _check(
+        fqdn == directory_fqdn and fqdn.partition(".")[0] == short if all((short, fqdn, directory_fqdn)) else None)
+
+    endpoint = _address_set(document["endpoint_addresses"]) if "endpoint_addresses" in document else None
+    for name in ("short_dns", "fqdn_dns"):
+        addresses = _address_set(document[name]) if name in document else None
+        checks[name] = _check(bool(addresses) and addresses <= endpoint
+                              if addresses is not None and endpoint is not None else None)
+
+    expected_owner = document.get("expected_spn_owner")
+    if expected_owner is not None and (not isinstance(expected_owner, str) or not OWNER_LABEL.fullmatch(expected_owner)):
+        raise ValueError("Expected an opaque alias for the approved service owner")
+    spns = document.get("spn_owners", {})
+    if type(spns) is not dict or len(spns) > 2:
+        raise ValueError("Expected exact short-name and FQDN SPN query results")
+    expected = {f"termsrv/{name}" for name in (short, fqdn) if name is not None}
+    normalized = {}
+    for spn, owners in spns.items():
+        key = spn.lower() if isinstance(spn, str) else None
+        if (key not in expected or key in normalized or type(owners) is not list or len(owners) > 32
+                or any(not isinstance(owner, str) or not OWNER_LABEL.fullmatch(owner) for owner in owners)):
+            raise ValueError("Invalid exact SPN query evidence")
+        normalized[key] = owners
+    spn_findings = {}
+    for label, name in (("short_spn", short), ("fqdn_spn", fqdn)):
+        checks[label], finding = _spn_state(normalized.get(f"termsrv/{name}"), expected_owner)
+        if finding:
+            spn_findings[label] = finding
+
+    statuses = set(checks.values())
+    status = ("FAIL" if "FAIL" in statuses else
+              "OPERATOR_REQUIRED" if "OPERATOR_REQUIRED" in statuses else "PASS_OFFLINE")
+    return {"status": status, "checks": checks, "spn_findings": spn_findings}

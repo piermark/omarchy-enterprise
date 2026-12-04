@@ -1,0 +1,9 @@
+[Desktop Entry]
+Name=Windows
+Comment=Windows virtual machine
+Exec=uwsm app -- omarchy-enterprise-windows
+Icon=windows
+TryExec=docker
+Terminal=false
+Type=Application
+Categories=System;Emulator;

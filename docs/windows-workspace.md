@@ -13,3 +13,11 @@ were exercised on the reference workstation. The loopback connection path and
 guest network isolation still need acceptance.
 Inbound RDP to the Omarchy workstation remains a [roadmap item](../ROADMAP.md).
 See [Windows workspace administration](administration.md#windows-workspace).
+
+## Inbound connections to Omarchy
+
+The experimental native RDP lab targets standard Microsoft Remote Desktop
+Connection and an independent Hyprland session. Its one-shot supervised TCP
+port is 13389. Authenticated mstsc acceptance remains pending. The planned
+production port is 3389. Inbound activation is disabled in the default policy.
+See the [administrative review](administration.md#inbound-remote-desktop-review).

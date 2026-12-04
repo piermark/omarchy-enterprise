@@ -1,0 +1,23 @@
+# Phase 18B headless Hyprland
+
+## Public evidence
+
+Tim Sonner's public [GitHub profile](https://github.com/timsonner?tab=repositories), [gist index](https://gist.github.com/timsonner), and indexed searches did not establish the proposed Aquamarine patch, GPU-less Hyprland compositor startup, or a Hyprland RDP container. The public [agent-skills repository](https://github.com/timsonner/agent-skills/tree/2e67989ab64a08b97a81e1e55488a9f31d4fba4e) has no verified release for this review. Its README describes a local Hyprland automation skill, a Podman skill, headless GNOME/Plasma RDP notes, and separate desktop images. Individual skill front matter carries license declarations, and the repository has no umbrella LICENSE. Request the exact public fork/ref and gist IDs plus license and build metadata to review the claimed experiments. No scripts from the repository were executed.
+
+Hyprland's compositor registers an Aquamarine headless backend alongside DRM and Wayland choices. Output creation and renderer initialization are separate requirements. A virtual output inside a running session proves neither software-only bootstrap nor an independent desktop. Compatibility depends on pinned Hyprland/Aquamarine ABI, available Wayland protocols, Mesa/EGL and device permissions, and Omarchy's chosen startup/configuration. Inspect the paired build and allocator path before attempting software-only startup. [Hyprland compositor source](https://github.com/hyprwm/Hyprland/blob/main/src/Compositor.cpp) · [Aquamarine](https://github.com/hyprwm/aquamarine)
+
+| Architecture | Rendering/resources hypothesis | Isolation and maintenance | License boundary |
+| --- | --- | --- | --- |
+| A. Native per-user Hyprland | Physical seat/display path where present. One compositor and desktop stack per user. | Unix UID, logind and device allocation. Review contention with local seat. | Hyprland/Aquamarine BSD-3-Clause |
+| B. Headless Hyprland with GPU | Render node and working EGL required. Measure per-session graphics memory and CPU. | Separate compositor and runtime, GPU remains shared. Use upstream node selection and pinned ABI. | BSD-3-Clause plus driver and encoder terms |
+| C. Headless Hyprland with software rendering | CPU renderer may increase CPU and RAM under movement. Device-free bootstrap unverified. | Fewer hardware dependencies if supported. Avoid downstream allocator forks. | BSD-3-Clause plus Mesa/component terms |
+| D. Rootless container | Namespace and runtime overhead. Render-node passthrough or compatible software backend required. | Docker/Podman lifecycle and rootless UID maps need review. Avoid host credentials, sockets, display, devices and mounts except explicit grants. Container separation alone gives limited protection from shared kernel/device risks. | Audit base image and all packages |
+| E. Waydesk | Per-user compositor and encoder, advertised hardware encoding. Measure independently. | Persistent reconnect architecture available for comparison. Qualify its privileged broker and compositor pair. | AGPL-3.0-or-later |
+
+Memory usage, frame rate and GPU requirements beyond the above dependencies remain unmeasured. A future bounded test should compare idle and active proportional set size, CPU time, GPU memory, frame delivery and cleanup across one and two synthetic sessions.
+
+## Local blocker and test plan
+
+A sanitized version probe aborted because Hyprland requires an XDG runtime directory even for that invocation. Bubblewrap then refused to create its network isolation context with a NETLINK_ROUTE permission error. The compositor proof of concept stopped at that boundary. No compositor was launched and no RDP service was started.
+
+In a separately authorized environment, first verify an isolated unprivileged sandbox with private mount, PID and network namespaces. Pass only a minimal read-only binary/library root, scratch home/context/runtime with owner-only permissions, and a pinned minimal compositor configuration with startup hooks, autostart, and XWayland disabled. Keep the physical seat, real home, host display and bus sockets unavailable. Verify the supported command line against the pinned binary. Start with a strict deadline and no device passthrough, and record renderer selection and clean failure if EGL is unavailable. For the GPU variant, use an explicitly qualified render node with no direct seat access. Paint and capture one small synthetic SHM surface through private Unix sockets, verify a known frame, confirm no network listener, then terminate only sandbox children and remove their scratch paths. Do not start RDP for this rendering test.

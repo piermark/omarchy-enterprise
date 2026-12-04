@@ -1,0 +1,17 @@
+{
+  "repository": "https://github.com/Devolutions/IronRDP.git",
+  "default": "baseline",
+  "license_mit_blob": "31aa79387f27e730e33d871925e152e35e428031",
+  "license_apache_blob": "d645695673349e3947e8e5ae42332d0ac3164cd7",
+  "toolchain_blob": "32c68eec103879a45b8d7656083ef1906ca5889f",
+  "pins": {
+    "baseline": {
+      "revision": "bc64e60220bf0479e91fa24e3d4e1e9521d84182",
+      "lock_blob": "cbeccfd43d15298cdfbc01b8ce488d4c22d6af41"
+    },
+    "candidate": {
+      "revision": "a6ed971711d392f3446d7bae2b634e24577c2c12",
+      "lock_blob": "bb05ca214632e411ab151550ee107d24f5a5947a"
+    }
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "production_readiness": "BLOCKED",
+  "laboratory_readiness": "BLOCKED",
+  "live_mstsc_acceptance": "NOT_TESTED",
+  "ports": {"production": 3389, "laboratory": 13389},
+  "reference": {
+    "release": "v0.1.9",
+    "revision": "952870d42bd33d8da4b4a0497a36f18bb1e06f6b",
+    "executable_sha256": "2ecee3b4596666e4dd1e3dca793587d2f24ce2d51b90c9d4d907e716ddc9fd66",
+    "existing_build": "PASS_BUILD",
+    "phase25_source_and_executable_verification": "PASS_OFFLINE"
+  },
+  "diagnosis": {
+    "tcp": {"status": "PASS_LIVE", "scope": "Prior operator-observed TCP reachability only"},
+    "rdp_security_negotiation": {
+      "status": "FAIL",
+      "evidence": "First connection reached CredSSP. Later SSL-only offer was rejected by the NLA requirement."
+    },
+    "tls_certificate_identity": "NOT_TESTED",
+    "windows_peer_trust": "NOT_TESTED",
+    "credssp": {"status": "FAIL", "evidence": "UnexpectedEof in accept_credssp", "root_cause_confirmed": false},
+    "credential_validation": "NOT_TESTED",
+    "rdp_activation": "NOT_TESTED",
+    "desktop_activation": "NOT_TESTED",
+    "missing_evidence": ["Correlated Windows client events", "Presented leaf identity and Windows verification",
+                         "Selected NLA protocol and typed authentication result", "RDP activation and interactive desktop evidence"]
+  },
+  "tls_integration": {
+    "status": "PASS_OFFLINE",
+    "upstream_configuration": ["cert", "key"],
+    "automatic_lifecycle": "PASS_OFFLINE",
+    "enterprise_pki_provisioning": "PASS_OFFLINE",
+    "explicit_trust_anchor_verification": "PASS_OFFLINE",
+    "windows_peer_trust": "OPERATOR_REQUIRED",
+    "trust_stores_modified": false
+  },
+  "compatibility": {
+    "status": "BLOCKED",
+    "enterprise_ironrdp_pin": "bc64e60220bf0479e91fa24e3d4e1e9521d84182",
+    "upstream_pr": "https://github.com/Devolutions/IronRDP/pull/2272",
+    "merge_revision": "a6ed971711d392f3446d7bae2b634e24577c2c12",
+    "reviewed_published_tags": ["ironrdp-acceptor-v0.12.0", "ironrdp-server-v0.13.0"],
+    "published_tags_contain_merge": false,
+    "candidate_promoted": false,
+    "missing_capabilities": ["Supported Linux CredSSP peer-version floor of at least v5 before credential delegation",
+                             "Verified TLS-bound AD/Kerberos principal delivered to workstation authorization",
+                             "Supported clipboard disablement or explicit text/image clipboard qualification",
+                             "Qualified same-desktop admission, selective console protection and authenticated resume"],
+    "ad_kerberos_authentication": "BLOCKED",
+    "selective_console_protection": "BLOCKED"
+  },
+  "verification": {
+    "focused_python": {"status": "PASS_OFFLINE", "passed": 8, "included_in_enterprise_python": true},
+    "enterprise_python": {"status": "PASS_OFFLINE", "passed": 294},
+    "permitted_native_python": {"status": "PASS_OFFLINE", "passed": 148, "previously_denied_cases_excluded": 9},
+    "standalone_rust_frame": {
+      "status": "NOT_TESTED",
+      "reason": "Command guard rejected a cleanup trap containing rm -f before invocation. No retry."
+    },
+    "synthetic_seat_and_workstation_lifecycle": "PASS_SYNTHETIC",
+    "reference_preflight_with_synthetic_policy": {
+      "status": "PASS_OFFLINE", "overall_preflight_status": "BLOCKED", "exit_code": 1, "listener_started": false
+    },
+    "source_manifests": "PASS_OFFLINE"
+  },
+  "operator_procedure": "PHASE_25_FINAL_REPORT.md",
+  "changed_files": [
+    "SOURCE-SHA256SUMS",
+    "docs/development/PHASE_25_EVIDENCE.json",
+    "docs/development/PHASE_25_FINAL_REPORT.md",
+    "oe/hypr_rdp.py",
+    "oe/rdp_acceptance.py",
+    "oe/rdp_tls.py",
+    "oe/remote_desktop.py",
+    "packaging/phase15-source.txt",
+    "tests/test_rdp_acceptance.py"
+  ]
+}

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: MIT
+from argparse import Namespace
 import json
 import os
 from pathlib import Path
@@ -9,7 +10,7 @@ import unittest
 from unittest.mock import patch
 
 from oe import policy, state, windows
-from oe.__main__ import refresh
+from oe.__main__ import configuration, refresh
 
 ROOT = Path(__file__).resolve().parents[1]
 POLICY = json.loads((ROOT / "templates/smb-policy.json").read_text(encoding="utf-8"))
@@ -97,7 +98,15 @@ class CliTest(unittest.TestCase):
     def run_cli(self, *args):
         return subprocess.run(
             [ROOT / "bin/omarchy-enterprise", "--state-dir", self.store.directory, *args],
-            cwd=self.root, capture_output=True, text=True, check=True)
+            cwd=self.root, stdin=subprocess.DEVNULL, capture_output=True,
+            text=True, check=True, timeout=10)
+
+    def test_explicit_standalone_options_do_not_prompt_on_a_terminal(self):
+        with patch("sys.stdin.isatty", return_value=True), patch("builtins.input") as prompt:
+            result = configuration(Namespace(profile="standalone", domain=None, windows=False))
+        self.assertEqual(result["profile"], "standalone")
+        self.assertFalse(result["windows"])
+        prompt.assert_not_called()
 
     def test_dry_run_install_uninstall_rollback(self):
         result = self.run_cli("install", "--profile", "full-enterprise", "--domain",
@@ -107,8 +116,8 @@ class CliTest(unittest.TestCase):
         self.assertIn("active-directory", plan["planned_modules"])
         self.assertIn("audit", plan["planned_modules"])
         self.assertFalse(self.store.directory.exists())
-        self.run_cli("install", "--profile", "standalone")
-        self.run_cli("install", "--profile", "standalone")
+        self.run_cli("install", "--profile", "standalone", "--no-windows")
+        self.run_cli("install", "--profile", "standalone", "--no-windows")
         personal = self.store.directory / "personal.txt"
         personal.write_text("unchanged", encoding="utf-8")
         self.run_cli("uninstall", "--component", "profile")

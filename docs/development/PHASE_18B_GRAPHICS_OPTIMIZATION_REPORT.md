@@ -1,0 +1,15 @@
+# Phase 18B graphics optimization
+
+| Technique | Standard mstsc path | Constraints |
+| --- | --- | --- |
+| Wayland surface/buffer damage and dirty regions | Server-side capture/composition optimization before encoding | Buffer coordinates, scale, transforms and damage accumulation must map to output coordinates. Include newly exposed pixels after moves. |
+| Surface, bitmap and wallpaper caches | Reuse static content internally. For client reuse use negotiated bitmap caches or appropriate EGFX surface/cache operations. | Cache IDs and state belong to a negotiated client/session. Reset on reconnect, desktop resize, codec/device failure or dropped reference state. Wallpaper is ordinary content to the client. |
+| Geometry and surface commands | Track geometry server-side, emit negotiated standard surface copy/map/update commands or recompose dirty areas. | A compositor's per-window move event is not automatically a client-visible RDP window move. Tiling, occlusion and effects can force recomposition. |
+| Differential encoding | Encode damaged rectangles or use the negotiated codec's temporal prediction. | ClearCodec and H.264 target different workloads. Test lossless text quality, motion, chroma and availability across Windows versions. |
+| Dynamic resolution | Negotiate Display Control, recreate output/surfaces and invalidate caches. | Rate-limit resize, validate sizes and DPI, and confirm client capabilities. |
+| Bandwidth and latency | Pace frames, bound in-flight work, use acknowledgements and negotiated RTT signals where available. | Under congestion prefer current content and eventual full refresh after dropped reference state. Measure key-to-pixel latency and WAN throughput. |
+| Toolkit and terminal hints | A server can optimize its compositor and encode resulting pixels with standard codecs. | Semantic terminal streams or toolkit-specific tokens need a custom client/channel and explicit opt-in. They expose more structured data than pixels. |
+
+Protocol references [Microsoft Graphics Pipeline Extension](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdpegfx/da5c75f9-cd99-450c-98c4-014a496942b0) · [Microsoft RDP extension summary](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rdsod/adcb72b1-ede2-4c73-a9f2-dd13adb0c6b8) · [Wayland protocol](https://wayland.app/protocols/wayland).
+
+The offline `Surface` prototype accepts bounded RGBA buffers with a session-bound cache and copies mutable input into immutable bytes. Unchanged pixels produce an empty update. A geometry-only move marks geometry and leaves pixel damage empty. Pixel changes use clipped 32×32 tiles with a 64-rectangle cap, then fall back to a full surface update. Initial, invalidated, and resized buffers need a full surface update. Tests cover a single changed corner, geometry-only changes, broad damage, invalidation, resizing and cross-user cache access. A future compositor adapter must translate geometry-only moves into output damage or standard surface commands. This prototype emits no RDP wire data and uses no production encoder or graphics acceleration.

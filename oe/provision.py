@@ -154,8 +154,10 @@ def render(profile, *, domain=None, workgroup=None, users=None, admins=None,
     if rdp_policy is not None:
         reserved = (f"{users}@{domain}", f"{admins}@{domain}") if domain else ()
         candidate = remote_desktop.validate(rdp_policy, domain=domain, reserved_groups=reserved)
-        if profile == "standalone" and (candidate["enabled"] or candidate.get("mode", "off") != "off"):
-            raise ValueError("Remote Desktop review requires an AD profile")
+        authentication = candidate.get("enterprise", {}).get("authentication")
+        if profile == "standalone" and (candidate["enabled"] or
+                                        (candidate.get("mode", "off") != "off" and authentication != "standalone")):
+            raise ValueError("This Remote Desktop review requires an AD profile")
         settings["remote_desktop"] = candidate
     files["profile.json"] = serialized(settings)
     return files
@@ -278,6 +280,13 @@ def mutate(root, action, files=None, *, abort=False, expected_history=None, comp
         elif action == "remove":
             if component == "all":
                 store.change(**store.empty)
+            elif component == "remote-desktop":
+                current = store.snapshot()["profile.json"]
+                if current is not None:
+                    profile = json.loads(current)
+                    if "remote_desktop" in profile:
+                        del profile["remote_desktop"]
+                        store.change(**{"profile.json": serialized(profile)})
             else:
                 updates = {REMOVABLE[component]: None}
                 current = store.snapshot()

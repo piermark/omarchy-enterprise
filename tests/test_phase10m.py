@@ -11,7 +11,7 @@ from threading import Event
 import unittest
 from unittest.mock import Mock, patch
 
-from oe import bookmarks, diagnostics, pilot_session, policy, provision
+from oe import bookmarks, diagnostics, pilot_session, policy, provision, remote_desktop, wizard
 from oe.control_center import localization, launcher, model
 from oe.control_center.jobs import Jobs, run_process
 from oe.control_center.setup import STEPS, Setup, add_share
@@ -35,14 +35,21 @@ class Phase10M(unittest.TestCase):
         with patch.object(diagnostics, "services", return_value=units), patch.object(
                 diagnostics, "configuration", return_value={"SSSD": {}, "PAM": {}}), patch(
                 "oe.installation.review", return_value={"workflow": "CLEAN INSTALLATION"}), patch(
-                "oe.control_center.model.queues", return_value=(model.state("NOT CONFIGURED"), [])):
+                "oe.control_center.model.queues", return_value=(model.state("NOT CONFIGURED"), [])), patch.object(
+                diagnostics, "inbound_rdp", return_value={"product_capability": "DISABLED", "runtime_state": "NOT TESTED"}):
             rows = dict(self.backend.overview(Event()).rows)
         self.assertEqual(rows["sssd"].code, "ACTIVE")
         self.assertEqual(rows["winbind"].code, "ACCESS RESTRICTED")
         self.assertEqual(rows["docker"].code, "UNAVAILABLE")
-        self.assertEqual(rows["Update readiness"].code, "NOT TESTED")
+        self.assertNotIn("Update readiness", rows)
+        self.assertNotIn("Host management ownership", rows)
+        self.assertEqual(rows["Saved installation profile"].code, "OPTIONAL")
         self.assertEqual(rows["Inbound Remote Desktop"].code, "DISABLED")
         self.assertEqual(model.state("unexpected").text, model.state("UNKNOWN").text)
+        # With omarchy-enterprise-rdp installed the overview shows the live service state.
+        with patch.object(diagnostics, "inbound_rdp", return_value={"product_capability": "AVAILABLE",
+                                                                     "runtime_state": "ACTIVE"}):
+            self.assertEqual(model.remote_service_state().code, "ACTIVE")
 
     def test_previously_recorded_review_is_separate_from_current_checks(self):
         from oe import installation
@@ -88,13 +95,19 @@ class Phase10M(unittest.TestCase):
         query.assert_called_once_with(activity="UNKNOWN", query=True)
         client.assert_called_once_with()
         self.assertEqual(rows["FreeRDP client"].code, "AVAILABLE")
-        self.assertEqual(rows["Desired start policy"].code, "MANUAL START ONLY")
-        self.assertEqual(rows["Managed launch"].code, "BLOCKED")
+        self.assertIn(rows["Desired start policy"].code, ("ON DEMAND", "MANUAL START ONLY"))
+        self.assertIn(rows["Windows VM launcher"].code, ("AVAILABLE", "UNAVAILABLE"))
+        self.assertIn(rows["Launcher configuration"].code, ("CONFIGURED", "NOT CONFIGURED"))
         self.assertEqual(rows["Storage readiness"].code, "NOT TESTED")
-        remote = dict(self.backend.remote(Event()).rows)
-        for key in ("Full inbound acceptance", "Independent remote sessions", "Peripheral redirection"):
-            self.assertEqual(remote[key].code, "BLOCKED")
-        self.assertEqual(remote["Inbound RDP"].code, "OFF")
+        view = self.backend.remote(Event())
+        remote = dict(view.live)
+        # The page shows the live oe-rdp service; the earlier review model is kept in the advanced report.
+        for key in ("Remote Desktop service", "Start automatically", "Authentication", "Console privacy"):
+            self.assertIn(key, remote)
+        review = dict(view.advanced["review_rows"])
+        for key in ("Full inbound acceptance", "Peripheral redirection"):
+            self.assertEqual(review[key], "BLOCKED")
+        self.assertEqual(review["Inbound RDP"], "OFF")
         with patch("os.access", return_value=True):
             self.assertEqual(model.admin("omarchy-enterprise-guard").code, "ACCESS RESTRICTED")
 
@@ -106,7 +119,37 @@ class Phase10M(unittest.TestCase):
             rows = dict(self.backend.windows(Event()).rows)
         self.assertTrue(which.called)
         self.assertEqual(rows["FreeRDP client"].code, "UNAVAILABLE")
-        self.assertEqual(rows["Managed launch"].code, "BLOCKED")
+        self.assertNotIn("Managed launch", rows)  # the Windows VM launcher replaces the blocked managed launch
+
+    def test_native_rdp_service_plan_and_guided_review_never_enable_runtime(self):
+        draft = {"version": 2, "mode": "strict", "listen": "192.0.2.15", "sources": ["198.51.100.0/28"]}
+        with patch.object(remote_desktop, "port_conflict") as probe:
+            plan = remote_desktop.deployment_plan(draft)
+            probe.assert_not_called()
+            probe.return_value = "CONFLICT"
+            self.assertEqual(remote_desktop.deployment_plan(draft, check_port=True)["listener"]["port_check"],
+                             "CONFLICT")
+            probe.assert_called_once_with(3389)
+        self.assertEqual(plan["status"], "BLOCKED")
+        self.assertFalse(plan["enabled"])
+        self.assertFalse(plan["firewall"]["apply"])
+        self.assertEqual(plan["firewall"]["ufw"], plan["firewall"]["firewalld"])
+        self.assertEqual(plan["firewall"]["other"][0]["source"], "198.51.100.0/28")
+        self.assertFalse(remote_desktop.deployment_plan()["firewall"]["ufw"])
+        self.assertIn("Planned TCP port: 3389", wizard.preview({}, {}, draft))
+        self.assertNotIn("Remote Desktop", wizard.preview({}, {}))
+        with self.assertRaises(ValueError):
+            remote_desktop.deployment_plan(draft | {"enabled": True})
+
+    def test_native_rdp_unit_observation_does_not_qualify_deployment(self):
+        unit = remote_desktop.PRODUCTION_UNIT
+        with patch.object(diagnostics, "services", return_value={unit: {"unit": "CONFIGURED", "activity": "ACTIVE"}}):
+            view = self.backend.remote(Event())
+        rows = dict(view.rows)
+        self.assertEqual(rows["Native RDP service"].code, "ACTIVE")
+        self.assertEqual(rows["Deployment readiness"].code, "BLOCKED")
+        self.assertEqual(rows["Display profiles"].code, "EXPERIMENTAL")
+        self.assertEqual(rows["Clipboard policy"].code, "DISABLED")
 
     def test_restricted_resources_and_open_rechecks_policy(self):
         with patch.object(pilot_session, "active_resources", side_effect=PermissionError):
@@ -277,3 +320,39 @@ class Phase10M(unittest.TestCase):
             self.assertIn(message, italian._catalog)
             self.assertEqual(english.gettext(message), message)
         self.assertEqual(italian.gettext("Overview"), "Panoramica")
+
+
+class OverviewCountsOnlyRealChecks(unittest.TestCase):
+    """The overview must not count optional steps, unused services or root-only files as warnings."""
+
+    def test_unused_service_and_restricted_directory(self):
+        units = {"smb.service": {"unit": "CONFIGURED", "activity": "INACTIVE", "enabled": "disabled"},
+                 "winbind.service": {"unit": "CONFIGURED", "activity": "INACTIVE", "enabled": "enabled"},
+                 "sssd.service": {"unit": "CONFIGURED", "activity": "ACTIVE", "enabled": "enabled"}}
+        self.assertEqual(model.service(units, "smb").code, "NOT IN USE")
+        self.assertEqual(model.service(units, "winbind").code, "INACTIVE")   # enabled but stopped: check it
+        restricted = {"sssd.conf": {"metadata": "ACCESS RESTRICTED"}}
+        with tempfile.TemporaryDirectory() as directory, patch.object(model, "SSSD_DIRECTORY", Path(directory)):
+            self.assertEqual(model.directory_state(restricted, units).code, "ACTIVE")
+            stopped = dict(units, **{"sssd.service": {"unit": "CONFIGURED", "activity": "FAILED"}})
+            self.assertEqual(model.directory_state(restricted, stopped).code, "ACCESS RESTRICTED")
+        self.assertEqual(model.optional(model.state("NOT CONFIGURED")).code, "OPTIONAL")
+        self.assertEqual(model.optional(model.state("FAILED")).code, "FAILED")
+
+    def test_guard_and_windows_policy(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(model, "GUARD_BACKUPS", Path(directory)), patch("os.access", return_value=True):
+                self.assertEqual(model.guard_state().code, "CONFIGURED")
+            with patch.object(model, "GUARD_BACKUPS", Path(directory) / "missing"), patch("os.access", return_value=True):
+                self.assertEqual(model.guard_state().code, "NOT CONFIGURED")
+            conf = Path(directory) / "windows-vm.conf"
+            with patch.object(model, "WINDOWS_CONF", str(conf)), patch("os.access", return_value=True):
+                self.assertEqual(model.windows_start_policy().code, "MANUAL START ONLY")
+                conf.touch()
+                self.assertEqual(model.windows_start_policy().code, "ON DEMAND")
+        # widgets imports GTK; read its tone table as text so the GTK version is not fixed here.
+        tones = (Path(model.__file__).with_name("widgets.py")).read_text().split("TONES = {", 1)[1].split("\n}", 1)[0]
+        ok, warning = tones.split('"ok"', 1)[0], tones.split('"ok"', 1)[1]
+        self.assertIn('"ON DEMAND"', ok)
+        self.assertNotIn('"OPTIONAL"', tones)
+        self.assertNotIn('"NOT IN USE"', tones)

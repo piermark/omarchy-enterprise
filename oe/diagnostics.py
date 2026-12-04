@@ -76,7 +76,7 @@ def services(run=subprocess.run, *, units=UNITS):
     report = {}
     for unit in units:
         result = probe(["/usr/bin/systemctl", "--system", "show", "--property=LoadState",
-                        "--property=ActiveState", "--", unit], run)
+                        "--property=ActiveState", "--property=UnitFileState", "--", unit], run)
         row = {"unit": "NOT TESTED", "activity": "NOT TESTED"}
         if isinstance(result, str):
             row["unit"] = result
@@ -90,6 +90,8 @@ def services(run=subprocess.run, *, units=UNITS):
                 row["unit"] = "CONFIGURED"
                 if active in {"active", "inactive", "activating", "deactivating", "reloading", "failed"}:
                     row["activity"] = active.upper()
+                if properties.get("UnitFileState"):
+                    row["enabled"] = properties["UnitFileState"]
             else:
                 row["unit"] = "FAILED"
         report[unit] = row
@@ -178,16 +180,33 @@ def windows_admin_main():
     print(json.dumps(report))
     return int(report["access"] != "CONFIGURED")
 
-def inbound_rdp(policy=None):
+def inbound_rdp(policy=None, *, root=Path("/"), runtime=False):
+    """Remote Desktop: the installed oe-rdp service (omarchy-enterprise-rdp) and, at runtime, its state.
+
+    "qualified_backend" stays False until the independent security review required before production.
+    """
     configured = "NOT TESTED"
     if policy is not None:
         enabled = policy.get("enabled") if isinstance(policy, dict) else None
         configured = ("ENABLE REQUESTED" if enabled else "OFF") if type(enabled) is bool else "INVALID"
+    installed = (root / "usr/lib/oe-rdp/hypr-rdp").is_file()
+    runtime_state = "NOT TESTED"
+    if runtime and installed and root == Path("/"):
+        try:
+            state = subprocess.run(["systemctl", "is-active", "oe-rdp"], capture_output=True, text=True,
+                                   timeout=10).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            state = ""
+        runtime_state = {"active": "ACTIVE", "inactive": "INACTIVE", "failed": "FAILED",
+                         "activating": "ACTIVATING"}.get(state, "UNKNOWN")
     return {
-        "product_capability": "DISABLED",
+        "product_capability": "AVAILABLE" if installed else "DISABLED",
         "qualified_backend": False,
         "configured_policy": configured,
-        "runtime_state": "NOT TESTED",
+        "service_settings": ("CONFIGURED" if (root / "etc/oe-rdp/oe-rdp.toml").is_file()
+                             and (root / "etc/oe-rdp/oe-rdp.env").is_file() else "NOT CONFIGURED")
+        if installed else "NOT TESTED",
+        "runtime_state": runtime_state,
     }
 
 
@@ -203,7 +222,7 @@ def report(*, root=Path("/"), runtime=False):
             "configuration_validation": {"SSSD": "NOT TESTED"},
             "functional_acceptance": {name: "NOT TESTED" for name in (
                 "AD authentication", "Samba join", "Winbind trust", "PAM login", "SDDM login")},
-            "inbound_rdp": inbound_rdp()}
+            "inbound_rdp": inbound_rdp(root=root, runtime=runtime)}
 
 
 def admin_main():

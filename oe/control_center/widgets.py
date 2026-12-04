@@ -6,12 +6,24 @@ from .localization import _
 from .model import Status
 
 SYMBOLS = {
-    "ACTIVE": "emblem-ok-symbolic", "AVAILABLE": "emblem-ok-symbolic", "PASS": "emblem-ok-symbolic",
+    "ACTIVE": "object-select-symbolic", "AVAILABLE": "object-select-symbolic", "PASS": "object-select-symbolic",
+    "CONFIGURED": "object-select-symbolic", "READY": "object-select-symbolic", "ON DEMAND": "object-select-symbolic",
+    "OPTIONAL": "action-unavailable-symbolic", "NOT IN USE": "action-unavailable-symbolic",
     "ACCESS RESTRICTED": "changes-prevent-symbolic", "FAILED": "dialog-error-symbolic",
     "BLOCKED": "changes-prevent-symbolic", "DISABLED": "action-unavailable-symbolic",
     "OFF": "action-unavailable-symbolic", "UNAVAILABLE": "dialog-warning-symbolic",
     "NOT TESTED": "dialog-question-symbolic", "RECORDED": "document-open-recent-symbolic",
     "RUNNING": "media-playback-start-symbolic", "STOPPED": "media-playback-stop-symbolic",
+}
+
+
+# Colour of a status: ok (green), warning (amber), error (red), neutral (grey).
+TONES = {
+    **dict.fromkeys(("ACTIVE", "AVAILABLE", "PASS", "CONFIGURED", "READY", "RUNNING", "RECORDED", "ON DEMAND"), "ok"),
+    **dict.fromkeys(("NOT TESTED", "NOT_TESTED", "NOT CONFIGURED", "NOT_CONFIGURED", "UNKNOWN", "ACCESS RESTRICTED",
+                     "EXPERIMENTAL", "INACTIVE", "ACTIVATING", "DEACTIVATING", "RELOADING", "RENEWAL_DUE",
+                     "UNVERIFIED", "MISSING", "MISSING_STORE", "MANUAL START ONLY"), "warning"),
+    **dict.fromkeys(("FAILED", "BLOCKED", "UNAVAILABLE", "INVALID", "EXPIRED", "UNSAFE", "NOT_YET_VALID"), "error"),
 }
 
 
@@ -37,11 +49,14 @@ def group(rows, title=None):
     for key, value in rows:
         row = Adw.ActionRow(title=key, use_markup=False, title_lines=2)
         if isinstance(value, Status):
-            suffix = Gtk.Box(spacing=7, valign=Gtk.Align.CENTER)
+            suffix = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER)
+            suffix.add_css_class("oe-status")
+            suffix.add_css_class(f"oe-status-{TONES.get(value.code, 'neutral')}")
             suffix.append(Gtk.Image.new_from_icon_name(SYMBOLS.get(value.code, "dialog-information-symbolic")))
             status = label(value.text)
-            status.set_wrap_mode(Pango.WrapMode.WORD_CHAR)
-            status.set_max_width_chars(20)
+            status.set_wrap_mode(Pango.WrapMode.WORD)
+            status.set_max_width_chars(26)
+            status.set_justify(Gtk.Justification.RIGHT)
             suffix.append(status)
         else:
             suffix = label(value)

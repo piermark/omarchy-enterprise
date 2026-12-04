@@ -1,0 +1,133 @@
+{
+  "schema": 1,
+  "application": {
+    "package": "omarchy-enterprise",
+    "version": "0.6.0-1",
+    "architecture": "any",
+    "platform_scope": "Omarchy x86_64 installer and isolated staging",
+    "depends": [
+      "bash",
+      "python"
+    ],
+    "makedepends": [
+      "gettext"
+    ],
+    "optdepends": [
+      "python-gobject: native Control Center and installer bindings",
+      "gtk4>=4.8: native graphical interface",
+      "libadwaita>=1.4: native adaptive interface",
+      "zenity: lightweight graphical fallback",
+      "bind: Active Directory DNS diagnostics",
+      "freerdp: Windows remote desktop",
+      "glib2: SMB resource launcher",
+      "gvfs-smb: SMB file manager integration",
+      "cups: printing",
+      "openssl: certificate inspection and Remote Desktop TLS provisioning",
+      "omarchy-enterprise-hypr-rdp: pinned native Remote Desktop laboratory engine",
+      "pacman-contrib: update checks",
+      "krb5: Kerberos tools and cache probe",
+      "samba: AD trust, Samba and Winbind checks",
+      "smbclient: Kerberos-only SMB connectivity test",
+      "sssd: enterprise identity checks",
+      "audit: audit status and queries",
+      "snapper: snapshots and update recovery",
+      "sudo: explicitly authorized administrative console actions",
+      "gum: reference terminal console",
+      "ncurses: terminal console screen handling",
+      "p11-kit: system certificate trust extraction",
+      "net-snmp: printer monitoring",
+      "avahi: printer discovery",
+      "system-config-printer: graphical print administration",
+      "cups-filters: additional CUPS filters",
+      "ufw: reference compliance firewall reporting",
+      "openssh: SSH compliance checks",
+      "iproute2: network inventory and compliance",
+      "nautilus: reference desktop file manager check",
+      "libsecret: desktop credential backend check",
+      "cifs-utils: CIFS capability check",
+      "docker: reference Windows runtime checks and selected-container policy review",
+      "polkit: enterprise authorization checks",
+      "sddm: graphical display manager checks",
+      "dmidecode: hardware inventory",
+      "pciutils: PCI hardware inventory",
+      "usbutils: USB hardware inventory",
+      "procps-ng: memory and process inventory",
+      "util-linux: storage and login diagnostics",
+      "btrfs-progs: filesystem diagnostics"
+    ],
+    "archive_build_tools": [
+      "makepkg (pacman)",
+      "base-devel",
+      "fakeroot",
+      "bsdtar",
+      "zstd",
+      "gettext"
+    ],
+    "observed_tools": {
+      "python": "3.14.8",
+      "pacman": "7.1.0",
+      "gettext": "1.0",
+      "systemd": "262",
+      "OpenSSL": "3.6.5"
+    }
+  },
+  "phase_39_local_engine": {
+    "exported": false,
+    "version": "0.1.9",
+    "status": "PASS_BUILD",
+    "source_commit": "9a994e8e4d84cf15f6ceb99ffe2cb9ca91e5833a",
+    "previous_commit": "1c9d5ad2f4e6b4da60baf3e894a1eaf4801f812a",
+    "ironrdp_owner_baseline": "50fcdce6",
+    "ironrdp_inspected_checkout": "639c032e53cafdc06a25e0294c02cd9af6dfe0a8",
+    "binary_sha256": "5fe8dc842a40a4bbfe0da7927e3cb11b493d5b6815dde6ddfd9bf39d25542598",
+    "cargo_lock_sha256": "20a00240dee9e8f05406dc45be28c22909ddb1fe7e798ad816f394bb15021acc",
+    "cargo_lock_version": 4,
+    "locked_packages": 486,
+    "rust": "1.94.1",
+    "target": "x86_64-unknown-linux-gnu",
+    "selected_locked_versions": {
+      "ironrdp-server": "0.14.0",
+      "sspi": "0.23.1",
+      "openh264": "0.9.3",
+      "openh264-sys2": "0.9.6"
+    },
+    "direct_elf_dependencies": [
+      "libgbm.so.1",
+      "libpam.so.0",
+      "libxkbcommon.so.0",
+      "libva-drm.so.2",
+      "libva.so.2",
+      "libstdc++.so.6",
+      "libpipewire-0.3.so.0",
+      "libz.so.1",
+      "libgcc_s.so.1",
+      "libm.so.6",
+      "libc.so.6",
+      "ld-linux-x86-64.so.2"
+    ],
+    "runtime_context": {
+      "Hyprland": "0.56.2",
+      "libva": "2.24.1",
+      "pipewire": "1.6.9",
+      "intel-media-driver": "26.3.5"
+    },
+    "licenses": {
+      "hypr-rdp": "MIT",
+      "IronRDP": "MIT OR Apache-2.0",
+      "OpenH264": "BSD-2-Clause"
+    },
+    "withholding_reason": "Absolute local build paths in the binary and a local checkout in the source build definition."
+  },
+  "host_directory_inventory": {
+    "Samba": "4.25.0",
+    "SSSD": "2.13.1",
+    "Kerberos": "1.22.2",
+    "FreeRDP": "3.32.2",
+    "purpose": "Operator context. No directory provider qualification is implied."
+  },
+  "earlier_native_package_recipe": {
+    "path": "packaging/hypr-rdp/PKGBUILD",
+    "scope": "Separate upstream-pinned laboratory engine",
+    "build_for_this_candidate": "NOT_TESTED"
+  }
+}

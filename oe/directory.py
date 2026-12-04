@@ -7,6 +7,8 @@ import re
 from .policy import HOST
 
 GROUP = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}")
+# AD group names may contain single spaces (Domain Users, Domain Admins).
+AD_GROUP = re.compile(r"[a-zA-Z0-9](?:[a-zA-Z0-9_.-]| (?=[a-zA-Z0-9_.-])){0,62}")
 AD_FILES = ("krb5.conf", "smb.conf", "sssd.conf", "enterprise-sudoers")
 WORKGROUP = re.compile(r"[A-Z][A-Z0-9-]{0,14}")
 
@@ -24,13 +26,19 @@ def dc_names(values):
     return names
 
 
+def sudoers_name(name):
+    """A group name for sudoers: spaces are escaped (sudoers(5) "Other special characters")."""
+    return name.replace(" ", "\\ ")
+
+
 def render(domain, workgroup, users, admins, *, preferred_dcs=(), discovery_fallback=False):
     domain = domain.lower()
     workgroup = workgroup.upper()
     if not HOST.fullmatch(domain) or not WORKGROUP.fullmatch(workgroup):
         raise ValueError("Expected a DNS domain and its NetBIOS workgroup")
-    if not GROUP.fullmatch(users) or not GROUP.fullmatch(admins) or users.casefold() == admins.casefold():
-        raise ValueError("Use distinct AD group names containing letters, digits, dots, underscores or hyphens")
+    if not AD_GROUP.fullmatch(users) or not AD_GROUP.fullmatch(admins) or users.casefold() == admins.casefold():
+        raise ValueError("Use distinct AD group names containing letters, digits, single spaces, dots, "
+                         "underscores or hyphens")
     controllers = dc_names(preferred_dcs)
     if discovery_fallback and not controllers:
         raise ValueError("Discovery fallback is only needed with preferred controllers")
@@ -75,7 +83,7 @@ access_provider = simple
 simple_allow_groups = {users}, {admins}
 cache_credentials = false
 """,
-        "enterprise-sudoers": f"""%{admins} ALL=(ALL:ALL) ALL
+        "enterprise-sudoers": f"""%{sudoers_name(admins)} ALL=(ALL:ALL) ALL
 """,
     }
 

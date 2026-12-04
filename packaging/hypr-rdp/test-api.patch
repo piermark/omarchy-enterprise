@@ -1,0 +1,185 @@
+--- a/src/egfx/factory.rs
++++ b/src/egfx/factory.rs
+@@ -137,6 +137,12 @@
+     }
+ 
+     fn build_server_with_handle(&self, _ctx: GfxContext) -> Option<(GfxDvcBridge, GfxServerHandle)> {
++        Some(self.build_server())
++    }
++}
++
++impl HyprGfxFactory {
++    pub(crate) fn build_server(&self) -> (GfxDvcBridge, GfxServerHandle) {
+         self.shared.reset_for_new_client();
+ 
+         let handler = Box::new(HyprGraphicsHandler {
+@@ -158,7 +164,7 @@
+             *guard = Some(Arc::clone(&handle));
+         }
+ 
+-        Some((bridge, handle))
++        (bridge, handle)
+     }
+ }
+ 
+--- a/src/capture/frame.rs
++++ b/src/capture/frame.rs
+@@ -1067,7 +1067,7 @@
+     };
+     use crate::input::OutputLayoutSnapshot;
+     use ironrdp_server::{DisplayUpdate, PixelFormat};
+-    use ironrdp_server::{GfxServerFactory, ServerEventSender};
++    use ironrdp_server::ServerEventSender;
+     use std::sync::Arc;
+     use std::time::{Duration, Instant};
+     use tokio::sync::mpsc;
+@@ -3289,7 +3289,7 @@
+         let mut factory = HyprGfxFactory::new(Arc::clone(&shared));
+         ServerEventSender::set_sender(&mut factory, first_event_tx);
+         let (mut first_bridge, _) =
+-            GfxServerFactory::build_server_with_handle(&factory).expect("EGFX server builds");
++            factory.build_server();
+         start_gfx_channel(&mut first_bridge);
+         process_avc444_capabilities(&mut first_bridge);
+ 
+@@ -3318,7 +3318,7 @@
+         let (second_event_tx, mut second_event_rx) = mpsc::unbounded_channel();
+         ServerEventSender::set_sender(&mut factory, second_event_tx);
+         let (mut second_bridge, _) =
+-            GfxServerFactory::build_server_with_handle(&factory).expect("EGFX server rebuilds");
++            factory.build_server();
+ 
+         mutate_bgra_tile(&mut first, width, height, stride, 2);
+         processor.queue_damage(&[(8, 8, 16, 16)]);
+--- a/src/egfx/test_support.rs
++++ b/src/egfx/test_support.rs
+@@ -865,8 +865,7 @@
+     let (event_tx, _event_rx) = mpsc::unbounded_channel();
+     let mut factory = HyprGfxFactory::new(Arc::clone(&shared));
+     ironrdp_server::ServerEventSender::set_sender(&mut factory, event_tx.clone());
+-    let (_bridge, _handle) = ironrdp_server::GfxServerFactory::build_server_with_handle(&factory)
+-        .expect("EGFX server builds");
++    let (_bridge, _handle) = factory.build_server();
+     assert!(!shared.is_ready());
+     shared
+ }
+@@ -884,8 +883,7 @@
+     let (event_tx, event_rx) = mpsc::unbounded_channel();
+     let mut factory = HyprGfxFactory::new(Arc::clone(&shared));
+     ironrdp_server::ServerEventSender::set_sender(&mut factory, event_tx.clone());
+-    let (bridge, handle) = ironrdp_server::GfxServerFactory::build_server_with_handle(&factory)
+-        .expect("EGFX server builds");
++    let (bridge, handle) = factory.build_server();
+     assert!(!shared.is_ready());
+     TestGfxSession {
+         shared,
+@@ -910,8 +908,7 @@
+     let mut factory = HyprGfxFactory::new(Arc::clone(&shared));
+     ironrdp_server::ServerEventSender::set_sender(&mut factory, event_tx.clone());
+     let (mut bridge, _handle) =
+-        ironrdp_server::GfxServerFactory::build_server_with_handle(&factory)
+-            .expect("EGFX server builds");
++        factory.build_server();
+     start_gfx_channel(&mut bridge);
+     process_avc444_capabilities(&mut bridge);
+ 
+@@ -940,8 +937,7 @@
+     let (event_tx, event_rx) = mpsc::unbounded_channel();
+     let mut factory = HyprGfxFactory::new(Arc::clone(&shared));
+     ironrdp_server::ServerEventSender::set_sender(&mut factory, event_tx.clone());
+-    let (mut bridge, handle) = ironrdp_server::GfxServerFactory::build_server_with_handle(&factory)
+-        .expect("EGFX server builds");
++    let (mut bridge, handle) = factory.build_server();
+     start_gfx_channel(&mut bridge);
+     process_avc420_capabilities(&mut bridge);
+     assert!(shared.is_ready());
+@@ -994,8 +990,7 @@
+     let (event_tx, _event_rx) = mpsc::unbounded_channel();
+     let mut factory = HyprGfxFactory::new(Arc::clone(&shared));
+     ironrdp_server::ServerEventSender::set_sender(&mut factory, event_tx.clone());
+-    let (mut bridge, handle) = ironrdp_server::GfxServerFactory::build_server_with_handle(&factory)
+-        .expect("EGFX server builds");
++    let (mut bridge, handle) = factory.build_server();
+     start_gfx_channel(&mut bridge);
+     process_avc444_capabilities(&mut bridge);
+     assert!(shared.is_ready());
+@@ -1046,8 +1041,7 @@
+     let (event_tx, event_rx) = mpsc::unbounded_channel();
+     let mut factory = HyprGfxFactory::new(Arc::clone(&shared));
+     ironrdp_server::ServerEventSender::set_sender(&mut factory, event_tx.clone());
+-    let (mut bridge, handle) = ironrdp_server::GfxServerFactory::build_server_with_handle(&factory)
+-        .expect("EGFX server builds");
++    let (mut bridge, handle) = factory.build_server();
+     start_gfx_channel(&mut bridge);
+     process_avc444_capabilities(&mut bridge);
+     assert!(shared.is_ready());
+--- a/src/egfx/tests.rs
++++ b/src/egfx/tests.rs
+@@ -1052,8 +1052,7 @@
+     let (event_tx, _event_rx) = mpsc::unbounded_channel();
+     let mut factory = HyprGfxFactory::new(Arc::clone(&shared));
+     ironrdp_server::ServerEventSender::set_sender(&mut factory, event_tx);
+-    let (_bridge, _handle) = ironrdp_server::GfxServerFactory::build_server_with_handle(&factory)
+-        .expect("EGFX server builds");
++    let (_bridge, _handle) = factory.build_server();
+ 
+     assert!(!shared.is_ready());
+     assert!(!shared.is_avc_enabled());
+@@ -1070,8 +1069,7 @@
+     let mut factory = HyprGfxFactory::new(Arc::clone(&shared));
+     ironrdp_server::ServerEventSender::set_sender(&mut factory, event_tx.clone());
+     let (mut new_bridge, new_handle) =
+-        ironrdp_server::GfxServerFactory::build_server_with_handle(&factory)
+-            .expect("new EGFX server builds");
++        factory.build_server();
+ 
+     assert!(!shared.is_ready());
+     assert!(!shared.is_avc_enabled());
+@@ -1796,7 +1794,7 @@
+         negotiated_no_avc_session, process_no_avc_capabilities, start_gfx_channel,
+         ClearCodecFrameOracle,
+     };
+-    use ironrdp_server::{GfxServerFactory, ServerEventSender};
++    use ironrdp_server::ServerEventSender;
+     let mut session = negotiated_no_avc_session(8, 8);
+     let mut oracle = ClearCodecFrameOracle::new();
+     let mut sid = session
+@@ -1841,7 +1839,7 @@
+     }
+     let mut factory = HyprGfxFactory::new(Arc::clone(&session.shared));
+     factory.set_sender(session.event_tx.clone());
+-    let (mut bridge, handle) = factory.build_server_with_handle().unwrap();
++    let (mut bridge, handle) = factory.build_server();
+     start_gfx_channel(&mut bridge);
+     process_no_avc_capabilities(&mut bridge);
+     let sid = session
+--- a/src/server/auth/configured_connection_tests.rs
++++ b/src/server/auth/configured_connection_tests.rs
+@@ -235,6 +235,12 @@
+         },
+         monitor_layout: None,
+         desktop_scale_factor: 0,
++        desktop_physical_size: None,
++        desktop_orientation: None,
++        device_scale_factor: None,
++        monitor_extended_layout: None,
++        relative_mouse_input: false,
++        rdp_version: ironrdp_pdu::gcc::RdpVersion::V5_PLUS,
+         enable_tls: false,
+         enable_credssp: true,
+         enable_standard_rdp_security: false,
+--- a/src/server/session_hook_connection_tests.rs
++++ b/src/server/session_hook_connection_tests.rs
+@@ -233,6 +233,12 @@
+         },
+         monitor_layout: None,
+         desktop_scale_factor: 0,
++        desktop_physical_size: None,
++        desktop_orientation: None,
++        device_scale_factor: None,
++        monitor_extended_layout: None,
++        relative_mouse_input: false,
++        rdp_version: ironrdp_pdu::gcc::RdpVersion::V5_PLUS,
+         enable_tls: false,
+         enable_credssp: true,
+         enable_standard_rdp_security: false,

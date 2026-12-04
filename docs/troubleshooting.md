@@ -17,3 +17,14 @@ reviewing PAM or SDDM. Keep a local administrator session available and leave
 graphical domain login disabled during source evaluation. See the
 [administrator guide](administration.md#active-directory-sssd-and-graphical-login)
 and [security policy](../SECURITY.md) before sharing diagnostics.
+
+## Experimental inbound Remote Desktop
+
+Check the Control Center's deployment readiness before troubleshooting a
+listener. The production gateway remains blocked. For an authorized development
+trial, record TCP admission, peer certificate verification, authentication,
+session binding, activation and the first visible frame separately. A local
+Wayland snapshot establishes capture readiness. An incomplete handshake can
+still be followed by orderly worker and credential cleanup. Use only a
+current-source verified build and a certificate that the client can verify
+under the existing policy before credential submission.

@@ -20,7 +20,10 @@ def preview(changes, checks, rdp_policy=None):
     lines.extend(f"{'PASS' if passed else 'MISSING'} {name}" for name, passed in checks.items())
     if rdp_policy is not None:
         mode = remote_desktop.MODES.get(rdp_policy.get("mode"), "Legacy review")
-        lines.extend(("", f"Remote Desktop policy: {mode} (activation OFF)."))
+        plan = remote_desktop.deployment_plan(rdp_policy)
+        listener = plan["listener"]
+        lines.extend(("", f"Remote Desktop policy: {mode} (activation OFF).",
+                      f"Planned TCP port: {listener['port']}. Deployment readiness: {plan['status']}."))
     return "\n".join(lines) + "\n"
 
 

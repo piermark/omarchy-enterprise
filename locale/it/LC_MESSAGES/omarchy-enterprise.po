@@ -1171,3 +1171,844 @@ msgstr "Accetta i preferiti gestiti"
 
 msgid "Keep the current entries and finalize their rollback checkpoint."
 msgstr "Mantieni le voci attuali e chiudi il punto di ripristino."
+
+msgid "Rollback Preview"
+msgstr "Anteprima di ripristino"
+
+msgid "Read-only snapshot. Open the preview again to refresh. Any rollback requires a fresh review in its existing workflow."
+msgstr "Istantanea in sola lettura. Riaprire l’anteprima per aggiornarla. Ogni ripristino richiede una nuova verifica nel flusso previsto."
+
+msgid "No checkpoint"
+msgstr "Nessun punto di ripristino"
+
+msgid "Pending recovery"
+msgstr "Recupero in sospeso"
+
+msgid "State changed during review"
+msgstr "Stato cambiato durante la verifica"
+
+msgid "Ownership conflict"
+msgstr "Conflitto di proprietà"
+
+msgid "Administrator review required"
+msgstr "Verifica amministrativa necessaria"
+
+msgid "Restore"
+msgstr "Ripristinare"
+
+msgid "Unchanged"
+msgstr "Invariato"
+
+msgid "Present"
+msgstr "Presente"
+
+msgid "Managed configuration"
+msgstr "Configurazione gestita"
+
+msgid "Operational managed bookmarks"
+msgstr "Segnalibri gestiti operativi"
+
+msgid "Pilot managed bookmarks"
+msgstr "Segnalibri gestiti del progetto pilota"
+
+msgid "Rollback checkpoint"
+msgstr "Punto di ripristino"
+
+msgid "Administrator approval required"
+msgstr "Approvazione amministrativa necessaria"
+
+msgid "Yes"
+msgstr "Sì"
+
+msgid "No"
+msgstr "No"
+
+#, python-format
+msgid "%(current)s → %(restored)s · %(action)s"
+msgstr "%(current)s → %(restored)s · %(action)s"
+
+msgid "Current managed bookmarks"
+msgstr "Segnalibri gestiti attuali"
+
+msgid "Expected restored bookmarks"
+msgstr "Segnalibri previsti dopo il ripristino"
+
+msgid "Bookmarks added"
+msgstr "Segnalibri da aggiungere"
+
+msgid "Bookmarks removed"
+msgstr "Segnalibri da rimuovere"
+
+msgid "External modifications"
+msgstr "Modifiche esterne"
+
+msgid "Detected"
+msgstr "Rilevate"
+
+msgid "None detected"
+msgstr "Nessuna rilevata"
+
+msgid "Potentially affected service"
+msgstr "Servizio potenzialmente interessato"
+
+msgid "Affected configuration file"
+msgstr "File di configurazione interessato"
+
+msgid "Experimental"
+msgstr "Sperimentale"
+
+msgid "Native RDP service"
+msgstr "Servizio RDP nativo"
+
+msgid "Listener"
+msgstr "Endpoint di ascolto"
+
+msgid "Authentication provider"
+msgstr "Provider di autenticazione"
+
+msgid "Certificate status"
+msgstr "Stato del certificato"
+
+msgid "Session listing and disconnect"
+msgstr "Elenco e disconnessione delle sessioni"
+
+msgid "Administrator policy review"
+msgstr "Verifica dei criteri amministrativi"
+
+msgid "Clipboard policy"
+msgstr "Criteri degli appunti"
+
+msgid "Drive redirection policy"
+msgstr "Criteri di reindirizzamento delle unità"
+
+msgid "Display profiles"
+msgstr "Profili dello schermo"
+
+msgid "Performance information"
+msgstr "Informazioni sulle prestazioni"
+
+msgid "RDP diagnostics"
+msgstr "Diagnostica RDP"
+
+msgid "Deployment readiness"
+msgstr "Stato di preparazione alla distribuzione"
+
+msgid "Remote Desktop policy file"
+msgstr "File dei criteri di Desktop remoto"
+
+msgid "Saved Remote Desktop policy"
+msgstr "Criteri di Desktop remoto salvati"
+
+msgid "Review deployment plan"
+msgstr "Esamina il piano di distribuzione"
+
+msgid "Remote Desktop policy could not be reviewed."
+msgstr "Impossibile esaminare i criteri di Desktop remoto."
+
+msgid "hypr-rdp executable"
+msgstr "Eseguibile hypr-rdp"
+
+msgid "Planned TCP port"
+msgstr "Porta TCP prevista"
+
+msgid "AD RDP authentication"
+msgstr "Autenticazione RDP tramite AD"
+
+msgid "Hardware acceleration"
+msgstr "Accelerazione hardware"
+
+msgid "Hardware encoding"
+msgstr "Codifica hardware"
+
+msgid "H.264 encoder policy"
+msgstr "Criteri di codifica H.264"
+
+msgid "Capture protocol"
+msgstr "Protocollo di acquisizione"
+
+msgid "Resolution"
+msgstr "Risoluzione"
+
+msgid "Client-selected"
+msgstr "Scelta dal client"
+
+msgid "Performance profile"
+msgstr "Profilo prestazionale"
+
+msgid "Audio playback policy"
+msgstr "Criteri di riproduzione audio"
+
+msgid "Requested clipboard policy"
+msgstr "Criteri degli appunti richiesti"
+
+msgid "Clipboard file transfer policy"
+msgstr "Criteri di trasferimento file tramite appunti"
+
+msgid "Total session limit"
+msgstr "Numero massimo totale di sessioni"
+
+msgid "Per-owner session limit"
+msgstr "Numero massimo di sessioni per titolare"
+
+msgid "Idle timeout (seconds)"
+msgstr "Tempo massimo di inattività (secondi)"
+
+msgid "Reconnect window (seconds)"
+msgstr "Intervallo di riconnessione (secondi)"
+
+msgid "Physical console handover"
+msgstr "Passaggio di controllo della console fisica"
+
+msgid "Interactive desktop owners"
+msgstr "Titolari del desktop interattivo"
+
+msgid "Different-user access"
+msgstr "Accesso di un altro utente"
+
+msgid "Denied"
+msgstr "Negato"
+
+msgid "Console resume"
+msgstr "Ripresa dalla console"
+
+msgid "Authentication required"
+msgstr "Autenticazione richiesta"
+
+msgid "Disconnected timeout (seconds)"
+msgstr "Tempo massimo dopo la disconnessione (secondi)"
+
+msgid "RDP enablement requested"
+msgstr "Attivazione RDP richiesta"
+
+msgid "TLS certificate policy"
+msgstr "Criteri dei certificati TLS"
+
+msgid "Automatic"
+msgstr "Automatico"
+
+msgid "Enterprise PKI"
+msgstr "PKI aziendale"
+
+msgid "RDP client certificate trust"
+msgstr "Attendibilità del certificato per il client RDP"
+
+msgid "Active sessions"
+msgstr "Sessioni attive"
+
+msgid "AD Kerberos (provider unavailable)"
+msgstr "Kerberos AD (provider non disponibile)"
+
+msgid "Allowed AD groups (comma-separated)"
+msgstr "Gruppi AD consentiti (separati da virgola)"
+
+msgid "Allowed source CIDRs (comma-separated)"
+msgstr "Reti sorgente CIDR consentite (separate da virgola)"
+
+msgid "Authenticated routing"
+msgstr "Instradamento autenticato"
+
+msgid "Authentication policy"
+msgstr "Criteri di autenticazione"
+
+msgid "AVC444 (experimental)"
+msgstr "AVC444 (sperimentale)"
+
+msgid "Balanced"
+msgstr "Bilanciato"
+
+msgid "Bidirectional"
+msgstr "Bidirezionale"
+
+msgid "Bitrate in bits per second (blank uses profile)"
+msgstr "Bitrate in bit al secondo (vuoto per usare il profilo)"
+
+msgid "Certificate DNS name"
+msgstr "Nome DNS del certificato"
+
+msgid "Certificate IP SANs (comma-separated)"
+msgstr "SAN IP del certificato (separati da virgola)"
+
+msgid "Check resolution, scaling, limits, addresses and channel settings."
+msgstr "Controlla risoluzione, scala, limiti, indirizzi e impostazioni dei canali."
+
+msgid "Clipboard text and images"
+msgstr "Testo e immagini degli appunti"
+
+msgid "CPU budget (%)"
+msgstr "Quota CPU totale (%)"
+
+msgid "CPU per session (%)"
+msgstr "Quota CPU per sessione (%)"
+
+msgid "Desktop mode"
+msgstr "Modalità desktop"
+
+msgid "Fixed resolution"
+msgstr "Risoluzione fissa"
+
+msgid "Fixed resolution (WxH, blank uses profile)"
+msgstr "Risoluzione fissa (LxA, vuoto per usare il profilo)"
+
+msgid "Graphics codec"
+msgstr "Codec grafico"
+
+msgid "H.264 quality (0–51)"
+msgstr "Qualità H.264 (0–51)"
+
+msgid "HD"
+msgstr "HD"
+
+msgid "HiDPI scale"
+msgstr "Scala HiDPI"
+
+msgid "High motion"
+msgstr "Movimento rapido"
+
+msgid "Listening address"
+msgstr "Indirizzo di ascolto"
+
+msgid "Listening port"
+msgstr "Porta di ascolto"
+
+msgid "Low bandwidth"
+msgstr "Banda ridotta"
+
+msgid "Maximum FPS (blank uses profile)"
+msgstr "FPS massimi (vuoto per usare il profilo)"
+
+msgid "Maximum resolution (WxH)"
+msgstr "Risoluzione massima (LxA)"
+
+msgid "Memory budget (MiB)"
+msgstr "Memoria totale (MiB)"
+
+msgid "Memory per session (MiB)"
+msgstr "Memoria per sessione (MiB)"
+
+msgid "Microphone redirection"
+msgstr "Reindirizzamento del microfono"
+
+msgid "Mirror local and client"
+msgstr "Riproduci in locale e sul client"
+
+msgid "Multiuser capacity"
+msgstr "Capacità multiutente"
+
+msgid "Multiuser Mode"
+msgstr "Modalità multiutente"
+
+msgid "Performance"
+msgstr "Prestazioni"
+
+msgid "Printer redirection"
+msgstr "Reindirizzamento delle stampanti"
+
+msgid "QHD"
+msgstr "QHD"
+
+msgid "Redirect to client"
+msgstr "Reindirizza al client"
+
+msgid "Redirection policy"
+msgstr "Criteri di reindirizzamento"
+
+msgid "Remote Desktop settings"
+msgstr "Impostazioni Desktop remoto"
+
+msgid "Remote Desktop settings could not be saved."
+msgstr "Impossibile salvare le impostazioni di Desktop remoto."
+
+msgid "Renewal window (days)"
+msgstr "Finestra di rinnovo (giorni)"
+
+msgid "Required"
+msgstr "Obbligatori"
+
+msgid "Resource consumption"
+msgstr "Consumo di risorse"
+
+msgid "Save review settings"
+msgstr "Salva impostazioni di revisione"
+
+msgid "Session limits"
+msgstr "Limiti di sessione"
+
+msgid "Smart-card redirection"
+msgstr "Reindirizzamento delle smart card"
+
+msgid "Standalone NTLMv2 (laboratory)"
+msgstr "NTLMv2 autonomo (laboratorio)"
+
+msgid "These settings save a review policy. The Remote Desktop service stays disabled."
+msgstr "Queste impostazioni salvano una configurazione da esaminare. Il servizio Desktop remoto rimane disattivato."
+
+msgid "TLS and NLA"
+msgstr "TLS e NLA"
+
+msgid "To client"
+msgstr "Verso il client"
+
+msgid "To server"
+msgstr "Verso il server"
+
+msgid "Ultrawide"
+msgstr "Ultrawide"
+
+msgid "Workstation Mode"
+msgstr "Modalità workstation"
+
+msgid "4K"
+msgstr "4K"
+
+msgid "4K Performance"
+msgstr "4K prestazioni"
+
+msgid "Certificates"
+msgstr "Certificati"
+
+msgid "Ready"
+msgstr "Pronto"
+
+msgid "Certificate missing"
+msgstr "Certificato mancante"
+
+msgid "TLS store missing"
+msgstr "Archivio TLS mancante"
+
+msgid "Unsafe or inaccessible material"
+msgstr "Materiale non sicuro o inaccessibile"
+
+msgid "Certificate or key invalid"
+msgstr "Certificato o chiave non validi"
+
+msgid "Certificate expired"
+msgstr "Certificato scaduto"
+
+msgid "Certificate not yet valid"
+msgstr "Certificato non ancora valido"
+
+msgid "Certificate renewal due"
+msgstr "Rinnovo del certificato necessario"
+
+msgid "Verified Kerberos NLA principal, TLS binding and authoritative SID mapping are unavailable."
+msgstr "Identità Kerberos NLA verificata, associazione TLS e mappatura autorevole del SID non disponibili."
+
+msgid "The standalone service has no qualified authenticated OS owner handoff."
+msgstr "Il servizio autonomo non dispone di un trasferimento qualificato al titolare autenticato nel sistema operativo."
+
+msgid "The transport cannot route an admitted connection to its owned session."
+msgstr "Il trasporto non può instradare la connessione autorizzata alla sessione del titolare."
+
+msgid "The current engine requires an isolated Microsoft mstsc regression."
+msgstr "Il motore attuale richiede una verifica di regressione in ambiente isolato con Microsoft mstsc."
+
+msgid "A qualified private-session supervisor and live user isolation are required."
+msgstr "Sono richiesti un supervisore qualificato delle sessioni private e una verifica effettiva dell’isolamento tra utenti."
+
+msgid "Physical display protection, input isolation and authenticated local resume require qualification."
+msgstr "La protezione degli schermi fisici, l’isolamento dell’input e la ripresa locale autenticata richiedono una verifica."
+
+msgid "Configure a dedicated Active Directory authorization group."
+msgstr "Configurare un gruppo di autorizzazione Active Directory dedicato."
+
+msgid "Configure a TLS server identity and validate client trust."
+msgstr "Configurare un’identità TLS per il server e verificare che il client la consideri attendibile."
+
+msgid "A non-loopback listener requires explicit source-scoped firewall approval."
+msgstr "L’ascolto su un indirizzo diverso dal loopback richiede l’approvazione esplicita di regole firewall limitate alle sorgenti autorizzate."
+
+msgid "The requested redirection policy requires live enforcement qualification."
+msgstr "Occorre verificare in condizioni reali l’applicazione della politica di reindirizzamento richiesta."
+
+msgid "Readiness blocker"
+msgstr "Requisito di attivazione mancante"
+
+msgid "Certificate expiration"
+msgstr "Scadenza del certificato"
+
+msgid "On disconnect"
+msgstr "Alla disconnessione"
+
+msgid "Workstation disconnect policy"
+msgstr "Politica di disconnessione della postazione"
+
+msgid "Allow same-owner reconnect"
+msgstr "Consenti al titolare di riconnettersi"
+
+msgid "Require authenticated local resume"
+msgstr "Richiedi l’autenticazione per la ripresa locale"
+
+msgid "%d contacts ready"
+msgstr "%d contatti pronti"
+
+msgid "A user who is already signed in gets the same session back"
+msgstr "Un utente già collegato ritrova la stessa sessione"
+
+msgid "AD Kerberos"
+msgstr "Kerberos AD"
+
+msgid "Access"
+msgstr "Accesso"
+
+msgid "Address book name"
+msgstr "Nome della rubrica"
+
+msgid "Administrator authorization was cancelled or refused."
+msgstr "Autorizzazione amministrativa annullata o negata."
+
+msgid "Allowed AD groups"
+msgstr "Gruppi AD autorizzati"
+
+msgid "Allowed AD groups (comma-separated, e.g. domain users@example.com)"
+msgstr "Gruppi AD autorizzati (separati da virgola, es. domain users@example.com)"
+
+msgid "Any LDAP server (OpenLDAP, FreeIPA, Active Directory over LDAP): sign-in through SSSD and the company address book in Thunderbird."
+msgstr "Qualsiasi server LDAP (OpenLDAP, FreeIPA, Active Directory via LDAP): accesso tramite SSSD e rubrica aziendale in Thunderbird."
+
+msgid "Application"
+msgstr "Applicazione"
+
+msgid "Apply LDAP directory?"
+msgstr "Applicare la directory LDAP?"
+
+msgid "Apply Remote Desktop settings?"
+msgstr "Applicare le impostazioni del Desktop remoto?"
+
+msgid "Apply directory"
+msgstr "Applica directory"
+
+msgid "Apply settings"
+msgstr "Applica impostazioni"
+
+msgid "Apply to Thunderbird"
+msgstr "Applica a Thunderbird"
+
+msgid "CA certificate file (needed for ldap:// with STARTTLS)"
+msgstr "File del certificato CA (necessario per ldap:// con STARTTLS)"
+
+msgid "CPU per session"
+msgstr "CPU per sessione"
+
+msgid "CPU per session (e.g. 200% = 2 cores)"
+msgstr "CPU per sessione (es. 200% = 2 core)"
+
+msgid "CalDAV calendar URL"
+msgstr "URL del calendario CalDAV"
+
+msgid "Calendar name"
+msgstr "Nome del calendario"
+
+msgid "CardDAV address book URL (contacts)"
+msgstr "URL della rubrica CardDAV (contatti)"
+
+msgid "Check: "
+msgstr "Controlla: "
+
+msgid "Company address book (LDAP)"
+msgstr "Rubrica aziendale (LDAP)"
+
+msgid "Contacts & Calendars"
+msgstr "Contatti e calendari"
+
+msgid "Contacts and calendars server"
+msgstr "Server di contatti e calendari"
+
+msgid "Copied to %s. In Thunderbird's address book choose Tools → Import → Address book → vCard file and select it."
+msgstr "Copiato in %s. Nella rubrica di Thunderbird scegli Strumenti → Importa → Rubrica → File vCard e selezionalo."
+
+msgid "Disconnect"
+msgstr "Disconnetti"
+
+msgid "Disconnect keeps the desktop running; Log off closes a remote desktop."
+msgstr "Disconnetti lascia attivo il desktop; Disconnetti utente chiude un desktop remoto."
+
+msgid "Disconnected timeout"
+msgstr "Timeout delle sessioni disconnesse"
+
+msgid "Disconnected timeout (minutes, 0 = never)"
+msgstr "Timeout delle sessioni disconnesse (minuti, 0 = mai)"
+
+msgid "Display, redirection and certificate review (advanced)"
+msgstr "Revisione di schermo, reindirizzamenti e certificati (avanzate)"
+
+msgid "From the LDAP directory settings"
+msgstr "Dalle impostazioni della directory LDAP"
+
+msgid "Groups allowed to sign in (comma-separated)"
+msgstr "Gruppi autorizzati all'accesso (separati da virgola)"
+
+msgid "Import a vCard file…"
+msgstr "Importa un file vCard…"
+
+msgid "Import contacts"
+msgstr "Importa contatti"
+
+msgid "Import contacts (.vcf)"
+msgstr "Importa contatti (.vcf)"
+
+msgid "Install Thunderbird if missing"
+msgstr "Installa Thunderbird se manca"
+
+msgid "LDAP directory"
+msgstr "Directory LDAP"
+
+msgid "LDAP directory applied"
+msgstr "Directory LDAP applicata"
+
+msgid "Log off"
+msgstr "Disconnetti utente"
+
+msgid "Log off this remote desktop?"
+msgstr "Chiudere questo desktop remoto?"
+
+msgid "Mail, contacts (CardDAV), company address book (LDAP) and calendars (CalDAV) in one app. Each user enters only their own password the first time."
+msgstr "Posta, contatti (CardDAV), rubrica aziendale (LDAP) e calendari (CalDAV) in un'unica app. Ogni utente inserisce solo la propria password al primo avvio."
+
+msgid "Maximum sessions"
+msgstr "Numero massimo di sessioni"
+
+msgid "Memory per session"
+msgstr "Memoria per sessione"
+
+msgid "Memory per session (e.g. 4G or 25%)"
+msgstr "Memoria per sessione (es. 4G o 25%)"
+
+msgid "Multisession (like Windows Server RDS)"
+msgstr "Multisessione (come Windows Server RDS)"
+
+msgid "Multisession limits"
+msgstr "Limiti della multisessione"
+
+msgid "No output."
+msgstr "Nessun output."
+
+msgid "Not a contacts file"
+msgstr "Non è un file di contatti"
+
+msgid "Not applied"
+msgstr "Non applicato"
+
+msgid "Not installed"
+msgstr "Non installato"
+
+msgid "Nothing was changed where the check failed."
+msgstr "Dove la verifica non è riuscita non è stato modificato nulla."
+
+msgid "One session per user"
+msgstr "Una sessione per utente"
+
+msgid "Processes per session"
+msgstr "Processi per sessione"
+
+msgid "Reader account DN (blank = anonymous)"
+msgstr "DN dell'account di lettura (vuoto = anonimo)"
+
+msgid "Reader account password (not stored by the Control Center)"
+msgstr "Password dell'account di lettura (non salvata dalla console)"
+
+msgid "Remote Desktop service"
+msgstr "Servizio Desktop remoto"
+
+msgid "Remote Desktop service, access and sessions."
+msgstr "Servizio Desktop remoto, accesso e sessioni."
+
+msgid "Remote Desktop settings applied"
+msgstr "Impostazioni del Desktop remoto applicate"
+
+msgid "SSSD restarts; if it rejects the settings the previous configuration is restored. Thunderbird's address book is updated from the Contacts page."
+msgstr "SSSD viene riavviato; se rifiuta le impostazioni viene ripristinata la configurazione precedente. La rubrica di Thunderbird si aggiorna dalla pagina Contatti."
+
+msgid "Search base (e.g. dc=example,dc=com)"
+msgstr "Base di ricerca (es. dc=example,dc=com)"
+
+msgid "Select a valid .vcf (vCard) file."
+msgstr "Seleziona un file .vcf (vCard) valido."
+
+msgid "Servers (comma-separated, e.g. ldaps://ldap.example.com)"
+msgstr "Server (separati da virgola, es. ldaps://ldap.example.com)"
+
+msgid "Service state"
+msgstr "Stato del servizio"
+
+msgid "Session mode"
+msgstr "Modalità delle sessioni"
+
+msgid "Sessions"
+msgstr "Sessioni"
+
+msgid "Show sessions"
+msgstr "Mostra sessioni"
+
+msgid "Start automatically"
+msgstr "Avvio automatico"
+
+msgid "The file is checked and opened in Thunderbird's address book import."
+msgstr "Il file viene verificato e aperto nell'importazione della rubrica di Thunderbird."
+
+msgid "The service restarts: open RDP connections are closed. Administrator authorization is required."
+msgstr "Il servizio viene riavviato: le connessioni RDP aperte vengono chiuse. Serve l'autorizzazione dell'amministratore."
+
+msgid "The service starts with the computer"
+msgstr "Il servizio parte all'accensione del computer"
+
+msgid "These settings save a review policy for display, redirection and certificates. Use the Remote Desktop service section above to change the live service."
+msgstr "Queste impostazioni salvano una policy di revisione per schermo, reindirizzamenti e certificati. Per modificare il servizio attivo usa la sezione Servizio Desktop remoto qui sopra."
+
+msgid "Thunderbird"
+msgstr "Thunderbird"
+
+msgid "Thunderbird configured"
+msgstr "Thunderbird configurato"
+
+msgid "Thunderbird with CardDAV, CalDAV and the LDAP address book."
+msgstr "Thunderbird con CardDAV, CalDAV e la rubrica LDAP."
+
+msgid "Unsaved work in that session is lost."
+msgstr "Il lavoro non salvato in quella sessione va perso."
+
+msgid "Use as company address book"
+msgstr "Usa come rubrica aziendale"
+
+msgid "Use for sign-in"
+msgstr "Usa per l'accesso"
+
+msgid "Use {user} where the user's name goes, e.g. https://cloud.example.com/remote.php/dav/addressbooks/users/{user}/contacts/"
+msgstr "Usa {user} dove va il nome dell'utente, es. https://cloud.example.com/remote.php/dav/addressbooks/users/{user}/contacts/"
+
+msgid "User (e.g. user@example.com) for disconnect or log off"
+msgstr "Utente (es. user@example.com) da disconnettere"
+
+msgid "Windows clients connect with mstsc to this workstation's name. Kerberos (NLA) only; the computer account of the domain authenticates the service."
+msgstr "I client Windows si collegano con mstsc al nome di questa postazione. Solo Kerberos (NLA); il servizio si autentica con l'account computer del dominio."
+
+msgid "Workstation (like Windows 11 Pro)"
+msgstr "Postazione (come Windows 11 Pro)"
+
+msgid "unknown"
+msgstr "sconosciuto"
+
+msgid "vCard files"
+msgstr "File vCard"
+
+msgid "Authentication"
+msgstr "Autenticazione"
+
+msgid "Kerberos (NLA) with the domain computer account"
+msgstr "Kerberos (NLA) con l'account computer del dominio"
+
+msgid "Console privacy"
+msgstr "Privacy della console"
+
+msgid "Remote Desktop compatibility"
+msgstr "Compatibilità del Desktop remoto"
+
+msgid "After Omarchy, Hyprland or aquamarine updates, multisession remote desktops need the remote-session patch rebuilt for the new version. Workstation mode is not affected."
+msgstr "Dopo gli aggiornamenti di Omarchy, Hyprland o aquamarine, i desktop remoti della multisessione richiedono la patch ricompilata per la nuova versione. La modalità postazione non ne è influenzata."
+
+msgid "Compatible"
+msgstr "Compatibile"
+
+msgid "Patch update needed"
+msgstr "Patch da aggiornare"
+
+msgid "State"
+msgstr "Stato"
+
+msgid "system %s, patch %s"
+msgstr "sistema %s, patch %s"
+
+msgid "system %s, package built for %s"
+msgstr "sistema %s, pacchetto costruito per %s"
+
+msgid "Pending updates"
+msgstr "Aggiornamenti in attesa"
+
+msgid "Patch updated"
+msgstr "Patch aggiornata"
+
+msgid "Check pending updates"
+msgstr "Controlla gli aggiornamenti in attesa"
+
+msgid "Update the patch"
+msgstr "Aggiorna la patch"
+
+msgid "Update the remote-session patch?"
+msgstr "Aggiornare la patch delle sessioni remote?"
+
+msgid "Downloads the official aquamarine source for the installed version, applies the patch and builds it (a few minutes). New remote desktops use it; administrator authorization is required."
+msgstr "Scarica il sorgente ufficiale di aquamarine della versione installata, applica la patch e la compila (qualche minuto). I nuovi desktop remoti la useranno; serve l'autorizzazione dell'amministratore."
+
+msgid "Update"
+msgstr "Aggiorna"
+
+msgid "Idle timeout"
+msgstr "Timeout di inattività"
+
+msgid "Idle timeout (minutes, 0 = never)"
+msgstr "Timeout di inattività (minuti, 0 = mai)"
+
+msgid "Disconnects a connection without keyboard or mouse input; the session keeps running"
+msgstr "Disconnette una connessione senza input da tastiera o mouse; la sessione resta attiva"
+
+msgid "%d fine"
+msgstr "%d a posto"
+
+msgid "%d to check"
+msgstr "%d da verificare"
+
+msgid "%d problems"
+msgstr "%d problemi"
+
+msgid "Windows VM launcher"
+msgstr "Avvio della VM Windows"
+
+msgid "Launcher configuration"
+msgstr "Configurazione dell'avvio"
+
+msgid "Manual workspace administration (advanced)"
+msgstr "Amministrazione manuale della VM (avanzata)"
+
+msgid "Opens the Windows virtual machine: starts it when it is off, then connects. Every user seated at this workstation can use it. Domain users sign in to Windows with the same account they use here; the password is asked once and kept in the user's keyring."
+msgstr "Apre la macchina virtuale Windows: la avvia se è spenta, poi si collega. Può usarla ogni utente seduto a questa postazione. Gli utenti di dominio entrano in Windows con lo stesso account che usano qui; la password viene chiesta una volta e resta nel portachiavi dell'utente."
+
+msgid "Launcher"
+msgstr "Lanciatore"
+
+msgid "Configuration"
+msgstr "Configurazione"
+
+msgid "Not configured: an administrator copies /usr/share/omarchy-enterprise/windows-vm.conf.example to /etc/omarchy-enterprise/windows-vm.conf and sets the container name."
+msgstr "Non configurato: un amministratore copia /usr/share/omarchy-enterprise/windows-vm.conf.example in /etc/omarchy-enterprise/windows-vm.conf e imposta il nome del container."
+
+msgid "Open Windows"
+msgstr "Apri Windows"
+
+msgid "Shut down the VM"
+msgstr "Spegni la VM"
+
+msgid "Shut down the Windows VM?"
+msgstr "Spegnere la VM Windows?"
+
+msgid "Windows is shut down for every user connected to it."
+msgstr "Windows viene spento per tutti gli utenti collegati."
+
+msgid "Shut down"
+msgstr "Spegni"
+
+msgid "Forget my Windows password"
+msgstr "Dimentica la mia password Windows"
+
+msgid "Contacts"
+msgstr "Contatti"
+
+msgid "Start and open the Windows virtual machine."
+msgstr "Avvia e apri la macchina virtuale Windows."
+
+msgid "Optional, not used"
+msgstr "Facoltativo, non usato"
+
+msgid "Starts on demand"
+msgstr "Si avvia quando serve"
+
+msgid "Not in use"
+msgstr "Non in uso"

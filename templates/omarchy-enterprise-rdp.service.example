@@ -1,0 +1,10 @@
+[Unit]
+Description=Omarchy Enterprise RDP production readiness gate
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/omarchy-enterprise remote-desktop --require-ready
+DynamicUser=yes
+NoNewPrivileges=yes
+UMask=0077
+LimitCORE=0

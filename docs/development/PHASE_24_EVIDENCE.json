@@ -1,0 +1,131 @@
+{
+  "production_readiness": "BLOCKED",
+  "phase24_changed_files": [
+    "SOURCE-SHA256SUMS",
+    "THIRD_PARTY_NOTICES.md",
+    "docs/development/PHASE_24_EVIDENCE.json",
+    "docs/development/PHASE_24_FINAL_REPORT.md",
+    "locale/it/LC_MESSAGES/omarchy-enterprise.po",
+    "oe/__main__.py",
+    "oe/control_center/model.py",
+    "oe/hypr_rdp.py",
+    "oe/rdp_encoders.py",
+    "oe/rdp_graphics.py",
+    "oe/rdp_handover.py",
+    "oe/rdp_tls.py",
+    "oe/rdp_workstation.py",
+    "oe/rdp_workstation_policy.py",
+    "oe/remote_broker_model.py",
+    "oe/remote_desktop.py",
+    "oe/remote_session_model.py",
+    "packaging/phase15-source.txt",
+    "tests/test_rdp_graphics.py",
+    "tests/test_rdp_tls.py",
+    "tests/test_rdp_workstation.py",
+    "tools/rdp-openh264.cpp",
+    "tools/rdp-workstation-seat.py"
+  ],
+  "compatibility": {
+    "enterprise_pin": "bc64e60220bf0479e91fa24e3d4e1e9521d84182",
+    "reviewed_upstream_pr": "https://github.com/Devolutions/IronRDP/pull/2272",
+    "reviewed_merge": "a6ed971711d392f3446d7bae2b634e24577c2c12",
+    "reference_executable": {
+      "status": "PASS_BUILD",
+      "source": "existing reference build",
+      "revision": "952870d42bd33d8da4b4a0497a36f18bb1e06f6b",
+      "sha256": "2ecee3b4596666e4dd1e3dca793587d2f24ce2d51b90c9d4d907e716ddc9fd66"
+    },
+    "certificate_identity_and_windows_trust": {
+      "status": "NOT_TESTED",
+      "evidence": "No correlated peer verification result"
+    },
+    "credssp_exchange": {
+      "status": "FAIL",
+      "evidence": "UnexpectedEof while reading CredSSP"
+    },
+    "subsequent_rdp_security_offer": {
+      "status": "FAIL",
+      "evidence": "SSL-only offer refused by mandatory NLA gate"
+    },
+    "credential_validation": {
+      "status": "NOT_TESTED",
+      "evidence": "No typed credential rejection or success observed"
+    },
+    "rdp_activation": {
+      "status": "NOT_TESTED",
+      "evidence": "Phase not reached"
+    },
+    "graphics_activation": {
+      "status": "NOT_TESTED",
+      "evidence": "Upstream compositor and input preparation observed before client activation"
+    },
+    "linux_provider_acceptance": {
+      "status": "BLOCKED",
+      "detail": "Minimum CredSSP peer version, AD principal binding and end-to-end NLA remain unqualified"
+    }
+  },
+  "tests": {
+    "enterprise_python": {
+      "status": "PASS_OFFLINE",
+      "passed": 286,
+      "skipped": 0
+    },
+    "phase24_focused": {
+      "status": "PASS_OFFLINE",
+      "passed": 36,
+      "included_in_enterprise_python": true
+    },
+    "native_python": {
+      "status": "PASS_OFFLINE",
+      "passed": 148,
+      "previously_denied_cases_excluded": 9
+    },
+    "native_capture_input_freerdp_and_render_node_probes": {
+      "status": "PASS_BUILD"
+    },
+    "native_capture_input_and_freerdp_self_tests": {
+      "status": "PASS_OFFLINE"
+    },
+    "standalone_rust_frame": {
+      "status": "PASS_OFFLINE",
+      "passed": 3
+    },
+    "openh264_adapter": {
+      "status": "PASS_BUILD",
+      "compiler_flags": [
+        "-Wall",
+        "-Wextra",
+        "-Werror"
+      ]
+    },
+    "openh264_decode": {
+      "status": "PASS_OFFLINE",
+      "independent_idr_frames": 3,
+      "dimensions": [
+        320,
+        240
+      ],
+      "pixel_format": "yuv420p"
+    },
+    "workstation_broker_and_handover": {
+      "status": "PASS_SYNTHETIC"
+    },
+    "source_integrity_and_offline_export": {
+      "status": "PASS_OFFLINE"
+    }
+  },
+  "recorded_phase22_baseline": {
+    "enterprise_python_passed": 250,
+    "native_python_passed": 148,
+    "native_skip_events": 2,
+    "standalone_rust_frame_passed": 3
+  },
+  "pending": {
+    "stock_hyprland_selective_console_protection": "BLOCKED",
+    "privileged_physical_seat_startup": "BLOCKED",
+    "broker_to_user_agent_runtime": "BLOCKED",
+    "vaapi_hardware_encoding": "NOT_TESTED",
+    "supervised_graphical_seat_review": "OPERATOR_REQUIRED",
+    "mstsc_workstation_acceptance": "BLOCKED"
+  }
+}

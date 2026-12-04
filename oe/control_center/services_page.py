@@ -1,0 +1,460 @@
+# SPDX-License-Identifier: MIT
+"""Control Center: the real Remote Desktop service (oe-rdp), LDAP directory, contacts and calendars.
+
+Settings are edited here, validated by oe.enterprise_services, and applied by
+`omarchy-enterprise services-apply` through pkexec (administrator authentication). Non-secret
+drafts are kept in ~/.config/omarchy-enterprise/services/; the LDAP bind password is passed to the
+privileged command on standard input and never stored by the Control Center.
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+
+from gi.repository import Adw, Gio, Gtk
+
+from .. import enterprise_services as es
+from .localization import _
+from .widgets import button, dialog, label, scrolled_text
+
+ADMIN_COMMAND = "/usr/bin/omarchy-enterprise"
+PKEXEC = "/usr/bin/pkexec"
+
+
+def drafts_dir():
+    base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return base / "omarchy-enterprise" / "services"
+
+
+def load_draft(name):
+    try:
+        return json.loads((drafts_dir() / f"{name}.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def save_draft(name, document):
+    directory = drafts_dir()
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path = directory / f"{name}.json"
+    path.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
+    os.chmod(path, 0o600)
+    return path
+
+
+def run_admin(args, *, stdin_text=None, timeout=900):
+    """Runs services-apply as root through pkexec; returns (ok, output)."""
+    try:
+        result = subprocess.run([PKEXEC, ADMIN_COMMAND, "services-apply", *args], input=stdin_text, text=True,
+                                capture_output=True, timeout=timeout)
+    except (OSError, subprocess.TimeoutExpired) as error:
+        return False, str(error)
+    output = (result.stdout + result.stderr).strip()
+    if result.returncode in (126, 127):
+        return False, _("Administrator authorization was cancelled or refused.")
+    return result.returncode == 0, output
+
+
+def read_status():
+    """Current service state and settings; readable without privileges."""
+    from .. import services_apply
+    try:
+        return services_apply.status(services_apply.Host())
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def _section(box, title, description=None):
+    rows = Adw.PreferencesGroup(title=title)
+    if description:
+        rows.set_description(description)
+    box.append(rows)
+    return rows
+
+
+def _switch(rows, title, active, subtitle=None):
+    row = Adw.SwitchRow(title=title, active=bool(active))
+    if subtitle:
+        row.set_subtitle(subtitle)
+    rows.add(row)
+    return row
+
+
+def _text(rows, title, value=""):
+    row = Adw.EntryRow(title=title, text=str(value or ""))
+    rows.add(row)
+    return row
+
+
+def _spin(rows, title, value, low, high, subtitle=None):
+    row = Adw.SpinRow.new_with_range(low, high, 1)
+    row.set_title(title)
+    row.set_value(value)
+    if subtitle:
+        row.set_subtitle(subtitle)
+    rows.add(row)
+    return row
+
+
+def _items(text):
+    return [item.strip() for item in text.split(",") if item.strip()]
+
+
+def _result(center, title, ok, output):
+    dialog(center.window, title if ok else _("Not applied"), "" if ok else _("Nothing was changed where the check failed."),
+           child=scrolled_text(output or _("No output.")))
+
+
+def _apply_document(center, title, kind, document, *, stdin_text=None, extra=()):
+    """Writes the draft, then runs the privileged apply off the UI thread."""
+    path = save_draft(kind, document)
+
+    def operation(_token):
+        return run_admin([kind, str(path), *extra], stdin_text=stdin_text)
+
+    def done(value):
+        ok, output = value
+        _result(center, title, ok, output)
+        center.refresh()
+
+    center.work(operation, done, cancellable=False)
+
+
+# ------------------------------------------------------------------------------ Remote Desktop
+
+FIELD_NAMES = {
+    "allowed_groups": _("Allowed AD groups"), "max_sessions": _("Maximum sessions"),
+    "session_memory_max": _("Memory per session"), "session_cpu_quota": _("CPU per session"),
+    "session_tasks_max": _("Processes per session"), "disconnected_timeout_minutes": _("Disconnected timeout"),
+    "idle_timeout_minutes": _("Idle timeout"),
+}
+
+
+def rdp_service(center):
+    """The live oe-rdp service: state, settings written to /etc/oe-rdp/oe-rdp.toml, sessions."""
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+    status = read_status() or {}
+    current = status.get("document") or load_draft("rdp") or es.RDP_DEFAULTS
+    rows = _section(box, _("Access"),
+                    _("Windows clients connect with mstsc to this workstation's name. Kerberos (NLA) only; "
+                      "the computer account of the domain authenticates the service."))
+    enabled = _switch(rows, _("Start automatically"), current.get("enabled_at_boot", True),
+                      _("The service starts with the computer"))
+    modes = ("workstation", "multisession")
+    mode = Adw.ComboRow(title=_("Session mode"),
+                        model=Gtk.StringList.new([_("Workstation (like Windows 11 Pro)"),
+                                                  _("Multisession (like Windows Server RDS)")]),
+                        selected=modes.index(current.get("session_mode", "workstation")))
+    rows.add(mode)
+    groups = _text(rows, _("Allowed AD groups (comma-separated, e.g. domain users@example.com)"),
+                   ", ".join(current.get("allowed_groups", [])))
+    single = _switch(rows, _("One session per user"), current.get("single_session_per_user", True),
+                     _("A user who is already signed in gets the same session back"))
+    idle = _spin(rows, _("Idle timeout (minutes, 0 = never)"), current.get("idle_timeout_minutes", 0), 0, 10080,
+                 _("Disconnects a connection without keyboard or mouse input; the session keeps running"))
+
+    rows = _section(box, _("Multisession limits"))
+    sessions_max = _spin(rows, _("Maximum sessions"), current.get("max_sessions", 10), 1, 200)
+    timeout = _spin(rows, _("Disconnected timeout (minutes, 0 = never)"),
+                    current.get("disconnected_timeout_minutes", 120), 0, 10080)
+    memory = _text(rows, _("Memory per session (e.g. 4G or 25%)"), current.get("session_memory_max", "25%"))
+    cpu = _text(rows, _("CPU per session (e.g. 200% = 2 cores)"), current.get("session_cpu_quota", "200%"))
+    tasks = _spin(rows, _("Processes per session"), current.get("session_tasks_max", 4096), 64, 1_000_000)
+
+    error = label("", "error")
+    box.append(error)
+
+    def build():
+        return es.rdp_validate({
+            "enabled_at_boot": enabled.get_active(),
+            "session_mode": modes[mode.get_selected()],
+            "allowed_groups": _items(groups.get_text()),
+            "single_session_per_user": single.get_active(),
+            "max_sessions": int(sessions_max.get_value()),
+            "disconnected_timeout_minutes": int(timeout.get_value()),
+            "idle_timeout_minutes": int(idle.get_value()),
+            "session_memory_max": memory.get_text().strip(),
+            "session_cpu_quota": cpu.get_text().strip(),
+            "session_tasks_max": int(tasks.get_value()),
+        })
+
+    def apply():
+        try:
+            document = build()
+        except es.Invalid as invalid:
+            fields = [FIELD_NAMES.get(name.strip(), name.strip()) for name in str(invalid).split(",")]
+            error.set_text(_("Check: ") + ", ".join(fields))
+            return
+        error.set_text("")
+        dialog(center.window, _("Apply Remote Desktop settings?"),
+               _("The service restarts: open RDP connections are closed. Administrator authorization is required."),
+               _("Apply"), lambda: _apply_document(center, _("Remote Desktop settings applied"), "rdp", document))
+
+    box.append(button(_("Apply settings"), apply, suggested=True))
+
+    rows = _section(box, _("Sessions"), _("Disconnect keeps the desktop running; Log off closes a remote desktop."))
+    user = _text(rows, _("User (e.g. user@example.com) for disconnect or log off"))
+
+    def sessions(action):
+        def operation(_token):
+            args = ["sessions", action] + ([user.get_text().strip()] if action != "list" else [])
+            return run_admin(args, timeout=60)
+
+        center.work(operation, lambda value: _result(center, _("Sessions"), *value), cancellable=False)
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Show sessions"), lambda: sessions("list")))
+    actions.append(button(_("Disconnect"), lambda: sessions("disconnect")))
+    actions.append(button(_("Log off"), lambda: dialog(center.window, _("Log off this remote desktop?"),
+                                                        _("Unsaved work in that session is lost."), _("Log off"),
+                                                        lambda: sessions("close"), destructive=True)))
+    box.append(actions)
+    return box
+
+
+# ------------------------------------------------------------------------------------- LDAP
+
+def ldap_section(center):
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+    current = es.LDAP_DEFAULTS | (load_draft("ldap") or {})
+    rows = _section(box, _("LDAP directory"),
+                    _("Any LDAP server (OpenLDAP, FreeIPA, Active Directory over LDAP): sign-in through SSSD "
+                      "and the company address book in Thunderbird."))
+    servers = _text(rows, _("Servers (comma-separated, e.g. ldaps://ldap.example.com)"), ", ".join(current["servers"]))
+    base = _text(rows, _("Search base (e.g. dc=example,dc=com)"), current["search_base"])
+    ca = _text(rows, _("CA certificate file (needed for ldap:// with STARTTLS)"), current["ca_certificate"])
+    bind = _text(rows, _("Reader account DN (blank = anonymous)"), current["bind_dn"])
+    password = Adw.PasswordEntryRow(title=_("Reader account password (not stored by the Control Center)"))
+    rows.add(password)
+    login = _switch(rows, _("Use for sign-in"), current["use_for_login"])
+    groups = _text(rows, _("Groups allowed to sign in (comma-separated)"), ", ".join(current["allowed_groups"]))
+    book = _switch(rows, _("Use as company address book"), current["use_as_address_book"])
+    name = _text(rows, _("Address book name"), current["address_book_name"])
+    error = label("", "error")
+    box.append(error)
+
+    def build():
+        return es.ldap_validate({
+            "servers": _items(servers.get_text()), "search_base": base.get_text().strip(),
+            "ca_certificate": ca.get_text().strip(), "bind_dn": bind.get_text().strip(),
+            "allowed_groups": _items(groups.get_text()), "use_for_login": login.get_active(),
+            "use_as_address_book": book.get_active(), "address_book_name": name.get_text().strip(),
+        })
+
+    def apply():
+        try:
+            document = build()
+        except es.Invalid as invalid:
+            error.set_text(_("Check: ") + str(invalid))
+            return
+        error.set_text("")
+        secret = password.get_text()
+        dialog(center.window, _("Apply LDAP directory?"),
+               _("SSSD restarts; if it rejects the settings the previous configuration is restored. "
+                 "Thunderbird's address book is updated from the Contacts page."),
+               _("Apply"), lambda: _apply_document(center, _("LDAP directory applied"), "ldap", document,
+                                                   stdin_text=secret + "\n"))
+
+    box.append(button(_("Apply directory"), apply, suggested=True))
+    return box
+
+
+# --------------------------------------------------------------------- Contacts and calendars
+
+def contacts_page(center):
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+    current = es.DAV_DEFAULTS | (load_draft("dav") or {})
+    installed = Path(es.THUNDERBIRD_DIR).exists()
+    rows = _section(box, _("Thunderbird"),
+                    _("Mail, contacts (CardDAV), company address book (LDAP) and calendars (CalDAV) in one app. "
+                      "Each user enters only their own password the first time."))
+    rows.add(Adw.ActionRow(title=_("Application"), subtitle=_("Installed") if installed else _("Not installed")))
+    install = _switch(rows, _("Install Thunderbird if missing"), not installed)
+
+    rows = _section(box, _("Contacts and calendars server"),
+                    _("Use {user} where the user's name goes, e.g. "
+                      "https://cloud.example.com/remote.php/dav/addressbooks/users/{user}/contacts/"))
+    card = _text(rows, _("CardDAV address book URL (contacts)"), current["carddav_url"])
+    card_name = _text(rows, _("Address book name"), current["carddav_name"])
+    cal = _text(rows, _("CalDAV calendar URL"), current["caldav_url"])
+    cal_name = _text(rows, _("Calendar name"), current["caldav_name"])
+    ldap = load_draft("ldap")
+    rows.add(Adw.ActionRow(title=_("Company address book (LDAP)"),
+                           subtitle=_("From the LDAP directory settings") if ldap and ldap.get("use_as_address_book")
+                           else _("Not configured")))
+    error = label("", "error")
+    box.append(error)
+
+    def apply():
+        try:
+            dav = es.dav_validate({"carddav_url": card.get_text(), "carddav_name": card_name.get_text(),
+                                   "caldav_url": cal.get_text(), "caldav_name": cal_name.get_text()})
+            ldap_doc = es.ldap_validate(ldap) if ldap else None
+        except es.Invalid as invalid:
+            error.set_text(_("Check: ") + str(invalid))
+            return
+        error.set_text("")
+        dav_path = save_draft("dav", dav)
+        extra = ["--dav", str(dav_path)]
+        if ldap_doc:
+            extra += ["--ldap", str(save_draft("ldap", ldap_doc))]
+        if install.get_active():
+            extra.append("--install")
+
+        def operation(_token):
+            return run_admin(["thunderbird", *extra])
+
+        def done(value):
+            _result(center, _("Thunderbird configured"), *value)
+            center.refresh()
+
+        center.work(operation, done, cancellable=False)
+
+    box.append(button(_("Apply to Thunderbird"), apply, suggested=True))
+
+    rows = _section(box, _("Import contacts (.vcf)"),
+                    _("The file is checked and opened in Thunderbird's address book import."))
+    box.append(button(_("Import a vCard file…"), lambda: import_vcard(center)))
+    return box
+
+
+def import_vcard(center):
+    chooser = Gtk.FileChooserNative(title=_("Import contacts"), transient_for=center.window,
+                                    action=Gtk.FileChooserAction.OPEN, modal=True)
+    vcf = Gtk.FileFilter()
+    vcf.set_name(_("vCard files"))
+    vcf.add_pattern("*.vcf")
+    vcf.add_pattern("*.vcard")
+    chooser.add_filter(vcf)
+
+    def selected(widget, response):
+        if response == Gtk.ResponseType.ACCEPT:
+            file = widget.get_file()
+            try:
+                if not isinstance(file, Gio.File) or not file.get_path():
+                    raise es.Invalid("vcf")
+                source = Path(file.get_path())
+                count = es.vcard_count(source.read_bytes())
+                target_dir = Path.home() / _("Contacts")
+                target_dir.mkdir(exist_ok=True)
+                target = target_dir / source.name
+                if source.resolve() != target.resolve():
+                    shutil.copyfile(source, target)
+            except (OSError, es.Invalid):
+                dialog(center.window, _("Not a contacts file"), _("Select a valid .vcf (vCard) file."))
+            else:
+                thunderbird = shutil.which("thunderbird")
+                if thunderbird:
+                    subprocess.Popen([thunderbird, "-addressbook"], stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                dialog(center.window, _("%d contacts ready") % count,
+                       _("Copied to %s. In Thunderbird's address book choose Tools → Import → Address book "
+                         "→ vCard file and select it.") % target)
+        widget.destroy()
+
+    chooser.connect("response", selected)
+    chooser.show()
+
+
+# ------------------------------------------------------------- Remote Desktop update compatibility
+
+COMPAT = "/usr/lib/oe-rdp/oe-rdp-compat"
+
+
+def compat_section(center):
+    """Updates & Recovery: is the remote-session patch still compatible after system updates?"""
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(box, _("Remote Desktop compatibility"),
+                    _("After Omarchy, Hyprland or aquamarine updates, multisession remote desktops need the "
+                      "remote-session patch rebuilt for the new version. Workstation mode is not affected."))
+    if not Path(COMPAT).exists():
+        rows.add(Adw.ActionRow(title=_("Remote Desktop service"), subtitle=_("Not installed")))
+        return box
+    try:
+        result = subprocess.run([COMPAT, "check", "--json"], capture_output=True, text=True, timeout=30)
+        info = json.loads(result.stdout)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        info = {"status": "unknown"}
+    labels = {"compatible": _("Compatible"), "rebuild-needed": _("Patch update needed"), "unknown": _("Unknown")}
+    rows.add(Adw.ActionRow(title=_("State"), subtitle=labels.get(info.get("status"), _("Unknown"))))
+    rows.add(Adw.ActionRow(title="aquamarine", subtitle=_("system %s, patch %s") % (
+        info.get("aquamarine_system", "?"), info.get("aquamarine_patch", "?"))))
+    rows.add(Adw.ActionRow(title="Hyprland", subtitle=_("system %s, package built for %s") % (
+        info.get("hyprland_system", "?"), info.get("hyprland_built_for", "?"))))
+
+    def pending():
+        def operation(_token):
+            try:
+                done = subprocess.run([COMPAT, "pending"], capture_output=True, text=True, timeout=120)
+                return done.returncode == 0, (done.stdout + done.stderr).strip()
+            except (OSError, subprocess.SubprocessError) as error:
+                return False, str(error)
+        center.work(operation, lambda value: _result(center, _("Pending updates"), *value), cancellable=False)
+
+    def rebuild():
+        def operation(_token):
+            try:
+                done = subprocess.run([PKEXEC, COMPAT, "rebuild"], capture_output=True, text=True, timeout=1800)
+            except (OSError, subprocess.SubprocessError) as error:
+                return False, str(error)
+            if done.returncode in (126, 127):
+                return False, _("Administrator authorization was cancelled or refused.")
+            return done.returncode == 0, (done.stdout + done.stderr).strip()
+
+        def done(value):
+            _result(center, _("Patch updated"), *value)
+            center.refresh()
+
+        center.work(operation, done, cancellable=False)
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Check pending updates"), pending))
+    actions.append(button(_("Update the patch"), lambda: dialog(
+        center.window, _("Update the remote-session patch?"),
+        _("Downloads the official aquamarine source for the installed version, applies the patch and builds it "
+          "(a few minutes). New remote desktops use it; administrator authorization is required."),
+        _("Update"), rebuild), suggested=info.get("status") == "rebuild-needed"))
+    box.append(actions)
+    return box
+
+
+WINDOWS_LAUNCHER = "/usr/bin/omarchy-enterprise-windows"
+WINDOWS_CONF = "/etc/omarchy-enterprise/windows-vm.conf"
+
+
+def windows_launcher(center):
+    """Windows VM page: open the VM with the launcher (starts it if needed, same domain account)."""
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(box, _("Windows VM launcher"),
+                    _("Opens the Windows virtual machine: starts it when it is off, then connects. Every user "
+                      "seated at this workstation can use it. Domain users sign in to Windows with the same account "
+                      "they use here; the password is asked once and kept in the user's keyring."))
+    if not os.access(WINDOWS_LAUNCHER, os.X_OK):
+        rows.add(Adw.ActionRow(title=_("Launcher"), subtitle=_("Not installed")))
+        return box
+    if not Path(WINDOWS_CONF).exists():
+        rows.add(Adw.ActionRow(title=_("Configuration"), subtitle=_(
+            "Not configured: an administrator copies /usr/share/omarchy-enterprise/windows-vm.conf.example "
+            "to /etc/omarchy-enterprise/windows-vm.conf and sets the container name.")))
+        return box
+    rows.add(Adw.ActionRow(title=_("Configuration"), subtitle=WINDOWS_CONF))
+
+    def run(*args):
+        try:
+            subprocess.Popen([WINDOWS_LAUNCHER, *args], start_new_session=True,
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError as error:
+            _result(center, _("Windows VM launcher"), False, str(error))
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Open Windows"), lambda: run(), suggested=True))
+    actions.append(button(_("Shut down the VM"), lambda: dialog(
+        center.window, _("Shut down the Windows VM?"), _("Windows is shut down for every user connected to it."),
+        _("Shut down"), lambda: run("--stop"))))
+    actions.append(button(_("Forget my Windows password"), lambda: run("--forget-password")))
+    box.append(actions)
+    return box

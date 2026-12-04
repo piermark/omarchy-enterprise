@@ -1,0 +1,12 @@
+{
+  "version": 2,
+  "mode": "off",
+  "backend": "hypr-rdp",
+  "enterprise": {
+    "desktop_mode": "workstation",
+    "authentication": "active-directory",
+    "enable_requested": false,
+    "allowed_groups": ["remote-desktop-users@lab.example"],
+    "tls": {"mode": "enterprise-pki", "fqdn": "rdp.lab.example"}
+  }
+}

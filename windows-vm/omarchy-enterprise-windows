@@ -1,0 +1,98 @@
+#!/bin/bash
+# Omarchy Enterprise — Windows VM launcher (a dockur/windows container reached with FreeRDP on localhost).
+#  - starts the VM when it is off (omarchy-enterprise-windows-start.service; polkit lets any user seated at the
+#    workstation start or stop only that VM, no other Docker access)
+#  - asks each user once for the Windows account and password; the password stays in the user's keyring
+#    (libsecret) and is never passed on a command line
+#  - reports problems with desktop notifications
+# Configuration: /etc/omarchy-enterprise/windows-vm.conf (see windows-vm.conf.example).
+# Usage: omarchy-enterprise-windows [--stop | --forget-password]
+set -uo pipefail
+
+SYS_CONF=/etc/omarchy-enterprise/windows-vm.conf
+CONTAINER=windows HOST=127.0.0.1 PORT=3389 WAIT=240 TITLE="Windows" CERT_FINGERPRINT="" KRB5_CONFIG_FILE=""
+DOMAIN_LOGIN=yes DOMAIN_NETBIOS=""
+if [[ -r $SYS_CONF ]]; then
+  while IFS='=' read -r key value; do
+    value=${value%\"}; value=${value#\"}
+    case $key in
+      CONTAINER|HOST|PORT|WAIT|TITLE|CERT_FINGERPRINT|KRB5_CONFIG_FILE|DOMAIN_LOGIN|DOMAIN_NETBIOS) printf -v "$key" '%s' "$value" ;;
+    esac
+  done < <(grep -E '^[A-Z0-9_]+=' "$SYS_CONF")
+fi
+USER_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy-enterprise-windows.conf"   # WIN_USER=<Windows account>
+WIN_USER=""
+[[ -r $USER_CONF ]] && WIN_USER=$(sed -n 's/^WIN_USER=//p' "$USER_CONF" | head -1)
+SECRET=(service omarchy-enterprise-windows container "$CONTAINER" account)
+
+note() { notify-send -a "$TITLE" -i windows "$TITLE" "$1" 2>/dev/null || echo "$TITLE: $1" >&2; }
+port_open() { nc -z -w 1 "$HOST" "$PORT" 2>/dev/null; }
+
+case "${1:-}" in
+  --stop)
+    if systemctl start omarchy-enterprise-windows-stop.service; then note "Windows VM stopped"; else note "Could not stop the Windows VM"; fi
+    exit ;;
+  --forget-password)
+    [[ -n $WIN_USER ]] && secret-tool clear "${SECRET[@]}" "$WIN_USER"
+    rm -f "$USER_CONF"; note "Windows account and password forgotten"
+    exit ;;
+  "") ;;
+  *) echo "usage: omarchy-enterprise-windows [--stop | --forget-password]" >&2; exit 2 ;;
+esac
+
+# 0. Which Windows account to use. A domain user (user@domain, as SSSD names them) signs in to the VM with
+#    the same account, like on a domain-joined Windows PC (the VM must be joined to that domain). The account
+#    is passed as user@domain, which Windows accepts for any domain; DOMAIN_NETBIOS, if set, gives NETBIOS\user.
+if [[ -z $WIN_USER && $DOMAIN_LOGIN == yes && $USER == *@* ]]; then
+  if [[ -n $DOMAIN_NETBIOS ]]; then WIN_USER="${DOMAIN_NETBIOS}\\${USER%%@*}"; else WIN_USER=$USER; fi
+fi
+# Otherwise (local account) ask once.
+if [[ -z $WIN_USER ]]; then
+  WIN_USER=$(zenity --entry --title="$TITLE" --text="Windows account for the VM:" --entry-text="${USER%%@*}") || exit 1
+  WIN_USER=${WIN_USER//[^A-Za-z0-9._\\@-]/}
+  [[ -n $WIN_USER ]] || exit 1
+  mkdir -p "$(dirname "$USER_CONF")" && printf 'WIN_USER=%s\n' "$WIN_USER" > "$USER_CONF"
+fi
+
+# 1. Is the VM running?
+if ! port_open; then
+  note "Starting the Windows VM…"
+  if ! systemctl start omarchy-enterprise-windows-start.service; then
+    note "Could not start the Windows VM (permission denied or Docker unavailable)"
+    exit 1
+  fi
+  for ((i = 0; i < WAIT; i += 2)); do port_open && break; sleep 2; done
+  if ! port_open; then
+    note "The Windows VM does not answer on $HOST:$PORT after $WAIT s"
+    exit 1
+  fi
+  sleep 5   # Windows opens the port before its RDP service is ready
+fi
+
+# 2. Password from the user's keyring, asked once
+WIN_PASS=$(secret-tool lookup "${SECRET[@]}" "$WIN_USER")
+if [[ -z $WIN_PASS ]]; then
+  WIN_PASS=$(zenity --password --title="$TITLE: password for $WIN_USER") || exit 1
+  [[ -n $WIN_PASS ]] || exit 1
+  printf '%s' "$WIN_PASS" | secret-tool store --label="$TITLE ($WIN_USER)" "${SECRET[@]}" "$WIN_USER" \
+    || note "The password was not saved in the keyring"
+fi
+
+[[ -n $KRB5_CONFIG_FILE ]] && export KRB5_CONFIG=$KRB5_CONFIG_FILE
+HYPR_SCALE=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused == true) | .scale' 2>/dev/null)
+SCALE_PERCENT=$(awk -v s="${HYPR_SCALE:-1}" 'BEGIN { print int(s * 100) }')
+
+RDP_ARGS=("/u:$WIN_USER" "/p:$WIN_PASS" "/v:$HOST:$PORT" -grab-keyboard /sound /microphone /clipboard
+  "/title:$TITLE" /dynamic-resolution /gfx:AVC444 /floatbar:sticky:off,default:visible,show:fullscreen)
+if [[ -n $CERT_FINGERPRINT ]]; then RDP_ARGS+=("/cert:fingerprint:sha256:$CERT_FINGERPRINT"); else RDP_ARGS+=(/cert:tofu); fi
+if ((SCALE_PERCENT >= 170)); then RDP_ARGS+=("/scale:180")
+elif ((SCALE_PERCENT >= 130)); then RDP_ARGS+=("/scale:140"); fi
+
+printf '%s\n' "${RDP_ARGS[@]}" | xfreerdp3 /args-from:stdin
+rc=$?
+unset WIN_PASS
+# 0 = closed normally; 12 = logged off from Windows
+if ((rc != 0 && rc != 12)); then
+  note "Connection ended with error $rc. If the Windows password changed: omarchy-enterprise-windows --forget-password"
+fi
+exit $rc

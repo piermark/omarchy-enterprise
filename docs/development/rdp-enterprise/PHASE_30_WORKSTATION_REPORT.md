@@ -1,0 +1,7 @@
+# Phase 30 workstation lifecycle
+
+Workstation is the default Enterprise desktop policy. The existing broker checks admission before it asks the compositor contract about the desktop. No desktop produces a physical-seat startup requirement. An existing desktop must match the admitted owner and provide independent console protection before the agent attaches. One desktop lease is allowed. Retained leases keep the same session owner, and authorization is checked again for reconnect. The session generation invalidates stale clients. Inactivity, disconnect, agent failure and administrative termination revoke remote access and drain the agent.
+
+A protected desktop can remain behind the reconnect window without stopping its applications. An authenticated local resume or independently observed retirement releases the reservation. Connection admission rechecks retained desktop recovery, allowing a new request to proceed once local recovery has been confirmed. Failed cleanup remains reserved for supervision and retry. The tests exercise only the independent compositor contract and synthetic leases.
+
+The physical-seat session startup mechanism and selective presentation and input protection remain `BLOCKED`. Live workstation attachment requires independent proof that physical displays are protected, local input is isolated, and remote capture and input are restricted to the lease. A managed headless output is available in the lab graphics mode and makes no console protection guarantee.

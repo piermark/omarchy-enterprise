@@ -1,0 +1,9 @@
+# Phase 19A Rollback Preview
+
+Updates & Recovery opens a native English/Italian read-only dialog. User-owned operational and pilot bookmark ledgers report checkpoint availability, current and expected counts, added and removed entries, drift affecting managed entries and ownership conflicts. The dialog suppresses bookmark text, URI and personal content. It shows an explicit Access restricted state for administrator-owned operational configuration and CUPS. It lists fixed managed file identifiers and CUPS as potentially affected.
+
+The existing trusted administrator CLI now has an `operational rollback-preview` read-only action. It projects the operational configuration checkpoint into presence and restore/remove categories and uses the CUPS receipt and verified queue plan for removal counts, endpoint undo and default restoration. CUPS validation conflicts prompt administrator review. The CLI omits content, hashes, approval tokens, queue names, endpoints, commands and receipt markers. The graphical path does not read system receipts or query CUPS.
+
+Bookmark projection reuses the selective target calculation and merge rules. It refuses pending journals and detects inconsistent samples without running recovery. It can identify changes to recorded managed entries. The existing checkpoint only retains the pre-refresh document and expected managed entries, so arbitrary post-refresh personal changes cannot reliably be reconstructed. Personal content remains outside the displayed preview.
+
+Every preview is informational. Reopen for a fresh snapshot. Existing rollback actions retain their approval or confirmation, ownership and state checks. A preview response cannot serve as an approval token. Automated coverage includes valid and missing checkpoints, no recovery or writes, before/after state, external modifications, ownership, redaction and stale sampling. Native rendering and privileged live reads were not exercised.

@@ -11,11 +11,11 @@ import shlex
 import shutil
 import sys
 
-from . import operational
+from . import __version__, operational
 
 PACMAN = "/usr/bin/pacman"
 PACKAGE = "omarchy-enterprise"
-VERSION = "0.5.0-1"
+VERSION = f"{__version__}-1"
 REQUIRED = ("bash", "python", "python-gobject", "gtk4>=4.8", "libadwaita>=1.4")
 INSTALLER = ("/usr/bin/omarchy-enterprise", "provision-wizard", "--native")
 

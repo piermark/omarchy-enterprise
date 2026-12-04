@@ -1,0 +1,9 @@
+# 18C.4 checkpoint 02 · Interactive desktop
+
+The experimental path starts a private Hyprland instance with a single 1280×720 output and a fullscreen Foot terminal. The terminal runs in the compositor's private filesystem and network namespace. The native Wayland capture verifies output identity, geometry, SHM constraints and a completed snapshot before signaling readiness. During the session the encoder requests one snapshot at a time, capped at 10 FPS. The same envelope SHA-256, monotonic sequence and fixed geometry checks used by the synthetic streaming path protect the frame handoff. Interactive snapshots carry real desktop pixels and require human verification.
+
+IronRDP accepts exactly one preconnected private-loopback connection. The Windows relay listens on Windows loopback at port 13389 and carries raw bytes over an existing approved SSH session. The Linux relay opens its listener only inside a verified private namespace. The compositor retains the existing Internet socket filter and private render-node mount policy. Input originates from the authenticated connection and goes to an inherited endpoint for the newly created Wayland socket. The synthetic RDP and benchmark entry points retain their independent FreeRDP verification and input sink.
+
+A prepared directory belongs to a single launch. A one-time lab token and certificate are generated there. The launcher atomically claims it, stages isolated resources, waits for input and capture readiness, then starts the RDP peer. Disconnect or failure stops the compositor and removes session secrets. Each reconnect attempt requires a new prepared session. Port 3389 and the physical desktop are outside this procedure.
+
+The desktop path is **NOT_TESTED** live. The desktop input and lifecycle checkpoints record offline checks. The [first connection procedure](RDP_FIRST_CONNECTION.md) describes the supervised handoff and approval points.

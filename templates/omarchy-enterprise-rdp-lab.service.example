@@ -1,0 +1,15 @@
+[Unit]
+Description=Omarchy Enterprise RDP isolated laboratory (manual activation only)
+ConditionPathExists=%h/.local/state/omarchy-enterprise/rdp-lab/lab.toml
+ConditionPathExists=%h/.local/state/omarchy-enterprise/rdp-lab/certificate.pem
+ConditionPathExists=%h/.local/state/omarchy-enterprise/rdp-lab/private-key.pem
+ConditionPathExists=%h/.local/state/omarchy-enterprise/rdp-lab/lab-password
+
+[Service]
+Type=exec
+Environment=RUST_LOG=off,oe_rdp_graphics=info
+ExecStart=/usr/bin/omarchy-enterprise-hypr-rdp --config %h/.local/state/omarchy-enterprise/rdp-lab/lab.toml --bind 127.0.0.1:13389 --auth-mode configured --cert %h/.local/state/omarchy-enterprise/rdp-lab/certificate.pem --key %h/.local/state/omarchy-enterprise/rdp-lab/private-key.pem --password-file %h/.local/state/omarchy-enterprise/rdp-lab/lab-password
+NoNewPrivileges=yes
+UMask=0077
+LimitCORE=0
+Restart=no

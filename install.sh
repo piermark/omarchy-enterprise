@@ -15,6 +15,7 @@ Offline staging:
 
 This installer provisions only an isolated, user-owned directory (mode 0700).
 Use one of: standalone, active-directory, full-enterprise.
+Specify --rdp-policy FILE with --profile to stage a Remote Desktop review.
 Use --yes after reviewing the operation for noninteractive confirmation.
 The installer does not install packages, start services or enroll AD.
 TEXT

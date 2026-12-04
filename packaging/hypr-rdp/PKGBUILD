@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: MIT
+pkgname=omarchy-enterprise-hypr-rdp
+pkgver=0.1.9
+pkgrel=1
+pkgdesc='Pinned Hyprland RDP engine with Enterprise lab display and clipboard controls'
+arch=('x86_64')
+url='https://github.com/MuNeNiCK/hypr-rdp'
+license=('MIT' 'Apache-2.0' 'BSD-2-Clause')
+depends=('fuse3' 'glibc' 'hyprland' 'libpulse' 'libva' 'libxkbcommon' 'mesa' 'pam' 'pipewire' 'wayland')
+makedepends=('cargo' 'clang' 'cmake' 'git' 'pkgconf')
+optdepends=('intel-media-driver: VA-API on supported Intel GPUs'
+            'libva-mesa-driver: VA-API on supported AMD GPUs'
+            'libva-utils: operator VA-API diagnostics')
+_commit=42a80054635d32edbdf485f6f3dc8b2df6cd05d8
+source=("hypr-rdp::git+${url}.git#commit=${_commit}" 'known-good.patch' 'managed-headless.patch' 'test-api.patch')
+sha256sums=('SKIP' '837dadf498d81a003970f55866cb06f683ba7e667a324f81b9165bfe1f801ab3' '9f5b4e86345691663c0284014b7ebe8c307d20e91c781eac29f828e8ad1275a8' 'b0d0dca011bbe2a732d7b0449eb75609ff36a9a0b2896b19d0840dce126fbc62')
+options=('!strip' '!debug')
+
+prepare() {
+    cd "$srcdir/hypr-rdp"
+    [[ $(git rev-parse HEAD) == "$_commit" ]]
+    patch --batch --forward -p1 < "$srcdir/known-good.patch"
+    sha256sum --strict -c <<'CHECKSUMS'
+d35d7203449f933ccb5aca9a7147666beb504dafcd42138eea2050211aef08d3  Cargo.toml
+bfdba0ebe44ab8c0174af5adf4aa8f7756b604a13fcc9670a9bf274fea19e8e5  Cargo.lock
+CHECKSUMS
+    patch --batch --forward -p1 < "$srcdir/managed-headless.patch"
+    patch --batch --forward -p1 < "$srcdir/test-api.patch"
+    cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+    cd "$srcdir/hypr-rdp"
+    export CARGO_TARGET_DIR="$srcdir/cargo-target"
+    cargo build --frozen --release
+}
+
+check() {
+    cd "$srcdir/hypr-rdp"
+    export CARGO_TARGET_DIR="$srcdir/cargo-target"
+    cargo test --frozen --release enterprise_
+}
+
+package() {
+    cd "$srcdir/hypr-rdp"
+    install -Dm755 "$srcdir/cargo-target/release/hypr-rdp" "$pkgdir/usr/bin/$pkgname"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    local cargo_cache="${CARGO_HOME:-$HOME/.cargo}"
+    local ironrdp=("$cargo_cache"/git/checkouts/ironrdp-*/a6ed971)
+    local openh264=("$cargo_cache"/registry/src/*/openh264-sys2-0.9.6/upstream/LICENSE)
+    install -Dm644 "${ironrdp[0]}/LICENSE-MIT" "$pkgdir/usr/share/licenses/$pkgname/IronRDP-MIT"
+    install -Dm644 "${ironrdp[0]}/LICENSE-APACHE" "$pkgdir/usr/share/licenses/$pkgname/IronRDP-Apache"
+    install -Dm644 "${openh264[0]}" "$pkgdir/usr/share/licenses/$pkgname/OpenH264"
+    install -Dm644 Cargo.lock "$pkgdir/usr/share/doc/$pkgname/Cargo.lock"
+}

@@ -1,0 +1,546 @@
+--- a/src/config.rs
++++ b/src/config.rs
+@@ -192,6 +192,9 @@
+ 
+ #[derive(Debug, Deserialize, Default)]
+ struct ConfigFile {
++    headless_max_resolution: Option<String>,
++    headless_startup_resolution: Option<String>,
++    clipboard_enabled: Option<bool>,
+     auth_mode: Option<String>,
+     pam_service: Option<String>,
+     bind: Option<String>,
+@@ -272,6 +275,8 @@
+     pub key: Option<String>,
+     pub authentication: AuthConfig,
+     pub resolution: (u32, u32),
++    pub headless_max_resolution: Option<(u32, u32)>,
++    pub clipboard_enabled: bool,
+     pub headless_scale: f64,
+     pub capture_mode: CaptureMode,
+     pub bitrate: u32,
+@@ -423,8 +428,12 @@
+         let bind = parse_bind_addr(&bind)?;
+         let cert = args.cert.or(config.cert);
+         let key = args.key.or(config.key);
++        let enterprise_headless = config.headless_max_resolution.is_some();
++        let file_transfer_config = config.file_transfer_mode.or_else(|| {
++            enterprise_headless.then(|| "off".into())
++        });
+         let requested_file_transfer_mode =
+-            resolve_file_transfer_mode(args.file_transfer_mode, config.file_transfer_mode)?;
++            resolve_file_transfer_mode(args.file_transfer_mode, file_transfer_config)?;
+         let file_transfer_mode = requested_file_transfer_mode.for_build();
+         if file_transfer_mode != requested_file_transfer_mode {
+             tracing::warn!(?requested_file_transfer_mode, ?file_transfer_mode,
+@@ -444,9 +453,23 @@
+         }
+ 
+         let resolution_fixed = args.resolution.is_some() || config.resolution.is_some();
++        let headless_max_resolution = config
++            .headless_max_resolution
++            .as_deref()
++            .map(parse_headless_resolution)
++            .transpose()?;
++        anyhow::ensure!(
++            !resolution_fixed || config.headless_startup_resolution.is_none(),
++            "Use resolution for a fixed desktop or headless_startup_resolution for automatic sizing"
++        );
++        anyhow::ensure!(
++            headless_max_resolution.is_some() || config.headless_startup_resolution.is_none(),
++            "headless_startup_resolution requires headless_max_resolution"
++        );
+         let resolution_str = args
+             .resolution
+             .or(config.resolution)
++            .or(config.headless_startup_resolution)
+             .unwrap_or_else(|| "1920x1080".into());
+         let headless_scale = resolve_headless_scale(args.scale, config.scale)?;
+         let capture_mode_str = args
+@@ -473,6 +496,11 @@
+         let audio_mode = resolve_audio_mode(args.audio_mode, config.audio_mode)?;
+         let h264_backend = resolve_h264_backend_policy(args.h264_backend, config.h264_backend)?;
+         let output = args.output.or(config.output);
++        let clipboard_enabled = config.clipboard_enabled.unwrap_or(!enterprise_headless);
++        anyhow::ensure!(
++            clipboard_enabled || requested_file_transfer_mode == FileTransferMode::Off,
++            "Set file_transfer_mode to off when disabling clipboard"
++        );
+         let on_session_start = args.on_session_start.or(config.on_session_start);
+         let on_session_end = args.on_session_end.or(config.on_session_end);
+         let file_transfer_max_chunk_bytes = args
+@@ -484,7 +512,21 @@
+             .or(config.file_transfer_max_entries)
+             .unwrap_or(DEFAULT_FILE_TRANSFER_MAX_ENTRIES);
+ 
+-        let resolution = parse_resolution(&resolution_str)?;
++        let resolution = if let Some(maximum) = headless_max_resolution {
++            anyhow::ensure!(output.is_none(), "Enterprise headless limits require a managed output");
++            anyhow::ensure!(
++                matches!(&authentication, AuthConfig::Configured(_)) && cert.is_some() && key.is_some(),
++                "Enterprise laboratory mode requires configured NLA and an explicit certificate and key"
++            );
++            let resolution = parse_headless_resolution(&resolution_str)?;
++            anyhow::ensure!(
++                crate::capture::headless_resolution_allowed(resolution, maximum, headless_scale),
++                "Startup resolution or scale exceeds the Enterprise headless policy"
++            );
++            resolution
++        } else {
++            parse_resolution(&resolution_str)?
++        };
+         let capture_mode = parse_capture_mode(&capture_mode_str)?;
+ 
+         if quality > 51 {
+@@ -507,6 +549,8 @@
+             key,
+             authentication,
+             resolution,
++            headless_max_resolution,
++            clipboard_enabled,
+             headless_scale,
+             capture_mode,
+             bitrate,
+@@ -729,6 +773,15 @@
+     }
+ 
+     Ok(scale)
++}
++
++fn parse_headless_resolution(s: &str) -> anyhow::Result<(u32, u32)> {
++    let (width, height) = parse_resolution(s)?;
++    anyhow::ensure!(
++        s == format!("{width}x{height}") && (320..=3840).contains(&width) && (200..=2160).contains(&height),
++        "Expected bounded even headless dimensions"
++    );
++    Ok((width, height))
+ }
+ 
+ fn parse_resolution(s: &str) -> anyhow::Result<(u32, u32)> {
+--- a/src/capture/mod.rs
++++ b/src/capture/mod.rs
+@@ -56,6 +56,7 @@
+     output: Option<String>,
+     headless_scale: f64,
+     resolution_fixed: bool,
++    headless_max_resolution: Option<(u32, u32)>,
+     stop_flag: Arc<AtomicBool>,
+     capture_handle: Option<std::thread::JoinHandle<()>>,
+     headless_guard: Option<HeadlessOutputGuard>,
+@@ -69,6 +70,11 @@
+ }
+ 
+ impl HyprDisplayInner {
++    fn accepts_headless_resolution(&self, size: (u32, u32)) -> bool {
++        self.headless_max_resolution
++            .is_none_or(|maximum| headless_resolution_allowed(size, maximum, self.headless_scale))
++    }
++
+     /// Explicit shutdown: stop capture thread → join → remove headless output.
+     fn shutdown(&mut self) {
+         self.stop_flag.store(true, Ordering::Release);
+@@ -238,6 +244,22 @@
+     Ok(())
+ }
+ 
++pub(crate) fn headless_resolution_allowed(
++    (width, height): (u32, u32),
++    (max_width, max_height): (u32, u32),
++    scale: f64,
++) -> bool {
++    let scale_quarters = scale * 4.0;
++    (320..=max_width).contains(&width)
++        && (200..=max_height).contains(&height)
++        && width % 2 == 0
++        && height % 2 == 0
++        && (4.0..=12.0).contains(&scale_quarters)
++        && scale_quarters.fract() == 0.0
++        && (width * 4) % scale_quarters as u32 == 0
++        && (height * 4) % scale_quarters as u32 == 0
++}
++
+ fn clamp_to_h264_software_limits(width: u32, height: u32) -> (u32, u32) {
+     let width = width & !1;
+     let height = height & !1;
+@@ -477,6 +499,23 @@
+     }
+ 
+     Some(desktop_size)
++}
++
++// Called with the resize gate held, so reconnect and disconnect cannot
++// overtake a rollback. A failed rollback keeps geometry marked unconfirmed.
++fn rollback_managed_geometry(
++    inner: &mut HyprDisplayInner,
++    resize_headless: impl FnMut(&str, u32, u32, f64) -> Result<()>,
++    refresh_layout: impl FnMut(&SharedOutputLayout, &str, (u32, u32)) -> Result<()>,
++) {
++    if inner.headless_max_resolution.is_none() || !inner.output_size_unconfirmed || inner.closed {
++        return;
++    }
++    let (width, height) = inner.resolution;
++    let rollback = ResizeDecision { target: ResizeTarget::ManagedHeadlessOutput, width, height };
++    if apply_resize_decision_with(inner, rollback, resize_headless, refresh_layout).is_none() {
++        tracing::warn!("Failed to restore the last committed headless geometry");
++    }
+ }
+ 
+ fn apply_resize_decision_with(
+@@ -534,6 +573,7 @@
+         h264_backend: H264BackendPolicy,
+         resolution_fixed: bool,
+         output: Option<String>,
++        headless_max_resolution: Option<(u32, u32)>,
+     ) -> Result<(Self, HyprDisplayHandle, (u16, u16))> {
+         let (tx, rx) = mpsc::channel(128);
+         let requested_resolution = resolution;
+@@ -650,6 +690,7 @@
+             output,
+             headless_scale,
+             resolution_fixed,
++            headless_max_resolution,
+             stop_flag,
+             capture_handle: None,
+             headless_guard,
+@@ -703,13 +744,19 @@
+                     "Client requested size exceeds H.264 software encoder policy limit; clamping"
+                 );
+             }
+-            let decision = initial_size_resize_decision(
+-                inner.output.is_some(),
+-                inner.resolution_fixed,
+-                inner.resolution,
+-                requested,
+-                source,
+-            );
++            let client_geometry = (u32::from(client_size.width), u32::from(client_size.height));
++            let decision = if inner.accepts_headless_resolution(client_geometry) {
++                initial_size_resize_decision(
++                    inner.output.is_some(),
++                    inner.resolution_fixed,
++                    inner.resolution,
++                    requested,
++                    source,
++                )
++            } else {
++                tracing::warn!("Initial resize refused by Enterprise headless policy");
++                None
++            };
+             let decision = reconcile_resize_decision(&inner, decision);
+             if inner.closed || decision.is_none() {
+                 tracing::debug!(
+@@ -814,13 +861,20 @@
+             .output_layout
+             .snapshot()
+             .map(|snapshot| (snapshot.output_w, snapshot.output_h));
+-        let decision = display_control_resize_decision(
+-            &layout,
+-            inner.output.is_some(),
+-            inner.resolution_fixed,
+-            inner.resolution,
+-            source_size,
+-        );
++        let decision = if inner.accepts_headless_resolution((requested_w, requested_h))
++            && (inner.headless_max_resolution.is_none() || layout.monitors().len() == 1)
++        {
++            display_control_resize_decision(
++                &layout,
++                inner.output.is_some(),
++                inner.resolution_fixed,
++                inner.resolution,
++                source_size,
++            )
++        } else {
++            tracing::warn!("DisplayControl resize refused by Enterprise headless policy");
++            None
++        };
+         let Some(decision) = reconcile_resize_decision(&inner, decision) else {
+             tracing::trace!(
+                 resolution_fixed = inner.resolution_fixed,
+@@ -872,6 +926,8 @@
+                     let _ = inner
+                         .update_tx
+                         .try_send(DisplayUpdate::Resize(desktop_size));
++                } else {
++                    rollback_managed_geometry(&mut inner, &mut resize_headless, &mut refresh_layout);
+                 }
+             }
+             ResizeTarget::PhysicalPresentation => {
+@@ -930,6 +986,9 @@
+             ));
+         }
+ 
++        if inner.headless_max_resolution.is_some() && inner.output_size_unconfirmed {
++            return Err(ServerError::reason("unconfirmed display geometry", "capture restart rejected"));
++        }
+         let (tx, rx) = mpsc::channel(128);
+         inner.update_tx = tx.clone();
+ 
+@@ -982,12 +1041,33 @@
+     }
+ 
+     async fn request_initial_size(&mut self, client_size: DesktopSize) -> DesktopSize {
+-        self.request_initial_size_with(
++        let current = self.request_initial_size_with(
+             client_size,
+             |name, width, height, scale| resize_headless_output(&name, width, height, scale),
+             SharedOutputLayout::prepare_from_output_with_presentation,
+         )
+-        .await
++        .await;
++        let gate = {
++            let inner = self.inner.lock().await;
++            if inner.headless_max_resolution.is_none() || !inner.output_size_unconfirmed {
++                return current;
++            }
++            Arc::clone(&inner.resize_gate)
++        };
++        let permit = gate.lock_owned().await;
++        let lease = Arc::clone(&self.inner);
++        let _ = tokio::task::spawn_blocking(move || {
++            let _permit = permit;
++            let mut inner = lease.blocking_lock();
++            rollback_managed_geometry(
++                &mut inner,
++                resize_headless_output,
++                SharedOutputLayout::update_from_output_with_presentation,
++            );
++        })
++        .await;
++        let inner = self.inner.lock().await;
++        DesktopSize { width: inner.width, height: inner.height }
+     }
+ 
+     fn request_layout(&mut self, layout: DisplayControlMonitorLayout) {
+@@ -1186,6 +1266,7 @@
+             output: Some("DP-1".into()),
+             headless_scale: 1.0,
+             resolution_fixed: false,
++            headless_max_resolution: None,
+             stop_flag: Arc::new(AtomicBool::new(false)),
+             capture_handle: None,
+             headless_guard: None,
+@@ -1733,6 +1814,38 @@
+     fn single_primary(width: u32, height: u32) -> DisplayControlMonitorLayout {
+         DisplayControlMonitorLayout::new(&[MonitorLayoutEntry::new_primary(width, height).unwrap()])
+             .unwrap()
++    }
++
++    #[test]
++    fn enterprise_headless_displaycontrol_refuses_over_limit_and_restores_failed_resize() {
++        let (mut display, mut updates) = headless_display_for_callback_test((1920, 1080));
++        display.inner.blocking_lock().headless_max_resolution = Some((2560, 1600));
++        let mut attempts = Vec::new();
++        display.request_layout_with(
++            single_primary(3440, 1440),
++            |_, _, _, _| panic!("over-limit geometry reached compositor"),
++            |_, _, _| panic!("over-limit geometry reached input mapping"),
++        );
++        display.request_layout_with(
++            single_primary(2560, 1440),
++            |_, w, h, _| {
++                attempts.push((w, h));
++                Ok(())
++            },
++            |layout, name, geometry| {
++                if geometry == (2560, 1440) {
++                    anyhow::bail!("mock layout refresh failed");
++                }
++                refresh_headless_layout_for_test(layout, name, geometry)
++            },
++        );
++        assert_eq!(attempts, [(2560, 1440), (1920, 1080)]);
++        assert!(updates.try_recv().is_err());
++        let inner = display.inner.blocking_lock();
++        assert_eq!(inner.resolution, (1920, 1080));
++        assert!(!inner.output_size_unconfirmed);
++        assert!(headless_resolution_allowed((3840, 2160), (3840, 2160), 2.0));
++        assert!(!headless_resolution_allowed((1600, 900), (3840, 2160), 1.5));
+     }
+ 
+     fn headless_inner_for_resize_test_with_tx(
+@@ -1770,6 +1883,7 @@
+             output: None,
+             headless_scale: 1.0,
+             resolution_fixed: false,
++            headless_max_resolution: None,
+             stop_flag: Arc::new(AtomicBool::new(false)),
+             capture_handle: None,
+             headless_guard: None,
+--- a/src/server/mod.rs
++++ b/src/server/mod.rs
+@@ -43,6 +43,8 @@
+         cert,
+         key,
+         authentication: _,
++        headless_max_resolution,
++        clipboard_enabled,
+         resolution,
+         headless_scale,
+         capture_mode,
+@@ -83,6 +85,7 @@
+         h264_backend,
+         resolution_fixed,
+         output,
++        headless_max_resolution,
+     )
+     .await
+     .context("failed to initialize display capture")?;
+@@ -96,11 +99,12 @@
+     let input_session_sink: Box<dyn RdpInputSessionSink> = Box::new(input_session_sink);
+ 
+     let gfx_factory = HyprGfxFactory::new(Arc::clone(&egfx_shared));
+-    let cliprdr_factory = HyprCliprdrFactory::new(
+-        file_transfer_mode,
+-        file_transfer_max_chunk_bytes,
+-        file_transfer_max_entries,
+-    );
++    let cliprdr_factory: Option<Box<dyn ironrdp_server::CliprdrServerFactory>> = clipboard_enabled
++        .then(|| Box::new(HyprCliprdrFactory::new(
++            file_transfer_mode,
++            file_transfer_max_chunk_bytes,
++            file_transfer_max_entries,
++        )) as Box<dyn ironrdp_server::CliprdrServerFactory>);
+     let sound_factory = sound_factory_for_audio_mode(audio_mode);
+     let session_hooks =
+         session_hooks_from_config(on_session_start, on_session_end, Some(hyprland_instance));
+@@ -131,7 +135,7 @@
+                 .with_display_session(Box::new(display_handle.session_sink())),
+         )))
+         .with_gfx_factory(Some(Box::new(gfx_factory)))
+-        .with_cliprdr_factory(Some(Box::new(cliprdr_factory)))
++        .with_cliprdr_factory(cliprdr_factory)
+         .with_sound_factory(sound_factory)
+         .build();
+ 
+--- a/src/egfx/shared.rs
++++ b/src/egfx/shared.rs
+@@ -1,3 +1,4 @@
++use std::collections::VecDeque;
+ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
+ use std::sync::{Arc, Mutex};
+ use std::time::{Duration, Instant};
+@@ -8,6 +9,40 @@
+ pub const DEFAULT_MAX_FRAMES_IN_FLIGHT: u32 = 3;
+ pub(crate) const GFX_READY_GRACE: Duration = Duration::from_secs(2);
+ const SUSPEND_FRAME_ACK_QUEUE_DEPTH: u32 = u32::MAX;
++
++// Only enabled by the graphics telemetry tracing target. This bounded window
++// measures ACKs for known frame IDs without reading authentication events.
++#[derive(Default)]
++struct Acknowledgements {
++    pending: VecDeque<(u32, Instant)>,
++    window: Option<(Instant, u32)>,
++}
++
++impl Acknowledgements {
++    fn queued(&mut self, frame_id: u32, now: Instant) {
++        if self.pending.len() == 64 {
++            self.pending.pop_front();
++        }
++        self.pending.push_back((frame_id, now));
++    }
++
++    fn acknowledged(&mut self, frame_id: u32, now: Instant) -> Option<(f64, f64)> {
++        let index = self.pending.iter().position(|(id, _)| *id == frame_id)?;
++        let (_, queued) = self.pending.remove(index)?;
++        let (start, count) = self.window.get_or_insert((now, 0));
++        let seconds = (now - *start).as_secs_f64();
++        if seconds == 0.0 && *count == 0 {
++            return None;
++        }
++        *count += 1;
++        if seconds < 1.0 {
++            return None;
++        }
++        let sample = (f64::from(*count) / seconds, (now - queued).as_secs_f64() * 1000.0);
++        self.window = Some((now, 0));
++        Some(sample)
++    }
++}
+ 
+ #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+ pub enum EgfxCodecPolicy {
+@@ -118,6 +153,7 @@
+     ack_cutoff_active: AtomicBool,
+     total_queued_frames: AtomicU64,
+     total_acked_frames: AtomicU64,
++    acknowledgements: Mutex<Acknowledgements>,
+     force_full_frame: AtomicBool,
+     /// Start of the connection-scoped wait for EGFX activation.
+     gfx_wait_started: Mutex<Option<Instant>>,
+@@ -151,6 +187,7 @@
+             ack_cutoff_active: AtomicBool::new(false),
+             total_queued_frames: AtomicU64::new(0),
+             total_acked_frames: AtomicU64::new(0),
++            acknowledgements: Mutex::new(Acknowledgements::default()),
+             force_full_frame: AtomicBool::new(false),
+             gfx_wait_started: Mutex::new(None),
+             gfx_ever_ready: AtomicBool::new(false),
+@@ -337,6 +374,11 @@
+     }
+ 
+     pub(in crate::egfx) fn record_frame_queued(&self, frame_id: u32) {
++        if tracing::enabled!(target: "oe_rdp_graphics", tracing::Level::INFO) {
++            if let Ok(mut metrics) = self.acknowledgements.lock() {
++                metrics.queued(frame_id, Instant::now());
++            }
++        }
+         self.last_queued_frame_id.store(frame_id, Ordering::Release);
+         let in_flight = self.frames_in_flight.fetch_add(1, Ordering::AcqRel) + 1;
+         let total_queued = self.total_queued_frames.fetch_add(1, Ordering::AcqRel) + 1;
+@@ -368,6 +410,18 @@
+             return;
+         }
+ 
++        if tracing::enabled!(target: "oe_rdp_graphics", tracing::Level::INFO) {
++            if let Ok(mut metrics) = self.acknowledgements.lock() {
++                if ack_suspended {
++                    *metrics = Acknowledgements::default();
++                } else if let Some((acknowledged_fps, acknowledgement_ms)) =
++                    metrics.acknowledged(frame_id, Instant::now())
++                {
++                    tracing::info!(target: "oe_rdp_graphics", acknowledged_fps, acknowledgement_ms,
++                        "EGFX acknowledgement sample");
++                }
++            }
++        }
+         self.last_acked_frame_id.store(frame_id, Ordering::Release);
+         if ack_suspended {
+             let queued = self.total_queued_frames.load(Ordering::Acquire);
+@@ -398,6 +452,9 @@
+     }
+ 
+     pub(in crate::egfx) fn clear_frame_queue(&self) {
++        if let Ok(mut metrics) = self.acknowledgements.lock() {
++            *metrics = Acknowledgements::default();
++        }
+         let queued = self.total_queued_frames.load(Ordering::Acquire);
+         let acked = self.total_acked_frames.load(Ordering::Acquire);
+         if queued > acked {
+@@ -413,6 +470,9 @@
+     }
+ 
+     pub(in crate::egfx) fn reset_frame_queue_for_new_client(&self) {
++        if let Ok(mut metrics) = self.acknowledgements.lock() {
++            *metrics = Acknowledgements::default();
++        }
+         self.frames_in_flight.store(0, Ordering::Release);
+         self.client_queue_depth.store(0, Ordering::Release);
+         self.frame_ack_suspended.store(false, Ordering::Release);
+@@ -504,3 +564,15 @@
+         assert!(shared.bitmap_fallback_due(next + GFX_READY_GRACE));
+     }
+ }
++
++#[cfg(test)]
++#[test]
++fn enterprise_graphics_acknowledgements_count_only_known_frames_once() {
++    let now = Instant::now();
++    let mut metrics = Acknowledgements::default();
++    metrics.queued(1, now);
++    assert_eq!(metrics.acknowledged(1, now), None);
++    assert_eq!(metrics.acknowledged(1, now), None);
++    metrics.queued(2, now + Duration::from_millis(750));
++    assert_eq!(metrics.acknowledged(2, now + Duration::from_secs(1)), Some((1.0, 250.0)));
++}

@@ -1,0 +1,21 @@
+{
+  "version": 2,
+  "mode": "off",
+  "backend": "hypr-rdp",
+  "max_connections": 2,
+  "enterprise": {
+    "desktop_mode": "multiuser",
+    "authentication": "active-directory",
+    "enable_requested": false,
+    "allowed_groups": ["remote-desktop-users@lab.example"],
+    "tls": {"mode": "enterprise-pki", "fqdn": "rdp.lab.example"}
+  },
+  "multiuser": {
+    "memory_budget_mib": 4096,
+    "memory_per_session_mib": 1024,
+    "cpu_budget_percent": 200,
+    "cpu_per_session_percent": 100,
+    "disconnected_timeout": 900
+  },
+  "hypr_rdp": {"profile": "balanced", "resolution": null, "dynamic_resolution": true}
+}

@@ -43,7 +43,7 @@ def fragment(*, product=False):
             ("directory", "Active Directory", "ad-diagnostics"),
             ("windows", "Windows VM Status", "windows-lifecycle status"),
             ("printing", "Printing", "doctor --summary"),
-            ("rdp", "Inbound Remote Desktop", "doctor --remote-desktop"),
+            ("rdp", "Remote Desktop", "rdp-status --sessions"),
             ("security", "Security and Diagnostics", "doctor --summary"),
             ("recovery", "Recovery Preview", "desktop-integration menu preview"),
         ):

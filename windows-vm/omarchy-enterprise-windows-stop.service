@@ -1,0 +1,10 @@
+[Unit]
+Description=Omarchy Enterprise: shut down the Windows VM container
+After=docker.service
+
+[Service]
+Type=oneshot
+Environment=CONTAINER=windows
+EnvironmentFile=-/etc/omarchy-enterprise/windows-vm.conf
+ExecStart=/usr/bin/docker stop -t 120 ${CONTAINER}
+TimeoutStartSec=150

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 pkgname=omarchy-enterprise
-pkgver=0.5.0
-pkgrel=1
+pkgver=0.6.0
+pkgrel=5
 pkgdesc='Workstation policy and administration tools for Omarchy Linux'
 arch=('any')
 url='https://github.com/piermark/omarchy-enterprise'
@@ -13,11 +13,15 @@ optdepends=('python-gobject: native Control Center and installer bindings'
             'libadwaita>=1.4: native adaptive interface'
             'zenity: lightweight graphical fallback'
             'bind: Active Directory DNS diagnostics'
-            'freerdp: Windows remote desktop'
+            'freerdp: Windows remote desktop and the Windows VM launcher'
+            'openbsd-netcat: Windows VM launcher (VM readiness check)'
+            'libnotify: Windows VM launcher notifications'
             'glib2: SMB resource launcher'
             'gvfs-smb: SMB file manager integration'
             'cups: printing'
-            'openssl: public certificate inspection'
+            'openssl: certificate inspection and Remote Desktop TLS provisioning'
+            'omarchy-enterprise-rdp: Remote Desktop service (mstsc with Active Directory login)'
+            'thunderbird: contacts, calendars and the LDAP address book'
             'pacman-contrib: update checks'
             'krb5: Kerberos tools and cache probe'
             'samba: AD trust, Samba and Winbind checks'
@@ -37,7 +41,7 @@ optdepends=('python-gobject: native Control Center and installer bindings'
             'openssh: SSH compliance checks'
             'iproute2: network inventory and compliance'
             'nautilus: reference desktop file manager check'
-            'libsecret: desktop credential backend check'
+            'libsecret: desktop credential backend check and Windows VM launcher password'
             'cifs-utils: CIFS capability check'
             'docker: reference Windows runtime checks and selected-container policy review'
             'polkit: enterprise authorization checks'
@@ -84,10 +88,27 @@ package() {
     fi
     install -Dm644 templates/omarchy-enterprise-login.desktop "$pkgdir/usr/share/$pkgname/examples/omarchy-enterprise-login.desktop"
     install -Dm644 templates/remote-desktop.example.json "$pkgdir/usr/share/$pkgname/remote-desktop.example.json"
+    for template in templates/remote-desktop.*.example.json templates/omarchy-enterprise-rdp*.service.example; do
+        install -Dm644 "$template" "$pkgdir/usr/share/$pkgname/examples/${template##*/}"
+    done
+    for guide in OPERATOR_RUNBOOK.md RELEASE_BLOCKERS.md ACCEPTANCE_MATRIX.json DEPENDENCY_INVENTORY.json; do
+        install -Dm644 "docs/development/final-release/$guide" "$pkgdir/usr/share/doc/$pkgname/$guide"
+    done
+    install -Dm644 oe/assets/omarchy-enterprise.svg \
+        "$pkgdir/usr/share/icons/hicolor/scalable/apps/omarchy-enterprise.svg"
     install -Dm644 templates/omarchy-enterprise.desktop \
         "$pkgdir/usr/share/applications/omarchy-enterprise.desktop"
     install -Dm644 templates/omarchy-enterprise-installer.desktop \
         "$pkgdir/usr/share/applications/omarchy-enterprise-installer.desktop"
+    install -Dm755 windows-vm/omarchy-enterprise-windows "$pkgdir/usr/bin/omarchy-enterprise-windows"
+    install -Dm644 -t "$pkgdir/usr/lib/systemd/system" \
+        windows-vm/omarchy-enterprise-windows-start.service windows-vm/omarchy-enterprise-windows-stop.service
+    install -Dm644 windows-vm/50-omarchy-enterprise-windows.rules "$pkgdir/usr/share/polkit-1/rules.d/50-omarchy-enterprise-windows.rules"
+    install -Dm644 windows-vm/windows-vm.conf.example "$pkgdir/usr/share/$pkgname/windows-vm.conf.example"
+    install -Dm644 windows-vm/omarchy-enterprise-windows.desktop "$pkgdir/usr/share/applications/omarchy-enterprise-windows.desktop"
+    install -Dm644 docs/windows-vm.md "$pkgdir/usr/share/doc/$pkgname/windows-vm.md"
     install -Dm644 templates/omarchy-enterprise-policy.desktop \
         "$pkgdir/usr/share/$pkgname/examples/omarchy-enterprise-policy.desktop"
+    # Omarchy lists /usr/bin/omarchy-* in its CLI and menus: give every command a description
+    python packaging/omarchy-metadata.py "$pkgdir/usr/bin" packaging/omarchy-command-metadata.json
 }

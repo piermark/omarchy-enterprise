@@ -1,0 +1,338 @@
+{
+  "schema": 1,
+  "phase": 19,
+  "branch": "development/0.6.0",
+  "dependency_revision": "bc64e60220bf0479e91fa24e3d4e1e9521d84182",
+  "candidate_revision": "a6ed971711d392f3446d7bae2b634e24577c2c12",
+  "milestones": {
+    "19A": {
+      "planned": "Review exact revisions, security providers, dependency graph, TLS and application compatibility.",
+      "implemented": "Exact source and complete lock inventory review. Retained existing pin.",
+      "changed_files": [
+        "docs/development/PHASE_19_COMPATIBILITY.md"
+      ],
+      "tests": [
+        "Complete lockfile entry comparison",
+        "Exact upstream toolchain and license blob comparison",
+        "Official current-pin build"
+      ],
+      "results": [
+        "PASS_OFFLINE",
+        "BLOCKED"
+      ],
+      "build_evidence": "Official namespace preflight stopped at NETLINK_ROUTE: Operation not permitted before compilation.",
+      "blockers": [
+        "Locked candidate build, transitive license audit and local synthetic provider qualification"
+      ],
+      "next_action": "Use the official safeguarded reference-host build and qualify the candidate separately before changing the pin.",
+      "rollback": "Pin, lock and license assertions remain on the verified baseline.",
+      "lock_delta_sha256": "5e6d612e9824d5f2db1d36b783c0e8afad9f176bae1ebf11d4181ff440ad2654"
+    },
+    "19B": {
+      "planned": "Consolidate nondeploying validation and supervised handoff",
+      "implemented": "Implemented engineering entry point, private atomic evidence and CA-backed direct preparation.",
+      "changed_files": [
+        "tools/rdp-engineering.sh",
+        "tools/rdp-engineering.py",
+        "experiments/native-rdp/direct.py",
+        "experiments/native-rdp/test_direct.py",
+        "experiments/native-rdp/SOURCE-SHA256SUMS"
+      ],
+      "tests": [
+        "Development full pipeline",
+        "Synthetic certificate trust, hostname and cleanup"
+      ],
+      "results": [
+        "PASS_OFFLINE",
+        "PASS_SYNTHETIC",
+        "BLOCKED"
+      ],
+      "build_evidence": "C compilation and self-tests, three standalone Rust tests. Reference build gates recorded under 19A.",
+      "blockers": [
+        "Current integrated build",
+        "Reference-host and supervised client actions"
+      ],
+      "next_action": "Run the reference build on the approved host before attempting the supervised trial.",
+      "rollback": "Remove the wrapper and trusted material option together to restore the previous direct CLI."
+    },
+    "19C": {
+      "planned": "Extend the synthetic broker and expiry policy",
+      "implemented": "Extended ownership-bound leases, per-owner quota, inactivity and memory/CPU/disk accounting on the existing broker.",
+      "changed_files": [
+        "oe/remote_session_model.py",
+        "oe/remote_broker_model.py",
+        "tests/test_remote_broker_model.py"
+      ],
+      "tests": [
+        "Ten broker cases",
+        "Nineteen community-cycle cases"
+      ],
+      "results": [
+        "PASS_SYNTHETIC",
+        "DESIGN_ONLY"
+      ],
+      "build_evidence": "Python fixtures only. No live desktop allocation or cgroup/disk enforcement.",
+      "blockers": [
+        "Production identity, compositor supervision and kernel quota backend"
+      ],
+      "next_action": "Qualify real OS enforcement and session cleanup before production multiuser activation.",
+      "rollback": "Default policy retains one desktop per owner and immediate cleanup."
+    },
+    "19D": {
+      "planned": "Review graphics transport, resource model and supported upstream encoding interfaces",
+      "implemented": "Calculated four display budgets and documented the existing benchmark and hardware boundaries.",
+      "changed_files": [
+        "docs/development/PHASE_19_GRAPHICS.md",
+        "tools/rdp-engineering.py"
+      ],
+      "tests": [
+        "Benchmark summarizer fixtures",
+        "C capture/input/client self-tests",
+        "Render-node C compile and link"
+      ],
+      "results": [
+        "PASS_OFFLINE",
+        "PASS_SYNTHETIC",
+        "NOT_TESTED"
+      ],
+      "build_evidence": "Standalone C and Rust evidence. Current sustained reference benchmark pending.",
+      "blockers": [
+        "Reference-host GPU and namespace",
+        "Interactive client acceptance",
+        "Larger interactive resource profile"
+      ],
+      "next_action": "Run the default reference benchmark with the approved private library after a passing build.",
+      "rollback": "No graphics or resource-limit changes."
+    },
+    "19E": {
+      "planned": "Review directory, PAM, authentication provider and policy separation",
+      "implemented": "Added opt-in local account evidence to the synthetic broker and rejected disabled directory-account evidence.",
+      "changed_files": [
+        "oe/remote_broker_model.py",
+        "tests/test_remote_broker_model.py",
+        "docs/development/PHASE_19_IDENTITY_CHANNELS.md"
+      ],
+      "tests": [
+        "Synthetic local and Kerberos claims",
+        "Group and account rejection",
+        "Cross-role and cross-owner denial"
+      ],
+      "results": [
+        "PASS_SYNTHETIC",
+        "DESIGN_ONLY",
+        "BLOCKED"
+      ],
+      "build_evidence": "Python synthetic fixtures. No PAM/SSSD or real domain access.",
+      "blockers": [
+        "Linux OS-backed NLA and PAM or SSSD integration"
+      ],
+      "next_action": "Review provider and consent architecture before any separately authorized provider trial.",
+      "rollback": "Local evidence has no accepted binding without explicit synthetic policy."
+    },
+    "19F": {
+      "planned": "Review pinned channel APIs and exercise default-disabled channel policy",
+      "implemented": "Added bounded text and private drive fixtures scoped to the current session lease.",
+      "changed_files": [
+        "oe/remote_broker_model.py",
+        "tests/test_remote_broker_model.py",
+        "docs/development/PHASE_19_IDENTITY_CHANNELS.md"
+      ],
+      "tests": [
+        "Clipboard byte and direction limits",
+        "Drive traversal, symlink, stale lease and ownership",
+        "Input C self-test"
+      ],
+      "results": [
+        "PASS_SYNTHETIC",
+        "DESIGN_ONLY",
+        "BLOCKED"
+      ],
+      "build_evidence": "Native C input self-test and synthetic data policy. Current runtime registers no wire channel backends.",
+      "blockers": [
+        "Supervised channel acceptance",
+        "Horizontal wheel flag at the current pin",
+        "Audio integration"
+      ],
+      "next_action": "Qualify negotiated clipboard and device adapters after core authentication passes.",
+      "rollback": "Remove opt-in fixture paths without changing native default-disabled channels."
+    },
+    "19G": {
+      "planned": "Design production service and nondeploying firewall planning",
+      "implemented": "Added the dormant unit template, example policy and structured source-restricted deployment plan.",
+      "changed_files": [
+        "oe/remote_desktop.py",
+        "oe/__main__.py",
+        "experiments/native-rdp/deployment/omarchy-enterprise-rdp.service",
+        "experiments/native-rdp/deployment/rdp.example.json",
+        "docs/development/PHASE_19_DEPLOYMENT.md"
+      ],
+      "tests": [
+        "Dry-run configuration",
+        "Port conflict fixture",
+        "Fail-closed activation"
+      ],
+      "results": [
+        "PASS_OFFLINE",
+        "DESIGN_ONLY",
+        "BLOCKED"
+      ],
+      "build_evidence": "CLI and unit template only. Production binary and administrator endpoints are pending.",
+      "blockers": [
+        "Qualified production gateway, service account, activation, policy deployment and cleanup",
+        "systemd-analyze verify was denied while configuring validation sockets."
+      ],
+      "next_action": "Complete runtime and isolated authorization/removal acceptance before packaging the unit.",
+      "rollback": "The example has no install target or firewall side effects."
+    },
+    "19H": {
+      "planned": "Add read-only readiness to existing Control Center and optional installer review",
+      "implemented": "Exposed readiness states and observed unit status in the existing page. Added the port/readiness preview and Italian catalog entries.",
+      "changed_files": [
+        "oe/control_center/model.py",
+        "oe/wizard.py",
+        "locale/it/LC_MESSAGES/omarchy-enterprise.po",
+        "tests/test_phase10m.py"
+      ],
+      "tests": [
+        "Nineteen Control Center/provisioning tests",
+        "Read-only unit observation",
+        "No-RDP guided preview",
+        "msgfmt validation"
+      ],
+      "results": [
+        "PASS_OFFLINE",
+        "NOT_TESTED"
+      ],
+      "build_evidence": "Offline page models passed. GTK graphical acceptance remains pending.",
+      "blockers": [
+        "Qualified backend, privileged control and graphical acceptance"
+      ],
+      "next_action": "Review the existing page on the reference host once an approved runtime exists.",
+      "rollback": "Restore the previous page rows and installer preview if reverting the read-only design."
+    },
+    "19I": {
+      "planned": "Complete source, packaging, security and acceptance documentation",
+      "implemented": "Verified allowlist and manifest parity, documented package layout and rollback, and produced the complete feature matrix and operator runbook.",
+      "changed_files": [
+        "docs/development/PHASE_19_FINAL_REPORT.md",
+        "docs/development/PHASE_19_ACCEPTANCE_MATRIX.md",
+        "docs/development/PHASE_19_WINDOWS_ACCEPTANCE.md",
+        "docs/administration.md",
+        "docs/installation.md",
+        "docs/windows-workspace.md",
+        "docs/troubleshooting.md",
+        "SOURCE-SHA256SUMS"
+      ],
+      "tests": [
+        "Both SHA-256 manifests",
+        "Allowlist and exported byte parity",
+        "Full Python/C/standalone Rust pipeline",
+        "Bash examples and catalog checks",
+        "Static service template review",
+        "The exported source independently passed all 241 general tests."
+      ],
+      "results": [
+        "PASS_OFFLINE",
+        "BLOCKED",
+        "OPERATOR_REQUIRED"
+      ],
+      "build_evidence": "241 general and 138 native Python cases passed. Nine actual socketpair cases and the guarded integrated build were unavailable.",
+      "blockers": [
+        "Reference build",
+        "Supervised mstsc",
+        "Production provider and deployment security acceptance"
+      ],
+      "next_action": "Follow the ordered reference-host and supervised handoff in the final report.",
+      "rollback": "Keep the existing pin, package version and allowlist. Runtime remains fail-closed."
+    },
+    "19J": {
+      "planned": "Consolidate reversible candidate qualification, certificate readiness and supervised mstsc handoff.",
+      "implemented": "Preserved the reference bundle. Added an explicit candidate pin, guarded upstream and application stage, separate build evidence, license inventory and offline certificate checks.",
+      "changed_files": [
+        "tools/rdp-engineering.py",
+        "experiments/native-rdp/dependency-pins.json",
+        "experiments/native-rdp/run.sh",
+        "experiments/native-rdp/qualify.py",
+        "experiments/native-rdp/direct.py",
+        "experiments/native-rdp/test_engineering.py",
+        "experiments/native-rdp/test_direct.py",
+        "experiments/native-rdp/test_qualify.py",
+        "experiments/native-rdp/SOURCE-SHA256SUMS",
+        "docs/development/PHASE_19_PROGRESS.md",
+        "docs/development/PHASE_19_COMPATIBILITY.md",
+        "docs/development/PHASE_19_CHECKPOINT.json",
+        "docs/development/PHASE_19_WINDOWS_ACCEPTANCE.md",
+        "docs/development/PHASE_19J_FINAL_REPORT.md"
+      ],
+      "tests": [
+        "59 distinct focused native Python regression cases passed with zero skips",
+        "Both source manifests, Python and Bash syntax, tracked whitespace and 196-file reviewed export",
+        "Saved approved baseline checkpoint and three artifact digests verified"
+      ],
+      "results": [
+        "PASS_OFFLINE",
+        "PASS_BUILD",
+        "BLOCKED",
+        "OPERATOR_REQUIRED"
+      ],
+      "build_evidence": "PASS_BUILD for the preserved reference baseline. Candidate build BLOCKED here by the earlier namespace denial, which was not retried.",
+      "candidate": {
+        "status": "BLOCKED",
+        "revision": "a6ed971711d392f3446d7bae2b634e24577c2c12",
+        "prepare": "PASS_OFFLINE",
+        "fresh_guarded_build": "BLOCKED",
+        "upstream_and_application_execution": "NOT_TESTED",
+        "license_approval": "BLOCKED",
+        "promotion": "BLOCKED"
+      },
+      "certificate_readiness": "PASS_OFFLINE with synthetic CA and leaf. Approved operator inputs and Windows peer trust remain OPERATOR_REQUIRED.",
+      "mstsc": "OPERATOR_REQUIRED",
+      "blockers": [
+        "Approved reference host execution for the fresh candidate build and its frozen upstream and application fixtures",
+        "Linux CredSSP v5+ enforcement, negative TLS binding, SPNEGO MIC, confidentiality and end-to-end delegated authorization",
+        "Exact Linux Cargo and native license closure approval",
+        "Supervised mstsc acceptance and independent dependency approval"
+      ],
+      "next_action": "On the approved reference host run tools/rdp-engineering.sh --mode reference --qualify-candidate. Use the separate supervised command only for a current qualified default-pin build with approved certificate material.",
+      "rollback": "The baseline remains selected. Leave candidate results in a separate private run. After an approved future promotion, restore the baseline selection and compatible bindings, refresh the manifest and build a fresh guarded bundle."
+    }
+  },
+  "reference_baseline": {
+    "status": "PASS_BUILD",
+    "dependency_revision": "bc64e60220bf0479e91fa24e3d4e1e9521d84182",
+    "run_directory": "/tmp/oe-rdp-engineering-k49dfs7a",
+    "checkpoint_sha256": "64c959e30ac5ac06f12f4a32f00b67425746acacd9d605df3cbad20a250d1125",
+    "build_directory": "/tmp/oe-rdp-engineering-k49dfs7a/build-omvxn6in",
+    "source_digest": "7cc26db4206dd59a42e538938053a6365e36e8eecaf762907f95d3fc0b4c929d",
+    "toolchain": {
+      "rustc": "1.94.1",
+      "cargo": "1.94.1"
+    },
+    "stages": {
+      "preflight": "PASS_OFFLINE",
+      "test": "PASS_OFFLINE",
+      "build": "PASS_BUILD"
+    },
+    "tests": {
+      "general_python_passed": 241,
+      "native_python_passed": 147,
+      "python_skipped": 0,
+      "integrated_rust_passed": 17
+    },
+    "artifacts": {
+      "capture": {
+        "sha256": "3026159465485e961a2cc3b35ae7e3a7c2421cb04d7ba4ea33e59afbd370b973",
+        "size_bytes": 47408
+      },
+      "input": {
+        "sha256": "ec27da28889616377e99067377fedebf4d52a0c1770bcd7938ad1a82e6c3c31a",
+        "size_bytes": 28352
+      },
+      "server": {
+        "sha256": "012f5d8735152f501a224185451dac17baf9da61f119be82b76003199dc68a2b",
+        "size_bytes": 16681432
+      }
+    },
+    "scope": "Historical identity and build evidence for the saved source digest."
+  }
+}

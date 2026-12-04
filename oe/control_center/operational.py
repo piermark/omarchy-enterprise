@@ -7,7 +7,7 @@ from pathlib import Path
 
 from gi.repository import Adw, Gtk
 
-from .. import bookmarks, operational, operational_cups, operational_windows, pilot_session, product
+from .. import bookmarks, operational, operational_cups, operational_windows, pilot_session, product, rollback_preview
 from . import product as forms
 from .localization import _
 from .model import PROFILE_NAMES, state
@@ -18,6 +18,67 @@ PRINTER_STATES = {"Unknown": _("Unknown"), "Idle": _("Idle"), "Printing": _("Pri
                   "Disabled": _("Disabled")}
 WINDOWS_STATES = {"created": _("created"), "running": _("running"), "exited": _("exited")}
 
+
+
+def rollback_panel(center):
+    def open_preview():
+        center.work(lambda _: rollback_preview.desktop(), present)
+
+    def present(previews):
+        center.refresh()
+        statuses = {
+            "available": _("Available"), "missing": _("No checkpoint"),
+            "restricted": _("Access restricted"), "pending": _("Pending recovery"),
+            "changed": _("State changed during review"), "conflict": _("Ownership conflict"),
+            "review": _("Administrator review required"),
+        }
+        actions = {"remove": _("Remove"), "restore": _("Restore"),
+                   "unchanged": _("Unchanged"), "unknown": _("Access restricted")}
+
+        def presence(value):
+            if value is None:
+                return _("Access restricted")
+            return _("Present") if value else _("Absent")
+
+        content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        for key, title in (
+            ("configuration", _("Managed configuration")),
+            ("bookmarks", _("Operational managed bookmarks")),
+            ("legacy_bookmarks", _("Pilot managed bookmarks")),
+            ("cups", _("CUPS queues")),
+        ):
+            result = previews[key]
+            rows = [(_("Rollback checkpoint"), statuses[result.status]),
+                    (_("Administrator approval required"), _("Yes") if result.administrator else _("No"))]
+            for change in result.files:
+                rows.append((change.name, _("%(current)s → %(restored)s · %(action)s") % {
+                    "current": presence(change.current), "restored": presence(change.restored),
+                    "action": actions[change.action],
+                }))
+            for name, value in (
+                (_("Current managed bookmarks"), result.current),
+                (_("Expected restored bookmarks"), result.restored),
+                (_("Bookmarks added"), result.added), (_("Bookmarks removed"), result.removed),
+            ):
+                if value is not None:
+                    rows.append((name, str(value)))
+            for name, value in ((_("External modifications"), result.external),
+                                (_("Ownership conflict"), result.ownership)):
+                if value is not None:
+                    rows.append((name, _("Detected") if value else _("None detected")))
+            if key == "cups":
+                rows.append((_("Potentially affected service"), "CUPS"))
+            if key.endswith("bookmarks") and result.status != "missing":
+                rows.append((_("Affected configuration file"), "gtk-3.0/bookmarks"))
+            content.append(group(rows, title))
+        scroll = Gtk.ScrolledWindow(min_content_height=340, max_content_height=540,
+                                    propagate_natural_height=True)
+        scroll.set_child(content)
+        dialog(center.window, _("Rollback Preview"),
+               _("Read-only snapshot. Open the preview again to refresh. Any rollback requires a fresh review in its existing workflow."),
+               child=scroll)
+
+    return button(_("Rollback Preview"), open_preview)
 
 
 def panel(center):
@@ -221,8 +282,10 @@ def panel(center):
                                "monospace"))
         container.append(label(_("Container lifecycle implemented but unqualified. Inbound RDP blocked.")))
     else:
+        container.append(rollback_panel(center))
         container.append(label(_("Use a trusted administrator terminal to review drift and available rollback or recovery. Review a fresh token before approving each action.")))
         container.append(label("/usr/bin/omarchy-enterprise-admin operational status\n"
+                               "/usr/bin/omarchy-enterprise-admin operational rollback-preview\n"
                                "/usr/bin/omarchy-enterprise-admin operational rollback\n"
                                "/usr/bin/omarchy-enterprise-admin operational recover\n"
                                "/usr/bin/omarchy-enterprise-admin operational abort\n"

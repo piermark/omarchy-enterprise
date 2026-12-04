@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from oe import provision, state, wizard
+from oe import provision, remote_desktop, state, wizard
 
 ROOT = Path(__file__).resolve().parents[1]
 AD = dict(domain="example.com", workgroup="EXAMPLE", users="employees", admins="workstation-admins")
@@ -67,6 +67,25 @@ class ImageProvisionTest(unittest.TestCase):
         self.assertEqual(provision.mutate(self.root, "recover", abort=True), [])
         self.assertFalse(store.journal.exists())
         self.assertEqual(store.snapshot(), store.empty)
+
+    def test_rdp_policy_migration_upgrade_uninstall_and_rollback(self):
+        legacy = {"version": 1, "idle_timeout": 120}
+        staged = provision.render("standalone", rdp_policy=legacy, printer="printer.example.test")
+        provision.mutate(self.root, "apply", staged)
+        candidate = remote_desktop.migrate(legacy)
+        self.assertEqual(candidate["version"], 2)
+        self.assertEqual(candidate["idle_timeout"], 120)
+        self.assertFalse(candidate["enabled"])
+        self.assertEqual(candidate, remote_desktop.migrate(candidate))
+        upgraded = provision.render("standalone", rdp_policy=candidate, printer="printer.example.test")
+        provision.mutate(self.root, "apply", upgraded)
+        store = provision.ImageStore(self.root)
+        self.assertEqual(store.history()["before"], staged)
+        provision.mutate(self.root, "remove", component="remote-desktop")
+        self.assertEqual(store.snapshot()["printer-monitor-host"], "printer.example.test\n")
+        self.assertNotIn("remote_desktop", store.snapshot()["profile.json"])
+        provision.mutate(self.root, "rollback")
+        self.assertEqual(store.snapshot(), upgraded)
 
     def test_existing_and_symlinked_configuration_is_preserved(self):
         config = self.root / "etc/omarchy-enterprise"

@@ -4,7 +4,7 @@ set -euo pipefail
 
 usage() {
     cat <<'TEXT'
-Usage: ./uninstall.sh --root PRIVATE_DIRECTORY [--component {all,file-servers,printer,windows}] [--yes]
+Usage: ./uninstall.sh --root PRIVATE_DIRECTORY [--component {all,file-servers,printer,windows,remote-desktop}] [--yes]
 
 Remove the installer's managed files from a previously provisioned isolated
 directory. The installer journal permits recovery or rollback. This

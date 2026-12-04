@@ -1,0 +1,8 @@
+# Security and privacy review
+
+- The new models are offline and use synthetic identifiers. They issue no credentials, authenticate no real principals and create no accounts, sockets, desktops or services.
+- Rollback Preview is categorical and read-only. It uses bounded bookmark reads, separates user-owned state from system-owned state and leaves all changes to the existing approval paths. The new trusted administrator command rejects approval input and strips file contents, hashes, receipt fields, URIs, queue names and shell commands. Its CUPS adapter uses the existing local socket and read-only queries.
+- No live credentials, tickets, keytabs, experimental worktrees, real directory endpoints or Windows containers were inspected. No administrative or service lifecycle operation was performed. Published artifacts and version metadata were preserved.
+- Source stayed MIT and introduces no third-party dependencies or vendored source. Permissive upstream licenses are candidates for future integration subject to dependency/codec notices. Keep Waydesk's AGPL and Samba's GPL/component obligations in any future design review, including redistribution and network-use implications.
+- The sanitized Hyprland version probe aborted and timeout reported a core dump. The host has a coredump handler configured. No local core file appeared in the worktree, and any host-side crash record could not be verified without going outside the permitted work. The network isolation command was refused and compositor testing stopped there.
+- Filesystem review covered the development diff and explicit source export. It did not audit unrelated host paths. Final Python, shell, gettext, privacy and export checks are tabulated in the test report.

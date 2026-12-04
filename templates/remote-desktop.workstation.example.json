@@ -1,0 +1,13 @@
+{
+  "version": 2,
+  "mode": "off",
+  "backend": "hypr-rdp",
+  "enterprise": {
+    "desktop_mode": "workstation",
+    "authentication": "standalone",
+    "enable_requested": false,
+    "disconnect_policy": "retain",
+    "tls": {"mode": "automatic", "fqdn": "rdp.lab.example"}
+  },
+  "hypr_rdp": {"profile": "performance", "resolution": null, "dynamic_resolution": true}
+}

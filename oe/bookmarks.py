@@ -19,7 +19,7 @@ def read_bookmarks(path):
     if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
             or info.st_nlink != 1 or info.st_mode & 0o022 or info.st_size > 1048576):
         raise ValueError("Unsafe bookmark file")
-    return state.read(path) or ""
+    return state.read(path, limit=1048576) or ""
 
 
 def locations(config=None, *, operational=False):
@@ -34,15 +34,15 @@ def locations(config=None, *, operational=False):
     return gtk / "bookmarks", ledger
 
 
-def read_managed(ledger):
-    raw = state.read(ledger / "managed.json", private=True)
+def read_managed(ledger, *, limit=None):
+    raw = state.read(ledger / "managed.json", private=True, limit=limit)
     managed = json.loads(raw) if raw is not None else []
     validate_managed(managed)
     return managed
 
 
-def snapshot(book, ledger):
-    return read_bookmarks(book), read_managed(ledger)
+def snapshot(book, ledger, *, limit=None):
+    return read_bookmarks(book), read_managed(ledger, limit=limit)
 
 
 def validate_managed(managed):
@@ -63,22 +63,22 @@ def uri_key(line):
     return line.split(" ", 1)[0].strip().lower().rstrip("/")
 
 
-def peer_ownership(book, ledger, *ownership):
+def peer_ownership(book, ledger, *ownership, limit=None):
     _, legacy = locations(book.parent.parent)
     _, operational = locations(book.parent.parent, operational=True)
     peer = operational if ledger == legacy else legacy
     if os.path.lexists(state.Store(peer).journal):
         raise ValueError("The other bookmark ledger has a pending transaction; review locally")
-    managed = read_managed(peer)
+    managed = read_managed(peer, limit=limit)
     keys = {uri_key(line) for line in managed}
     if any(keys.intersection(uri_key(line) for line in lines) for lines in ownership):
         raise ValueError("Both bookmark ledgers claim the same SMB resource; review locally")
     return keys
 
 
-def planned_merge(book, ledger, current, resources):
+def planned_merge(book, ledger, current, resources, *, limit=None):
     original, managed = current
-    peer = peer_ownership(book, ledger, managed)
+    peer = peer_ownership(book, ledger, managed, limit=limit)
     if peer.intersection(policy.bookmark_uri(uri).rstrip("/") for uri in resources.values()):
         raise ValueError("An SMB resource is managed by the other bookmark ledger; review locally")
     return merge(original, managed, resources)

@@ -2,13 +2,14 @@
 """Explicit Phase 12 user and administrator interfaces."""
 
 import argparse
+from dataclasses import asdict
 import hashlib
 import json
 import os
 from pathlib import Path
 import sys
 
-from . import bookmarks, deployment, directory, operational, operational_cups, operational_windows, pilot_session
+from . import bookmarks, deployment, directory, operational, operational_cups, operational_windows, pilot_session, rollback_preview
 
 
 def read_document():
@@ -159,6 +160,10 @@ def deployment_status(store):
 
 def admin_action(args):
     operational.administrator()
+    if args.operation == "rollback-preview":
+        if args.approve is not None:
+            raise ValueError("Rollback Preview does not accept approval")
+        return {key: asdict(value) for key, value in rollback_preview.system().items()}
     if args.operation.startswith("cups-"):
         directory = deployment.safe_path(Path("/"), f"{operational.LEDGER}/external", directory=True)
         journal = operational.ExternalJournal(directory, "cups")
@@ -227,7 +232,7 @@ def admin_action(args):
 
 def admin_main():
     parser = argparse.ArgumentParser(prog="omarchy-enterprise-admin operational")
-    parser.add_argument("operation", choices=("deploy", "status", "rollback", "recover", "abort",
+    parser.add_argument("operation", choices=("deploy", "status", "rollback-preview", "rollback", "recover", "abort",
                                               "cups-create", "cups-rollback", "cups-update",
                                               "cups-undo-update", "cups-recover-update"))
     parser.add_argument("--approve")

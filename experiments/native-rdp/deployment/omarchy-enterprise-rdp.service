@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: MIT
+# Experimental production gateway template. System account and reviewed binary are pending.
+[Unit]
+Description=Omarchy Enterprise RDP gateway
+After=network.target
+ConditionPathExists=/etc/omarchy-enterprise/rdp/production-approved
+ConditionFileIsExecutable=/usr/lib/omarchy-enterprise/rdp/omarchy-enterprise-rdp
+
+[Service]
+Type=exec
+User=omarchy-enterprise-rdp
+Group=omarchy-enterprise-rdp
+ExecStartPre=/usr/lib/omarchy-enterprise/rdp/omarchy-enterprise-rdp validate --config /etc/omarchy-enterprise/rdp/rdp.json
+ExecStart=/usr/lib/omarchy-enterprise/rdp/omarchy-enterprise-rdp serve --config /etc/omarchy-enterprise/rdp/rdp.json
+RuntimeDirectory=omarchy-enterprise-rdp
+RuntimeDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+PrivateDevices=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LimitCORE=0
+CPUAccounting=yes
+MemoryAccounting=yes
+TasksAccounting=yes
+KillMode=control-group
+Restart=no
+TimeoutStopSec=30s

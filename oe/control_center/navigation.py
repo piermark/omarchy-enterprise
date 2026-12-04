@@ -10,7 +10,13 @@ from .widgets import label
 def layout(window, routes, selected, content, navigate, title, controls=()):
     sidebar = Adw.ToolbarView()
     sidebar_header = Adw.HeaderBar(show_end_title_buttons=False)
-    sidebar_header.set_title_widget(label(_("Navigation"), "heading"))
+    brand = Gtk.Box(spacing=8, valign=Gtk.Align.CENTER)
+    brand.append(Gtk.Image(icon_name="omarchy-enterprise", pixel_size=28))
+    names = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    names.append(label("Omarchy Enterprise", "oe-brand"))
+    names.append(label(_("Navigation"), "oe-brand-sub"))
+    brand.append(names)
+    sidebar_header.set_title_widget(brand)
     sidebar.add_top_bar(sidebar_header)
     rows = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE,
                        margin_top=8, margin_bottom=8, margin_start=8, margin_end=8)

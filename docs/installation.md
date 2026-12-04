@@ -85,3 +85,18 @@ confirm which subvolumes the snapshot covers, test restoration and keep an
 independent backup. Include home data and any separately mounted volumes in
 the backup plan. Back up Windows guest disks separately and review threaded I/O
 with writeback for a dedicated Btrfs guest storage path.
+
+## Remote Desktop (optional package)
+
+Install `omarchy-enterprise-rdp` on a workstation joined to Active Directory, then
+configure it once:
+
+```sh
+sudo pacman -U omarchy-enterprise-rdp-0.6.0-5-x86_64.pkg.tar.zst
+sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
+```
+
+Requirements (TERMSRV service principal names, DNS), settings, sessions and
+troubleshooting: [Remote Desktop](remote-desktop.md). Afterwards manage the service
+from the Control Center (**Remote Desktop**). The earlier Remote Desktop review
+policy of the guided installer remains available for display and redirection review.

@@ -1,0 +1,229 @@
+{
+  "schema": 1,
+  "release": "0.6.0",
+  "production_readiness": "BLOCKED",
+  "vocabulary": [
+    "IMPLEMENTED",
+    "PASS_BUILD",
+    "PASS_OFFLINE",
+    "PASS_SYNTHETIC",
+    "PASS_LIVE",
+    "BLOCKED",
+    "NOT_TESTED",
+    "OPERATOR_REQUIRED"
+  ],
+  "scope": "Application package and Phase 39 engine. Live results for earlier builds do not qualify these artifacts.",
+  "capabilities": [
+    {
+      "capability": "application_arch_package",
+      "status": [
+        "IMPLEMENTED",
+        "PASS_BUILD",
+        "PASS_OFFLINE"
+      ],
+      "evidence_or_gate": "Arch archive and extracted CLI verified."
+    },
+    {
+      "capability": "phase_39_engine",
+      "status": [
+        "PASS_BUILD",
+        "NOT_TESTED",
+        "OPERATOR_REQUIRED"
+      ],
+      "evidence_or_gate": "Phase 39 locked build recorded. Live regression pending."
+    },
+    {
+      "capability": "phase_39_engine_package",
+      "status": [
+        "BLOCKED"
+      ],
+      "evidence_or_gate": "Local build paths and source override must be sanitized for distribution."
+    },
+    {
+      "capability": "unmodified_mstsc",
+      "status": [
+        "NOT_TESTED",
+        "OPERATOR_REQUIRED"
+      ],
+      "evidence_or_gate": "Run the exact Phase 39 engine in an authorized isolated environment."
+    },
+    {
+      "capability": "mandatory_tls_and_nla",
+      "status": [
+        "IMPLEMENTED",
+        "PASS_OFFLINE",
+        "OPERATOR_REQUIRED"
+      ],
+      "evidence_or_gate": "Policy and gate require TLS and NLA. Live downgrade and certificate refusal tests pending."
+    },
+    {
+      "capability": "standard_tcp_3389",
+      "status": [
+        "IMPLEMENTED",
+        "PASS_OFFLINE",
+        "OPERATOR_REQUIRED"
+      ],
+      "evidence_or_gate": "Production policy default and read-only review. Live listener acceptance remains gated."
+    },
+    {
+      "capability": "certificate_san_pki_expiry_renewal",
+      "status": [
+        "IMPLEMENTED",
+        "PASS_OFFLINE",
+        "OPERATOR_REQUIRED"
+      ],
+      "evidence_or_gate": "Temporary-store tests cover provisioning and lifecycle. Verify client trust live."
+    },
+    {
+      "capability": "firewall_source_scope",
+      "status": [
+        "IMPLEMENTED",
+        "PASS_OFFLINE",
+        "OPERATOR_REQUIRED"
+      ],
+      "evidence_or_gate": "Explicit source-scoped plan only."
+    },
+    {
+      "capability": "standalone_ntlmv2_regression",
+      "status": [
+        "NOT_TESTED",
+        "OPERATOR_REQUIRED"
+      ],
+      "evidence_or_gate": "Use the Phase 39 engine and the normal isolated mstsc client. Production owner handoff remains blocked."
+    },
+    {
+      "capability": "authorized_ad_login",
+      "status": [
+        "PASS_SYNTHETIC",
+        "BLOCKED"
+      ],
+      "evidence_or_gate": "Verified claim and account resolver contract passed. Supported provider and routing absent."
+    },
+    {
+      "capability": "unauthorized_ad_rejection",
+      "status": [
+        "PASS_SYNTHETIC",
+        "BLOCKED"
+      ],
+      "evidence_or_gate": "Group policy rejects missing membership. Live test awaits provider."
+    },
+    {
+      "capability": "disabled_account_rejection",
+      "status": [
+        "PASS_SYNTHETIC",
+        "BLOCKED"
+      ],
+      "evidence_or_gate": "Account authority denial precedes attach or reattach."
+    },
+    {
+      "capability": "foreign_unknown_unavailable_directory_rejection",
+      "status": [
+        "PASS_SYNTHETIC",
+        "BLOCKED"
+      ],
+      "evidence_or_gate": "Foreign, unknown, no mapping and directory failure cases denied."
+    },
+    {
+      "capability": "authoritative_sid_uid_mapping",
+      "status": [
+        "IMPLEMENTED",
+        "PASS_SYNTHETIC",
+        "BLOCKED"
+      ],
+      "evidence_or_gate": "Resolver decision and broker binding must agree. Qualified live authority absent."
+    },
+    {
+      "capability": "verified_session_ownership",
+      "status": [
+        "PASS_SYNTHETIC",
+        "BLOCKED"
+      ],
+      "evidence_or_gate": "Fresh authorization and leased ownership were modeled. Live OS owner handoff remains blocked."
+    },
+    {
+      "capability": "secure_reconnect_and_preservation",
+      "status": [
+        "PASS_SYNTHETIC",
+        "BLOCKED"
+      ],
+      "evidence_or_gate": "Same owner, new lease generation, protected recovery, timeout and failure cleanup covered."
+    },
+    {
+      "capability": "secure_console_protection",
+      "status": [
+        "PASS_SYNTHETIC",
+        "BLOCKED"
+      ],
+      "evidence_or_gate": "Requires qualified physical display and input proof and authenticated local recovery."
+    },
+    {
+      "capability": "multiuser_concurrency_budgets_administration",
+      "status": [
+        "IMPLEMENTED",
+        "PASS_SYNTHETIC",
+        "BLOCKED"
+      ],
+      "evidence_or_gate": "Two-owner reservation, independent leases, capacity and cleanup modeled."
+    },
+    {
+      "capability": "multiuser_live_isolation",
+      "status": [
+        "BLOCKED",
+        "OPERATOR_REQUIRED"
+      ],
+      "evidence_or_gate": "Qualify private supervisor, scopes and quotas for two distinct concurrently connected users."
+    },
+    {
+      "capability": "control_center_policy_and_translation",
+      "status": [
+        "IMPLEMENTED",
+        "PASS_OFFLINE",
+        "OPERATOR_REQUIRED"
+      ],
+      "evidence_or_gate": "Backend view, settings and Italian catalog checked. Live GTK display acceptance pending."
+    },
+    {
+      "capability": "graphics_and_redirection",
+      "status": [
+        "PASS_OFFLINE",
+        "OPERATOR_REQUIRED"
+      ],
+      "evidence_or_gate": "Policy and encoder fixtures checked. Phase 39 negotiated graphics and channel enforcement pending."
+    },
+    {
+      "capability": "clean_installation",
+      "status": [
+        "PASS_OFFLINE",
+        "OPERATOR_REQUIRED"
+      ],
+      "evidence_or_gate": "Extracted package and private staging verified. Pacman install and Control Center launch pending."
+    },
+    {
+      "capability": "upgrade_and_migration",
+      "status": [
+        "IMPLEMENTED",
+        "PASS_OFFLINE",
+        "OPERATOR_REQUIRED"
+      ],
+      "evidence_or_gate": "Schema migration and staging journal tested. Pacman upgrade pending."
+    },
+    {
+      "capability": "uninstall",
+      "status": [
+        "IMPLEMENTED",
+        "PASS_OFFLINE",
+        "OPERATOR_REQUIRED"
+      ],
+      "evidence_or_gate": "Managed RDP component removal verified in staging. Pacman removal pending."
+    },
+    {
+      "capability": "rollback",
+      "status": [
+        "IMPLEMENTED",
+        "PASS_OFFLINE",
+        "OPERATOR_REQUIRED"
+      ],
+      "evidence_or_gate": "Private staging transaction rollback tested. Package rollback pending."
+    }
+  ]
+}

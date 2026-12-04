@@ -102,6 +102,23 @@ class ConsolidationTests(unittest.TestCase):
             self.assertEqual(report["inbound_rdp"]["activation"], "OFF")
             self.assertFalse(report["inbound_rdp"]["qualified_backend"])
 
+    def test_lab_provision_dispatches_only_the_disposable_backend_arguments(self):
+        root = Path("/tmp/disposable-fixture")
+        identity = ("example.test", "EXAMPLE", "users", "admins")
+        cases = (
+            (["apply", "--domain", identity[0], "--workgroup", identity[1], "--users", identity[2],
+              "--admins", identity[3]], identity, False),
+            (["remove"], (), False),
+            (["rollback"], (), False),
+            (["recover", "--abort"], (), True),
+        )
+        for action, inputs, abort in cases:
+            with (self.subTest(action=action[0]), patch("oe.__main__.os.geteuid", return_value=1000),
+                  patch("sys.argv", ["omarchy-enterprise", "lab-provision", "--root", str(root), *action]),
+                  patch("oe.__main__.lab.run", autospec=True, return_value=True) as backend):
+                self.assertEqual(main(), 0)
+            backend.assert_called_once_with(action[0], root, inputs, abort=abort)
+
     def test_installer_preserves_v1_and_v2_policy_boundaries(self):
         for version in (1, 2):
             data = {"version": version, "shares": []}

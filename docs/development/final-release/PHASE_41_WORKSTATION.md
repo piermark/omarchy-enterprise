@@ -1,0 +1,7 @@
+# Phase 41 · Workstation mode
+
+Workstation policy reserves one desktop for its verified owner. The supervisor must report a matching desktop instance. The broker requires independent proof of physical display protection, physical input isolation and authenticated local resume before it grants the remote attachment. A stale attachment loses access on disconnect, expiry, failure or termination. A same-owner reconnect within the window requires a fresh admission decision and receives a new lease generation.
+
+The default `retain` policy detaches the remote agent and preserves the user's desktop and applications for the configured reconnect window. `local-resume` revokes the remote attachment and immediately requires authenticated local recovery. Idle and disconnect expiry, explicit administrative termination, agent resource checks, cleanup retry, protected local recovery and independently observed desktop retirement operate through the existing lifecycle and seat contracts. The synthetic administrator role can inspect or terminate a lease independently.
+
+The stock Hyprland adapter fails closed. Live workstation mode requires a supported provider for selective physical display and input protection, authenticated local resume and physical-seat startup. The managed headless lab output provides its own display path and cannot establish those guarantees. The standard Hyprland session lock remains authoritative. No runtime seat change was attempted.

@@ -14,3 +14,49 @@ The installer has a separate desktop entry. Start with Standalone, review
 its proposed files and use a private target directory for source evaluation.
 Consult [installation](installation.md) for prerequisites and
 [availability](availability.md) for the tested scope.
+
+## Remote Desktop
+
+With the `omarchy-enterprise-rdp` package installed and configured once with
+`sudo oe-rdp-setup --allowed-group "domain users@example.com"`, the
+**Remote Desktop** page shows the live service: whether it runs and starts with
+the computer, Kerberos authentication, the session mode, the authorized AD
+groups, the multisession limits and console privacy.
+
+Edit the settings and choose **Apply settings**. The Control Center asks for
+administrator authorization, writes `/etc/oe-rdp/oe-rdp.toml` (keeping a
+backup) and restarts the service; open RDP connections are closed.
+
+- **Workstation** (like Windows 11 Pro): the signed-in user takes over their
+  own desktop. **Multisession** (like Windows Server RDS): every authorized
+  user gets their own desktop.
+- **One session per user**: a user who is already signed in, at the
+  workstation or remotely, gets that session back.
+- **Sessions**: *Show sessions*, *Disconnect* (the desktop keeps running) and
+  *Log off* (closes a remote desktop; the physical session is never closed).
+
+Display, redirection and certificate review settings remain in the advanced
+section of the page. Clients connect with `mstsc /v:<host name>`; see the
+`omarchy-enterprise-rdp` README for requirements and troubleshooting.
+
+## LDAP directory
+
+The **Active Directory** page includes an **LDAP directory** section for any
+LDAP server (OpenLDAP, FreeIPA, or Active Directory over LDAP):
+
+- *Use for sign-in* adds an SSSD domain (TLS is required: `ldaps://`, or
+  `ldap://` with a CA certificate for STARTTLS) and allows the listed groups.
+- *Use as company address book* adds the directory to Thunderbird.
+
+The reader account password is sent to the privileged helper on standard input
+and is never stored by the Control Center. If SSSD rejects the settings, the
+previous configuration is restored.
+
+## Contacts & Calendars
+
+The **Contacts & Calendars** page preconfigures Thunderbird for every user:
+a CardDAV address book and a CalDAV calendar (use `{user}` in the URL where the
+user's name goes) and the LDAP company address book. Each user enters only
+their own password the first time. Thunderbird can be installed from the same
+page. **Import a vCard file** checks a `.vcf` file and opens Thunderbird's
+address book import.

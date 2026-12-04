@@ -1,0 +1,13 @@
+# Microsoft Entra and Intune feasibility
+
+| Capability | Official support evidence | Omarchy/Hyprland disposition |
+| --- | --- | --- |
+| Linux enrollment / Intune | Enrollment documentation lists Ubuntu Desktop 24.04/26.04 LTS and RHEL 9/10, GNOME, the Intune application, Edge and corporate-owned devices. | Arch-based Omarchy and Hyprland are outside this published enrollment matrix. |
+| Entra ID and Microsoft Identity Broker | Broker provides documented desktop registration and Linux SSO paths with distribution, app and version prerequisites. Credential and hardware authentication features have their own matrix. | Current support scope gives no basis for an Omarchy enrollment or broker compatibility claim. AD DS login remains separate. |
+| Compliance | Linux policies include supported distribution versions and settings such as encryption, password and custom compliance checks. | Local checks have no authority to assert Intune compliance. |
+| Conditional Access and Microsoft 365 | Official Linux deployment guide details access to Microsoft 365 web apps using Edge and Entra Conditional Access with Intune compliance. | Web access depends on tenant policy. Platform-wide desktop app SSO is unqualified. |
+| Defender for Endpoint | Microsoft lists supported Linux distributions and kernels separately. Its documentation describes desktop availability as public preview. | Omarchy/Arch is absent from its distribution list. Hyprland alone does not determine Defender support. |
+
+Official references [Intune supported platforms](https://learn.microsoft.com/intune/fundamentals/ref-supported-platforms) · [Linux enrollment](https://learn.microsoft.com/en-us/intune/user-help/enrollment/enroll-linux) · [Linux SSO and broker](https://learn.microsoft.com/en-us/entra/identity/devices/sso-linux) · [Linux compliance](https://learn.microsoft.com/en-us/intune/device-security/compliance/ref-linux-settings) · [Linux deployment and Conditional Access](https://learn.microsoft.com/en-us/intune/intune-service/fundamentals/deployment-guide-platform-linux) · [Defender prerequisites](https://learn.microsoft.com/en-gb/defender-endpoint/mde-linux-prerequisites).
+
+Future work starts with a support-matrix review and acceptance criteria jointly owned with the identity and device administrators. A supported setup in a separately authorized environment is the baseline for broker registration, sign-out, compliance refresh and Conditional Access allow/deny tests. Omarchy can present documentation and support status while vendor support remains unavailable. Keep compliant-device assertions with the provider, and forbid alternate identities or spoofed claims. This phase performed documentation review only.

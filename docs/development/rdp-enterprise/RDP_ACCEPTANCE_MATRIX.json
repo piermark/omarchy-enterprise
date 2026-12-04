@@ -1,0 +1,171 @@
+{
+  "production_readiness": "BLOCKED",
+  "evidence_date": "2026-12-02",
+  "status_values": [
+    "IMPLEMENTED",
+    "PASS_BUILD",
+    "PASS_OFFLINE",
+    "PASS_SYNTHETIC",
+    "PASS_LIVE",
+    "BLOCKED",
+    "NOT_TESTED",
+    "OPERATOR_REQUIRED"
+  ],
+  "offline_evidence": {
+    "dependency_and_artifact_verification": "PASS_OFFLINE",
+    "overlay_build": "PASS_BUILD",
+    "enterprise_arch_package": "PASS_BUILD",
+    "native_package_staging": "PASS_OFFLINE",
+    "profiles_and_configuration": "PASS_OFFLINE",
+    "native_resize_bounds_and_graphics_acknowledgements": "PASS_OFFLINE",
+    "workstation_and_multiuser_contracts": "PASS_SYNTHETIC",
+    "directory_identity_policy": "PASS_SYNTHETIC"
+  },
+  "cases": [
+    {
+      "id": "original_mstsc",
+      "acceptance": "Original reference executable with the same NTLMv2 Windows client",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "known_good_mstsc",
+      "acceptance": "Saved binary at 1600x900 with desktop activation",
+      "status": "PASS_LIVE"
+    },
+    {
+      "id": "known_good_ntlmv2",
+      "acceptance": "Saved binary, operator-observed NTLMv2 and CredSSP v6",
+      "status": "PASS_LIVE"
+    },
+    {
+      "id": "overlay_ntlmv2",
+      "acceptance": "Native mstsc and NTLMv2 on the overlay",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "wrong_credentials",
+      "acceptance": "Wrong credentials fail before desktop access",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "tls_certificate",
+      "acceptance": "Client verifies trusted certificate, DNS or IP SAN, and refuses mismatch",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "credssp_minimum",
+      "acceptance": "Verified minimum CredSSP enforcement",
+      "status": "BLOCKED"
+    },
+    {
+      "id": "full_hd_60",
+      "acceptance": "1920x1080 at a 60 FPS target",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "qhd_60",
+      "acceptance": "2560x1440 at a 60 FPS target",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "ultrawide",
+      "acceptance": "3440x1440 profile and pointer mapping",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "4k_30",
+      "acceptance": "3840x2160 at a 30 FPS target",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "4k_60",
+      "acceptance": "3840x2160 at a 60 FPS target",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "dynamic_resize",
+      "acceptance": "Windowed and fullscreen, bounds, rollback and disconnect restoration",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "hidpi",
+      "acceptance": "Administrator-selected scale and logical input geometry",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "known_good_mouse_keyboard",
+      "acceptance": "Saved binary mouse, keyboard and Italian layout",
+      "status": "PASS_LIVE"
+    },
+    {
+      "id": "headless_mouse_keyboard",
+      "acceptance": "Managed output mouse, keyboard and layout",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "known_good_vaapi",
+      "acceptance": "Saved binary Intel VA-API and DMA-BUF initialized",
+      "status": "PASS_LIVE"
+    },
+    {
+      "id": "overlay_vaapi",
+      "acceptance": "Managed output VA-API path and software fallback",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "delivered_fps",
+      "acceptance": "Measured sustained acknowledged FPS and optional client-rendered FPS",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "disconnect_reconnect",
+      "acceptance": "Disconnect and same-owner attachment with fresh authentication",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "clipboard_restrictions",
+      "acceptance": "Text, images and file clipboard refusal under restricted policy",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "retention",
+      "acceptance": "Preserve applications during authorized disconnection and reconnection",
+      "status": "BLOCKED"
+    },
+    {
+      "id": "ad_authentication",
+      "acceptance": "Verified Kerberos NLA principal and SID",
+      "status": "BLOCKED"
+    },
+    {
+      "id": "ad_groups",
+      "acceptance": "Live group member, nonmember and disabled account authorization",
+      "status": "BLOCKED"
+    },
+    {
+      "id": "two_users",
+      "acceptance": "Two independent compositor sessions with distinct authorized owners",
+      "status": "BLOCKED"
+    },
+    {
+      "id": "user_isolation",
+      "acceptance": "Separate runtime, home, sockets, audio and clipboard",
+      "status": "BLOCKED"
+    },
+    {
+      "id": "physical_console_protection",
+      "acceptance": "Physical presentation and input isolation, with authenticated recovery",
+      "status": "BLOCKED"
+    },
+    {
+      "id": "crash_recovery",
+      "acceptance": "Recover isolated session and reap owned resources after crash",
+      "status": "OPERATOR_REQUIRED"
+    },
+    {
+      "id": "rollback",
+      "acceptance": "Reproduce milestone after rolling back to immutable saved binary",
+      "status": "OPERATOR_REQUIRED"
+    }
+  ]
+}

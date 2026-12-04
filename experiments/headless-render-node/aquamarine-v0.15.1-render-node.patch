@@ -1,0 +1,157 @@
+diff --git a/src/allocator/GBM.cpp b/src/allocator/GBM.cpp
+index 6f596b7..11fa702 100644
+--- a/src/allocator/GBM.cpp
++++ b/src/allocator/GBM.cpp
+@@ -357,7 +357,8 @@ Aquamarine::CGBMAllocator::CGBMAllocator(int fd_, Hyprutils::Memory::CWeakPointe
+ 
+     gbmDeviceBackendName = gbm_device_get_backend_name(gbmDevice);
+     auto drmName_        = drmGetDeviceNameFromFd2(fd_);
+-    drmName              = drmName_;
++    if (drmName_)
++        drmName = drmName_;
+     free(drmName_);
+ }
+ 
+diff --git a/src/backend/Backend.cpp b/src/backend/Backend.cpp
+index dbd7147..a576c33 100644
+--- a/src/backend/Backend.cpp
++++ b/src/backend/Backend.cpp
+@@ -9,6 +9,10 @@
+ #include <sys/timerfd.h>
+ #include <ctime>
+ #include <cstring>
++#include <cstdlib>
++#include <string>
++#include <sys/stat.h>
++#include <sys/sysmacros.h>
+ #include <xf86drm.h>
+ #include <fcntl.h>
+ #include <unistd.h>
+@@ -45,6 +49,23 @@ static const char* backendTypeToName(eBackendType type) {
+     return "invalid";
+ }
+ 
++static bool useHeadlessRenderNode() {
++    const char* optIn = std::getenv("AQ_EXPERIMENTAL_HEADLESS_RENDER_NODE");
++    return optIn && std::strcmp(optIn, "1") == 0;
++}
++
++static unsigned long renderNodeMinor(const char* path) {
++    constexpr char prefix[] = "/dev/dri/renderD";
++    if (std::strncmp(path, prefix, sizeof(prefix) - 1) != 0)
++        return 0;
++    const auto number = std::strtoul(path + sizeof(prefix) - 1, nullptr, 10);
++    return number >= 128 && number <= 191 && path == prefix + std::to_string(number) ? number : 0;
++}
++
++static bool isAuthorizedRenderNode(const struct stat& info, unsigned long renderMinor) {
++    return S_ISCHR(info.st_mode) && major(info.st_rdev) == 226 && minor(info.st_rdev) == renderMinor;
++}
++
+ Aquamarine::CBackend::CBackend() {
+     ;
+ }
+@@ -73,8 +94,16 @@ Hyprutils::Memory::CSharedPointer<CBackend> Aquamarine::CBackend::create(const s
+         return nullptr;
+ 
+     backend->log(AQ_LOG_DEBUG, "Creating an Aquamarine backend!");
++    const bool renderOnly = useHeadlessRenderNode();
+ 
+     for (auto const& b : backends) {
++        if (renderOnly && b.backendType != AQ_BACKEND_HEADLESS) {
++            if (b.backendRequestMode == AQ_BACKEND_REQUEST_MANDATORY) {
++                backend->log(AQ_LOG_ERROR, "Headless render node: incompatible mandatory backend");
++                return nullptr;
++            }
++            continue;
++        }
+         if (b.backendType == AQ_BACKEND_WAYLAND) {
+             auto ref = SP<CWaylandBackend>(new CWaylandBackend(backend));
+             backend->implementations.emplace_back(ref);
+@@ -159,17 +188,54 @@ bool Aquamarine::CBackend::start() {
+         return failed;
+     });
+ 
+-    // TODO: obviously change this when (if) we add different allocators.
+-    for (auto const& b : implementations) {
+-        if (b->drmFD() >= 0) {
+-            auto fd = reopenDRMNode(b->drmFD());
+-            if (fd < 0) {
+-                // this is critical, we cannot create an allocator properly
+-                log(AQ_LOG_CRITICAL, "Failed to create an allocator (reopenDRMNode failed)");
+-                return false;
++    if (useHeadlessRenderNode()) {
++        if (implementations.size() != 1 || implementations.front()->type() != AQ_BACKEND_HEADLESS) {
++            log(AQ_LOG_ERROR, "Headless render node: expected exactly one headless implementation");
++            return false;
++        }
++
++        const char* node = std::getenv("AQ_EXPERIMENTAL_HEADLESS_RENDER_NODE_PATH");
++        if (!node)
++            node = "/dev/dri/renderD128";
++        const auto renderMinor = renderNodeMinor(node);
++        struct stat info{};
++        if (!renderMinor || lstat(node, &info) != 0 || !isAuthorizedRenderNode(info, renderMinor)) {
++            log(AQ_LOG_ERROR, "Headless render node: authorized device metadata unavailable");
++            return false;
++        }
++        // A fresh open keeps allocator GEM handles in their own DRM file description.
++        CFileDescriptor fd{open(node, O_RDWR | O_CLOEXEC | O_NOFOLLOW)};
++        if (!fd.isValid()) {
++            log(AQ_LOG_ERROR, "Headless render node: open failed");
++            return false;
++        }
++        if (fstat(fd.get(), &info) != 0 || !isAuthorizedRenderNode(info, renderMinor)) {
++            log(AQ_LOG_ERROR, "Headless render node: opened descriptor failed identity validation");
++            return false;
++        }
++        log(AQ_LOG_DEBUG, "Headless render node: validated fd, creating GBM allocator");
++        primaryAllocator = CGBMAllocator::create(fd.get(), self);
++        if (!primaryAllocator) {
++            log(AQ_LOG_ERROR, "Headless render node: GBM allocator creation failed");
++            return false;
++        }
++        fd.take(); // The allocator now owns the descriptor.
++        log(AQ_LOG_DEBUG, "Headless render node: GBM allocator ready");
++    } else {
++        // Existing DRM and nested paths select and reopen a backend descriptor.
++        for (auto const& b : implementations) {
++            const int candidate = b->drmFD();
++            log(AQ_LOG_DEBUG, std::format("Allocator candidate ({}): drm fd {}", backendTypeToName(b->type()), candidate));
++            if (candidate >= 0) {
++                auto fd = reopenDRMNode(candidate);
++                if (fd < 0) {
++                    // this is critical, we cannot create an allocator properly
++                    log(AQ_LOG_CRITICAL, "Failed to create an allocator (reopenDRMNode failed)");
++                    return false;
++                }
++                primaryAllocator = CGBMAllocator::create(fd, self);
++                break;
+             }
+-            primaryAllocator = CGBMAllocator::create(fd, self);
+-            break;
+         }
+     }
+ 
+diff --git a/src/backend/Headless.cpp b/src/backend/Headless.cpp
+index 179b850..8f97b83 100644
+--- a/src/backend/Headless.cpp
++++ b/src/backend/Headless.cpp
+@@ -131,11 +131,15 @@ std::vector<SP<SPollFD>> Aquamarine::CHeadlessBackend::pollFDs() {
+ }
+ 
+ int Aquamarine::CHeadlessBackend::drmFD() {
+-    return -1;
++    return drmRenderNodeFD();
+ }
+ 
+ int Aquamarine::CHeadlessBackend::drmRenderNodeFD() {
+-    return -1;
++    // Only the experimental path can initialize an allocator with headless alone.
++    const auto owner = backend.lock();
++    if (!owner || !owner->primaryAllocator || owner->getImplementations().size() != 1)
++        return -1;
++    return owner->primaryAllocator->drmFD(); // Borrowed for the lifetime of the backend.
+ }
+ 
+ bool Aquamarine::CHeadlessBackend::dispatchEvents() {

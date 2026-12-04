@@ -99,3 +99,16 @@ and follow the [filesystem and backup guidance](installation.md#filesystems-and-
 After an interruption, inspect the journal for the affected workflow and
 review its recovery plan before issuing a new approval. See
 [troubleshooting](troubleshooting.md) for common symptoms.
+
+## Inbound Remote Desktop review
+
+Run `omarchy-enterprise remote-desktop --deployment-plan` to review the planned
+TCP listener, activation gates, and source-restricted firewall plan.
+Add `--check-port` to include a read-only TCP listener check. The default planned
+port is 3389 and the default policy disables inbound access. To review a draft,
+pass `--policy` with an owned configuration file from a trusted directory.
+The plan applies to the host's existing firewall administration workflow.
+
+The Control Center reports the observed service state separately from deployment
+readiness. Session management, local and domain sign-in, and live device
+redirection require qualified runtime providers. Keep TLS and NLA required.

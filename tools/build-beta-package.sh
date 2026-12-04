@@ -4,8 +4,13 @@
 set -euo pipefail
 umask 077
 [[ $EUID != 0 ]] || { echo 'Build as a regular user.' >&2; exit 1; }
+checks=()
+if [[ ${1:-} == --nocheck ]]; then
+    checks+=(--nocheck)
+    shift
+fi
 [[ $# == 2 && -f $1 && -d $2 ]] || {
-    echo 'Usage: build-beta-package.sh REVIEWED_SOURCE_ARCHIVE OUTPUT_DIRECTORY' >&2
+    echo 'Usage: build-beta-package.sh [--nocheck] REVIEWED_SOURCE_ARCHIVE OUTPUT_DIRECTORY' >&2
     exit 2
 }
 archive=$(realpath -- "$1")
@@ -38,14 +43,14 @@ chmod 700 "$work/pacman"
     cd -- "$work/source/packaging"
     env -i SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-}" PATH=/usr/bin:/bin HOME="$work/home" LC_ALL=C.UTF-8 \
         XDG_CONFIG_HOME="$work/home/config" PACMAN="$work/pacman" \
-        PACKAGER='Marco Porro <17280140+piermark@users.noreply.github.com>' \
-        PKGDEST="$work/artifacts" makepkg --config /etc/makepkg.conf --noconfirm
+        PACKAGER='Omarchy Enterprise Release Engineering <packaging@example.invalid>' \
+        PKGDEST="$work/artifacts" makepkg --config /etc/makepkg.conf --noconfirm "${checks[@]}"
 )
 set -- "$work/artifacts/"*.pkg.tar.zst
 [[ $# == 1 && -f $1 ]] || { echo 'Expected one Arch artifact.' >&2; exit 1; }
 metadata=$(bsdtar -xOf "$1" .BUILDINFO)
 if grep -qE '^installed =|/home/' <<<"$metadata" \
-    || ! grep -Fxq 'packager = Marco Porro <17280140+piermark@users.noreply.github.com>' <<<"$metadata"; then
+    || ! grep -Fxq 'packager = Omarchy Enterprise Release Engineering <packaging@example.invalid>' <<<"$metadata"; then
     echo 'Host-specific build metadata detected; artifact withheld.' >&2
     exit 1
 fi

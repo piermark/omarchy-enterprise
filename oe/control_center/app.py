@@ -5,7 +5,7 @@ import json
 from gi.repository import Adw, Gio, GLib, Gtk
 
 from .. import pilot_session, product as product_model
-from . import navigation, operational, product, synthetic, theme
+from . import navigation, operational, product, remote, services_page, synthetic, theme
 from .drafts import DraftEditor
 from .jobs import Jobs
 from .localization import _
@@ -88,14 +88,23 @@ class Center(Adw.Application):
             self.sidebar.select_row(self.entries[self.route])
             return
         self.route = route
+        if self.sidebar.get_selected_row() is not self.entries[route]:
+            self.sidebar.select_row(self.entries[route])
         self.refresh()
 
     def page(self):
         while (child := self.body.get_first_child()) is not None:
             self.body.remove(child)
-        title, _icon, description = PAGES[self.route]
-        self.body.append(label(title, "title-1"))
-        self.body.append(label(description, "dim-label"))
+        title, icon, description = PAGES[self.route]
+        header = Gtk.Box(spacing=14, margin_bottom=4)
+        badge = Gtk.Image(icon_name=icon, pixel_size=26, valign=Gtk.Align.CENTER)
+        badge.add_css_class("oe-page-icon")
+        header.append(badge)
+        texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER)
+        texts.append(label(title, "title-1"))
+        texts.append(label(description, "dim-label"))
+        header.append(texts)
+        self.body.append(header)
 
     def busy(self, cancel=True):
         self.page()
@@ -133,12 +142,24 @@ class Center(Adw.Application):
             self.show_setup()
         elif self.route == "files":
             self.work(self.backend.file_status, self.show_files)
+        elif self.route == "contacts":
+            self.work(self.backend.contacts, self.show_contacts)
         else:
             self.work(getattr(self.backend, self.route), self.show_view)
 
-    def show_view(self, view):
+    def show_contacts(self, view):
         self.page()
         self.body.append(group(view.rows))
+        self.body.append(services_page.contacts_page(self))
+
+    def show_view(self, view):
+        self.page()
+        rows = view.live if view.live is not None else view.rows
+        if self.route == "overview":
+            self.body.append(overview_hero(rows))
+        if self.route == "windows":
+            self.body.append(services_page.windows_launcher(self))
+        self.body.append(group(rows))
         if view.advanced is not None:
             self.body.append(button(_("Advanced diagnostics"), lambda: dialog(
                 self.window, _("Advanced diagnostics"), _("Categorical backend diagnostics."),
@@ -147,16 +168,30 @@ class Center(Adw.Application):
             self.body.append(label(_("Machine trust and SSSD validation require an administrator. Service activity and login acceptance are independent.")))
             self.body.append(label("omarchy-enterprise-admin diagnose", "monospace"))
             self.body.append(product.directory_form(self))
+            self.body.append(services_page.ldap_section(self))
         elif self.route == "windows":
-            self.body.append(label(_("Ask the VM administrator to verify the effective policy for the selected Dockur container.")))
-            self.body.append(label("omarchy-enterprise-admin windows-restart-policy CONTAINER_ID", "monospace"))
-            self.body.append(label(_("Connect to an approved endpoint using the existing FreeRDP client. Use the trusted terminal for the interactive connection.")))
-            self.body.append(label("omarchy-enterprise windows-connect", "monospace"))
-            self.body.append(label(_("Review storage on an approved path with the existing read-only diagnostics command.")))
-            self.body.append(label("omarchy-enterprise doctor --windows-storage DIRECTORY", "monospace"))
+            manual = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            manual.append(label(_("Ask the VM administrator to verify the effective policy for the selected Dockur container.")))
+            manual.append(label("omarchy-enterprise-admin windows-restart-policy CONTAINER_ID", "monospace"))
+            manual.append(label(_("Connect to an approved endpoint using the existing FreeRDP client. Use the trusted terminal for the interactive connection.")))
+            manual.append(label("omarchy-enterprise windows-connect", "monospace"))
+            manual.append(label(_("Review storage on an approved path with the existing read-only diagnostics command.")))
+            manual.append(label("omarchy-enterprise doctor --windows-storage DIRECTORY", "monospace"))
+            self.body.append(Gtk.Expander(label=_("Manual workspace administration (advanced)"), child=manual, expanded=False))
+        elif self.route == "remote":
+            self.body.append(services_page.rdp_service(self))
+            advanced = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+            form = Adw.PreferencesGroup()
+            source = entry(form, _("Remote Desktop policy file"))
+            advanced.append(form)
+            advanced.append(button(_("Review deployment plan"), lambda: self.review_remote(source.get_text())))
+            advanced.append(remote.panel(self, view.remote_policy))
+            self.body.append(Gtk.Expander(label=_("Display, redirection and certificate review (advanced)"),
+                                          child=advanced, expanded=False))
         elif self.route == "security":
             self.body.append(label(_("Use the trusted administrator console for Guard checks, compliance, audit status and certificate management.")))
         elif self.route == "updates":
+            self.body.append(services_page.compat_section(self))
             self.body.append(button(_("Check installed package files"), lambda: self.update_result(
                 view, _("Package integrity"), self.backend.package_integrity)))
             self.body.append(button(_("Check repository updates"), lambda: dialog(
@@ -171,6 +206,10 @@ class Center(Adw.Application):
             self.body.append(operational.panel(self))
         if self.route in synthetic.ACTIONS:
             self.show_lab_tools()
+
+    def review_remote(self, path):
+        self.work(lambda token: self.backend.remote(token, policy_path=path.strip()), self.show_view,
+                  invalid=_("Remote Desktop policy could not be reviewed."))
 
     def show_lab_tools(self):
         route = self.route
@@ -408,3 +447,28 @@ class Center(Adw.Application):
         self.staged = False
         self.show_setup()
         dialog(self.window, _("Offline rollback verified"), _("The previous managed state was restored."))
+
+
+def overview_hero(rows):
+    """Overview header: product, version and how many checks are fine, need attention or fail."""
+    from .widgets import TONES
+    counts = {"ok": 0, "warning": 0, "error": 0}
+    for _key, value in rows:
+        tone = TONES.get(getattr(value, "code", None))
+        if tone in counts:
+            counts[tone] += 1
+    version = next((value for key, value in rows if isinstance(value, str) and key == _("Installed Enterprise version")), "")
+    hero = Gtk.Box(spacing=18)
+    hero.add_css_class("oe-hero")
+    hero.append(Gtk.Image(icon_name="omarchy-enterprise", pixel_size=64, valign=Gtk.Align.CENTER))
+    texts = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, valign=Gtk.Align.CENTER, hexpand=True)
+    texts.append(label(f"Omarchy Enterprise {version}".strip(), "oe-hero-title"))
+    chips = Gtk.Box(spacing=8)
+    for tone, text in (("ok", _("%d fine")), ("warning", _("%d to check")), ("error", _("%d problems"))):
+        chip = label(text % counts[tone], "oe-chip")
+        chip.add_css_class(f"oe-status-{tone}")
+        chips.append(chip)
+    texts.append(chips)
+    hero.append(texts)
+    return hero
+

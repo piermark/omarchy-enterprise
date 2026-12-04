@@ -1,0 +1,11 @@
+# Phase 18C.6 · Direct transport
+
+`experiments/native-rdp/direct.py start` supervises one foreground attachment. It requires the explicit authorization flag, a prepared session and an interactive terminal. Preparation records one numeric IPv4 bind address, one distinct approved IPv4 peer and TCP port 13389. Before launching the workers, the supervisor checks that the bind address belongs to an up local interface. The direct launcher is separate from the existing stdio relay and the synthetic qualification entry points.
+
+The graphics and protocol workers retain their private Bubblewrap network namespaces. The supervisor gives the protocol worker one end of an unnamed UNIX socketpair as binary stdin/stdout. That worker validates its namespace, creates one private loopback TCP pair and passes the accepted descriptor to the pinned IronRDP example. It acknowledges readiness after the two graphics endpoints and the Rust TLS and CredSSP configuration are ready. The host listener and peer descriptors stay in the supervisor.
+
+Ingress binds one IPv4 socket with backlog one. The kernel-observed source IP and exact local destination must match the configuration. The listener closes as soon as the approved peer is accepted. A refused source receives no protocol traffic. TCP handshakes can still reach the listener from other reachable sources during the admission window. Application authentication follows the source check. The existing byte pump forwards X.224 and subsequent encrypted traffic unchanged, with one 64 KiB buffer per direction. IronRDP owns TLS and input authorization.
+
+The listener waits up to 30 seconds. The relay has 110 seconds from acceptance, within the existing 150-second Rust lifetime. Worker readiness and teardown have independent deadlines. EOF, timeout, cancellation and worker failure close the owned descriptors. The wider supervisor then destroys the private workers and removes the credential files. The same preparation cannot be attached again.
+
+Mock tests verified rejection, exact destination matching, listener closure before forwarding, short writes, EOF, bind errors, readiness and cancellation. The direct path is **PASS_OFFLINE** for those checks. Host exposure and a Windows TCP attachment are **NOT_TESTED**. See the [supervised procedure](RDP_NATIVE_FIRST_CONNECTION.md).

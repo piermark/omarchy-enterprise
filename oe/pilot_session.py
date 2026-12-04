@@ -155,6 +155,24 @@ def bookmark_acceptance(*, config=None):
     return accept
 
 
+class BookmarkOwnershipConflict(ValueError):
+    """The checkpoint and the current bookmark ledger disagree."""
+
+
+def bookmark_rollback_target(checkpoint, current):
+    """Resolve the selective rollback inputs without recovering or writing."""
+    resumed = "rollback_target" in checkpoint and current[1] == checkpoint["rollback_target"]
+    unapplied = ("rollback_target" not in checkpoint
+                 and current == (checkpoint.get("bookmarks_before"), checkpoint.get("owned_before")))
+    if not resumed and not unapplied and current[1] != checkpoint["expected"]:
+        raise BookmarkOwnershipConflict("Bookmark ownership changed after refresh; review locally")
+    restore = {}
+    for line in checkpoint["restore"]:
+        uri, label = line.rstrip("\n").split(" ", 1)
+        restore[label] = uri
+    return resumed or unapplied, restore
+
+
 def rollback(*, config=None, confirm=None, quiet=False, operational=False):
     if os.geteuid() == 0:
         raise ValueError("Run rollback as the desktop user")
@@ -164,15 +182,7 @@ def rollback(*, config=None, confirm=None, quiet=False, operational=False):
         raise ValueError("No pilot rollback checkpoint")
     checkpoint = json.loads(raw)
     current = bookmarks.preview(config, operational=operational)
-    resumed = "rollback_target" in checkpoint and current[1] == checkpoint["rollback_target"]
-    unapplied = ("rollback_target" not in checkpoint
-                 and current == (checkpoint.get("bookmarks_before"), checkpoint.get("owned_before")))
-    if not resumed and not unapplied and current[1] != checkpoint["expected"]:
-        raise ValueError("Bookmark ownership changed after refresh; review locally")
-    restore = {}
-    for line in checkpoint["restore"]:
-        uri, label = line.rstrip("\n").split(" ", 1)
-        restore[label] = uri
+    no_change, restore = bookmark_rollback_target(checkpoint, current)
     if not (confirm or approved)("Restore previous managed bookmarks and preserve personal edits?"):
         return 1
     def record_target(directory, _text, _previous, desired):
@@ -185,7 +195,7 @@ def rollback(*, config=None, confirm=None, quiet=False, operational=False):
     def retire(directory):
         _retire_checkpoint(directory, raw)
 
-    if resumed or unapplied:
+    if no_change:
         book, _ = bookmarks.locations(config, operational=operational)
         with bookmarks.locked(book):
             if bookmarks.review(book, ledger) != current:

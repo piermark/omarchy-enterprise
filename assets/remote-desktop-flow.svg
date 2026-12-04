@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 1000" width="1440" height="1000" role="img" aria-labelledby="title">
+<title id="title">How an Omarchy Enterprise Remote Desktop connection works</title>
+<rect width="1440" height="1000" fill="#191918"/>
+<text x="54" y="75" fill="#faf3e8" font-family="Liberation Sans, sans-serif" font-size="46" font-weight="700">How a Remote Desktop connection works</text>
+<text x="54" y="115" fill="#d2c5b6" font-family="Liberation Sans, sans-serif" font-size="22" font-weight="400">Windows Remote Desktop Connection (mstsc) → Omarchy workstation joined to Active Directory</text>
+<rect x="54" y="150" width="1332" height="118" rx="12" fill="#242321" stroke="#52483a"/>
+<text x="78" y="190" fill="#faf3e8" font-family="Liberation Sans, sans-serif" font-size="24" font-weight="700">1  Windows client</text>
+<text x="78" y="224" fill="#efb568" font-family="Liberation Sans, sans-serif" font-size="20" font-weight="400">mstsc /v:ws01.example.com · user EXAMPLE\user1</text>
+<text x="78" y="252" fill="#d2c5b6" font-family="Liberation Sans, sans-serif" font-size="19" font-weight="400">Windows asks the domain controller for a Kerberos ticket for TERMSRV/ws01.</text>
+<path d="M720 268V286" stroke="#efb568" stroke-width="3" fill="none"/><path d="M712 278L720 288L728 278" stroke="#efb568" stroke-width="3" fill="none"/>
+<rect x="54" y="288" width="1332" height="118" rx="12" fill="#2a2620" stroke="#efb568"/>
+<text x="78" y="328" fill="#faf3e8" font-family="Liberation Sans, sans-serif" font-size="24" font-weight="700">2  oe-rdp service (root, hardened systemd unit)</text>
+<text x="78" y="362" fill="#efb568" font-family="Liberation Sans, sans-serif" font-size="20" font-weight="400">TLS + NLA (CredSSP) on port 3389 · Kerberos only, NTLM refused</text>
+<text x="78" y="390" fill="#d2c5b6" font-family="Liberation Sans, sans-serif" font-size="19" font-weight="400">Uses the workstation's computer account keytab (also answers Kerberos user-to-user). No password stored.</text>
+<path d="M720 406V424" stroke="#efb568" stroke-width="3" fill="none"/><path d="M712 416L720 426L728 416" stroke="#efb568" stroke-width="3" fill="none"/>
+<rect x="54" y="426" width="1332" height="118" rx="12" fill="#242321" stroke="#52483a"/>
+<text x="78" y="466" fill="#faf3e8" font-family="Liberation Sans, sans-serif" font-size="24" font-weight="700">3  Authorization</text>
+<text x="78" y="500" fill="#efb568" font-family="Liberation Sans, sans-serif" font-size="20" font-weight="400">principal → SSSD user → allowed AD groups → logon right (GPO)</text>
+<text x="78" y="528" fill="#d2c5b6" font-family="Liberation Sans, sans-serif" font-size="19" font-weight="400">Refused users get an NLA error before any desktop starts. Delegated password is discarded.</text>
+<path d="M720 544V562" stroke="#efb568" stroke-width="3" fill="none"/><path d="M712 554L720 564L728 554" stroke="#efb568" stroke-width="3" fill="none"/>
+<rect x="54" y="564" width="1332" height="118" rx="12" fill="#242321" stroke="#52483a"/>
+<text x="78" y="604" fill="#faf3e8" font-family="Liberation Sans, sans-serif" font-size="24" font-weight="700">4  Session choice</text>
+<text x="78" y="638" fill="#efb568" font-family="Liberation Sans, sans-serif" font-size="20" font-weight="400">Workstation mode: the user's own seat session (console turned off, input disabled)</text>
+<text x="78" y="666" fill="#d2c5b6" font-family="Liberation Sans, sans-serif" font-size="19" font-weight="400">Multisession: the user's headless Hyprland desktop, started on demand · one session per user</text>
+<path d="M720 682V700" stroke="#efb568" stroke-width="3" fill="none"/><path d="M712 692L720 702L728 692" stroke="#efb568" stroke-width="3" fill="none"/>
+<rect x="54" y="702" width="1332" height="118" rx="12" fill="#2a2620" stroke="#efb568"/>
+<text x="78" y="742" fill="#faf3e8" font-family="Liberation Sans, sans-serif" font-size="24" font-weight="700">5  Session agent (runs as the user)</text>
+<text x="78" y="776" fill="#efb568" font-family="Liberation Sans, sans-serif" font-size="20" font-weight="400">receives the already-authenticated connection over a Unix socket (SCM_RIGHTS)</text>
+<text x="78" y="804" fill="#d2c5b6" font-family="Liberation Sans, sans-serif" font-size="19" font-weight="400">Never sees keys, tickets or passwords; re-checks the user; streams H.264 (AVC420, VA-API)</text>
+<path d="M720 820V838" stroke="#efb568" stroke-width="3" fill="none"/><path d="M712 830L720 840L728 830" stroke="#efb568" stroke-width="3" fill="none"/>
+<rect x="54" y="840" width="1332" height="118" rx="12" fill="#242321" stroke="#52483a"/>
+<text x="78" y="880" fill="#faf3e8" font-family="Liberation Sans, sans-serif" font-size="24" font-weight="700">6  Disconnect</text>
+<text x="78" y="914" fill="#efb568" font-family="Liberation Sans, sans-serif" font-size="20" font-weight="400">workstation: session locked, monitor and local input restored</text>
+<text x="78" y="942" fill="#d2c5b6" font-family="Liberation Sans, sans-serif" font-size="19" font-weight="400">multisession: desktop kept for reconnection, logged off after the disconnected timeout</text>
+</svg>
