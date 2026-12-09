@@ -64,7 +64,7 @@ backup) and restarts the service; open RDP connections are closed.
 
 Display, redirection and certificate review settings remain in the advanced
 section of the page. Clients connect with `mstsc /v:<host name>`; see the
-`omarchy-enterprise-rdp` README for requirements and troubleshooting.
+[Remote Desktop](remote-desktop.md) guide for requirements and troubleshooting.
 
 ## LDAP directory
 

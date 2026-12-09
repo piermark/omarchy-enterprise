@@ -47,6 +47,7 @@ chiama SSSD (per esempio `domain admins@example.com`), scegli se accettare i tic
 
 ```sh
 sudo omarchy-enterprise services-apply ssh enable --group "domain admins@example.com"
+sudo omarchy-enterprise services-apply ssh enable --group "linux admins@example.com" --no-kerberos
 sudo omarchy-enterprise services-apply ssh disable
 omarchy-enterprise services-apply ssh status
 ```
@@ -58,5 +59,8 @@ SSSD). sshd viene ricaricato: le sessioni SSH aperte restano.
 
 ## Enterprise Guard
 
-Guard sorveglia questi file (e le impostazioni del Desktop remoto) e segnala ogni modifica. Dopo una
+Guard sorveglia questi file (e le impostazioni del Desktop remoto) e segnala ogni modifica:
+`/etc/greetd/config.toml`, `/etc/pam.d/omarchy-enterprise-login`, `/etc/pam.d/sshd`, il drop-in di sshd,
+`/etc/sssd/conf.d/50-omarchy-enterprise-login.conf`, `/etc/omarchy-enterprise/login-screen.conf`,
+`/etc/omarchy-enterprise/nsswitch-ad.lines` e `/etc/oe-rdp/oe-rdp.toml`. Dopo una
 modifica voluta, registrala con `sudo omarchy-enterprise-guard backup`.

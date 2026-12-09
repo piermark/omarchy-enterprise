@@ -13,15 +13,22 @@
 
 For domain identity failures, check DNS SSSD uses to discover AD, clock
 synchronization, Samba machine trust and SSSD identity resolution before
-reviewing PAM or SDDM. Keep a local administrator session available and leave
+reviewing PAM or the login screen (the Enterprise greetd login screen on
+Omarchy 4.6, or SDDM; see [Sign-in and SSH](sign-in-and-ssh.md)). Keep a local administrator session available and leave
 graphical domain login disabled during source evaluation. See the
 [administrator guide](administration.md#active-directory-sssd-and-graphical-login)
 and [security policy](../SECURITY.md) before sharing diagnostics.
 
-## Experimental inbound Remote Desktop
+## Remote Desktop
 
-Check the Control Center's deployment readiness before troubleshooting a
-listener. The production gateway remains blocked. For an authorized development
+For the `omarchy-enterprise-rdp` service (mstsc, TLS, NLA, Kerberos), see
+[Remote Desktop troubleshooting](remote-desktop.md#troubleshooting) and
+`journalctl -u oe-rdp`.
+
+## Earlier experimental inbound Remote Desktop lab
+
+The notes below concern the earlier experimental lab, not the released
+`omarchy-enterprise-rdp` service. For an authorized development
 trial, record TCP admission, peer certificate verification, authentication,
 session binding, activation and the first visible frame separately. A local
 Wayland snapshot establishes capture readiness. An incomplete handshake can

@@ -80,6 +80,7 @@ which the service refuses. Sign in as `EXAMPLE\user` (or `user@example.com`).
 | `single_session_per_user` | `true` | reconnect a user to their existing session (physical or remote) |
 | `max_sessions` | `10` | multisession: concurrent remote desktops |
 | `disconnected_timeout_minutes` | `120` | multisession: log off remote desktops without a connection (0 = never) |
+| `idle_timeout_minutes` | `0` | disconnect a connection after this many minutes without keyboard or mouse input; the session stays (0 = never) |
 | `session_memory_max`, `session_tasks_max`, `session_cpu_quota` | `25%`, `4096`, `200%` | per remote session limits |
 
 The file must belong to root and must not be writable by others. Command-line flags of
@@ -150,7 +151,6 @@ the previous system from the boot menu if an update breaks something.
 
 ## Limitations
 
-- Idle (no input) timeout is not implemented yet; the disconnected timeout is.
 - A user with both a physical and a remote session shares one systemd user manager; with
   *one session per user* (default) this does not happen.
 - Audio, drive, printer and smart-card redirection are not available.

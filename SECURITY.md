@@ -1,6 +1,6 @@
 # Security policy
 
-Omarchy Enterprise 0.5.0 is experimental and has no production support commitment. See
+Omarchy Enterprise 1.0.0 is experimental and has no production support commitment. See
 the [availability matrix](docs/availability.md) before evaluating
 administrative workflows.
 

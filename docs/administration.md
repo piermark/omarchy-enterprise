@@ -28,7 +28,8 @@ Directory page. Check package and configuration detection with the wizard.
 An authorized administrator can use `omarchy-enterprise-admin diagnose`
 and `omarchy-enterprise ad-diagnostics` for local checks. In a separately
 authorized synthetic domain, review DNS SRV discovery, time synchronization,
-Samba machine trust, SSSD configuration, NSS resolution, then PAM and SDDM.
+Samba machine trust, SSSD configuration, NSS resolution, then PAM and the login screen (the Enterprise greetd login
+screen on Omarchy 4.6, or SDDM).
 Existing system identity markers require a native trust check and review
 before any enrollment. Isolated lab enrollment is described by
 `omarchy-enterprise` lab command help. Preserve the enrollment gate and
@@ -38,7 +39,9 @@ workstation; clean-install acceptance is pending (see [availability](availabilit
 
 Samba maintains machine trust, SSSD resolves directory users and groups and
 integrates with PAM, and Kerberos provides tickets for compatible services.
-Use the graphical login review to inspect the SDDM configuration. Keep domain
+Use the graphical login review to inspect the login screen configuration, and
+[Sign-in and SSH](sign-in-and-ssh.md) to choose the Enterprise login screen.
+Keep domain
 login disabled during source evaluation and retain a local administrator login
 for recovery.
 
@@ -87,7 +90,8 @@ a trusted guest certificate, strict verification and NLA. Review a full
 managed container ID for start/stop diagnostics. Preserve guest storage and
 reconcile interrupted operations with the runtime. Lifecycle and loopback
 connection remain gated. Native Windows guest enrollment is separately
-authorized. Inbound RDP to the Linux workstation remains OFF.
+authorized. Inbound Remote Desktop to the Linux workstation is provided by
+the optional `omarchy-enterprise-rdp` package ([Remote Desktop](remote-desktop.md)).
 
 ## Enterprise Guard, backup and recovery
 

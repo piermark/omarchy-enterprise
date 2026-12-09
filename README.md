@@ -412,7 +412,7 @@ sha256sum -c --ignore-missing SHA256SUMS                  # every downloaded fil
 
 ## Install the prebuilt package
 
-> The signed package is available from the [signed pacman repository](https://piermark.github.io/omarchy-enterprise/x86_64/).
+> The signed package is available from the [signed pacman repository](https://piermark.github.io/omarchy-enterprise/).
 > Requires x86_64 Omarchy 4.6 or 4.5 (1.0.0 tested on Omarchy 4.6). Keep Pacman signature verification enabled.
 
 1. Download `omarchy-enterprise-1.0.0-3-any.pkg.tar.zst` (and, for Remote Desktop,
@@ -443,7 +443,7 @@ sha256sum -c --ignore-missing SHA256SUMS                  # every downloaded fil
    review the Standalone profile. Check `omarchy-enterprise --version` reports `v1.0.0`.
 4. **Uninstall:** `sudo pacman -Rns omarchy-enterprise`. Review and roll back any
    deployed policy with `omarchy-enterprise-admin operational rollback` first.
-   `1.0.0-1` upgrades every 0.6.0 and 0.5.0 package and earlier laboratory builds. Remove Remote Desktop with `sudo pacman -Rns omarchy-enterprise-rdp`.
+   `1.0.0-3` upgrades every 0.6.0 and 0.5.0 package and earlier laboratory builds. Remove Remote Desktop with `sudo pacman -Rns omarchy-enterprise-rdp`.
 
 ## Build the package from source
 
@@ -452,7 +452,7 @@ regular user:
 
 ```sh
 tar -xzf omarchy-enterprise-1.0.0-source.tar.gz
-cd omarchy-enterprise
+cd omarchy-enterprise-1.0.0
 sha256sum -c SOURCE-SHA256SUMS
 cd packaging && makepkg --syncdeps      # runs the tests in check()
 sudo pacman -U omarchy-enterprise-1.0.0-3-any.pkg.tar.zst
