@@ -1,0 +1,34 @@
+# Chapters of the user guide, in order. Paths are relative to the repository root.
+#   chapter PATH [nobreak]   a Markdown file; its "# " heading is the chapter title
+#   figure PATH | CAPTION    a screenshot placed after the preceding chapter
+chapter docs/guide/00-introduction.md
+figure assets/architecture.png | Workstation architecture: Control Center, administration, directory, resources, Windows VM and Remote Desktop.
+chapter docs/quick-start.md
+chapter docs/installation.md
+chapter docs/control-center.md
+figure assets/screenshots/control-center-domain-administration.png | Control Center: the Domain Administration page.
+figure assets/screenshots/control-center-contacts-calendars.png | Control Center: the Contacts & Calendars page.
+chapter docs/active-directory.md
+figure assets/screenshots/control-center-active-directory.png | Control Center: the Active Directory page.
+chapter docs/domain-administration.md
+figure assets/screenshots/ad-users-and-computers.png | Active Directory tools: Users and computers.
+figure assets/screenshots/ad-group-policy.png | Active Directory tools: Group Policy.
+chapter docs/sign-in-and-ssh.md
+figure assets/screenshots/control-center-sign-in-ssh.png | Control Center: the Sign-in & SSH page.
+chapter docs/proxy.md
+figure assets/screenshots/control-center-proxy.png | Control Center: the Proxy page.
+chapter docs/remote-desktop.md
+figure assets/remote-desktop-flow.png | Remote Desktop: how a connection is authenticated and handed to the user's session.
+figure assets/screenshots/control-center-remote-desktop.png | Control Center: the Remote Desktop page.
+chapter docs/windows-vm.md
+figure assets/screenshots/control-center-windows-vm.png | Control Center: the Windows VM page.
+chapter docs/file-servers.md
+chapter docs/printers.md nobreak
+chapter docs/windows-workspace.md nobreak
+chapter docs/administration.md
+chapter docs/security.md
+chapter docs/recovery.md nobreak
+figure assets/screenshots/control-center-updates-recovery.png | Control Center: the Updates & Recovery page.
+chapter docs/troubleshooting.md
+chapter docs/availability.md
+chapter docs/guide/99-limits.md

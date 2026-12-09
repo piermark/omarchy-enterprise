@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" width="1440" height="900" role="img" aria-labelledby="title">
-<title id="title">Omarchy Enterprise 0.6.0 workstation architecture</title>
+<title id="title">Omarchy Enterprise 1.0.0 workstation architecture</title>
 <rect width="1440" height="900" fill="#191918"/>
 <text x="54" y="75" fill="#faf3e8" font-family="Liberation Sans, sans-serif" font-size="48" font-weight="700">Workstation architecture</text>
-<text x="54" y="117" fill="#d2c5b6" font-family="Liberation Sans, sans-serif" font-size="22" font-weight="400">Omarchy Enterprise 0.6.0: Control Center, administration, directory, resources, Windows and Remote Desktop</text>
+<text x="54" y="117" fill="#d2c5b6" font-family="Liberation Sans, sans-serif" font-size="22" font-weight="400">Omarchy Enterprise 1.0.0: Control Center, administration, directory, resources, Windows and Remote Desktop</text>
 <path d="M269 266V300H720" stroke="#efb568" stroke-width="3" fill="none"/>
 <path d="M1171 266V300H720" stroke="#efb568" stroke-width="3" fill="none"/>
 <path d="M720 300V330" stroke="#efb568" stroke-width="3" fill="none"/>
@@ -24,7 +24,7 @@
 <rect x="54" y="492" width="318" height="196" rx="12" fill="#242321" stroke="#52483a"/>
 <text x="74" y="532" fill="#faf3e8" font-family="Liberation Sans, sans-serif" font-size="24" font-weight="700">Directory</text>
 <text x="74" y="566" fill="#d2c5b6" font-family="Liberation Sans, sans-serif" font-size="19" font-weight="400">Active Directory: Samba,</text>
-<text x="74" y="594" fill="#d2c5b6" font-family="Liberation Sans, sans-serif" font-size="19" font-weight="400">SSSD, Kerberos, SDDM login</text>
+<text x="74" y="594" fill="#d2c5b6" font-family="Liberation Sans, sans-serif" font-size="19" font-weight="400">SSSD, Kerberos, login, SSH</text>
 <text x="74" y="622" fill="#d2c5b6" font-family="Liberation Sans, sans-serif" font-size="19" font-weight="400">LDAP sign-in (any server)</text>
 <rect x="392" y="492" width="318" height="196" rx="12" fill="#242321" stroke="#52483a"/>
 <text x="412" y="532" fill="#faf3e8" font-family="Liberation Sans, sans-serif" font-size="24" font-weight="700">Resources</text>

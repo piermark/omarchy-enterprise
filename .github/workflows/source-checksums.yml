@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: MIT
+name: Source checksums
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  checksums:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: SOURCE-SHA256SUMS matches the tracked files
+        run: tools/source-checksums.sh --check

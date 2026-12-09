@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+# Pinned toolchain for tools/build-user-guide.sh (fonts: Liberation Sans and Liberation Mono).
+weasyprint==62.3
+markdown-it-py==4.3.0
+mdurl==0.1.2
+pydyf==0.10.0
+fonttools==4.69.1
+tinycss2==1.5.1
+cssselect2==0.10.1
+html5lib==1.1
+Pyphen==0.19.0
+cffi==2.1.1
+pillow==13.0.0
