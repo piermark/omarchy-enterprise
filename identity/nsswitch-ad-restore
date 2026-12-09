@@ -1,0 +1,38 @@
+#!/bin/bash
+# SPDX-License-Identifier: MIT
+# Keeps directory users (Active Directory or LDAP through SSSD) in /etc/nsswitch.conf.
+# Omarchy's omarchy-settings package copies its own nsswitch.conf over /etc at every update, which
+# drops "sss": domain users then no longer exist (no login, no Remote Desktop). Run by a pacman hook.
+#   - /etc/omarchy-enterprise/nsswitch-ad.lines, if present: these database lines win as written;
+#   - otherwise, with SSSD configured: "sss" is appended to the passwd and group lines.
+# Idempotent; does nothing on a machine without SSSD.
+set -euo pipefail
+conf=${OE_NSSWITCH_CONF:-/etc/nsswitch.conf}
+lines=${OE_NSSWITCH_LINES:-/etc/omarchy-enterprise/nsswitch-ad.lines}
+sssd=${OE_SSSD_CONF:-/etc/sssd/sssd.conf}
+[[ -f $conf ]] || exit 0
+
+wanted=$(mktemp); trap 'rm -f "$wanted" "${tmp:-}"' EXIT
+if [[ -s $lines ]]; then
+  grep -E '^[a-z_]+:' "$lines" > "$wanted" || true
+elif [[ -e $sssd ]]; then
+  grep -E '^(passwd|group):' "$conf" | awk '{ for (i = 2; i <= NF; i++) if ($i == "sss") { print; next } print $0 " sss" }' > "$wanted"
+else
+  exit 0
+fi
+[[ -s $wanted ]] || exit 0
+
+tmp=$(mktemp "$(dirname "$conf")/.nsswitch.XXXXXX")
+awk -v L="$wanted" '
+  BEGIN { while ((getline l < L) > 0) { k = l; sub(/:.*/, "", k); want[k] = l; order[++n] = k } }
+  /^[a-z_]+:/ { k = $0; sub(/:.*/, "", k); if (k in want) { print want[k]; done[k] = 1; next } }
+  { print }
+  END { for (i = 1; i <= n; i++) if (!(order[i] in done)) print want[order[i]] }
+' "$conf" > "$tmp"
+if cmp -s "$tmp" "$conf"; then
+  echo "nsswitch.conf: directory users present"
+  exit 0
+fi
+chmod 644 "$tmp"; mv -f "$tmp" "$conf"; tmp=
+if [[ -z ${OE_NSSWITCH_CONF:-} ]] && command -v sss_cache >/dev/null; then sss_cache -E 2>/dev/null || true; fi
+echo "nsswitch.conf: directory users restored (an update had overwritten the file)"

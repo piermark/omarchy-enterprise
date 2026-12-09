@@ -1,10 +1,16 @@
 [Unit]
-Description=Omarchy Enterprise: start the Windows VM container
+Description=Omarchy Enterprise: Windows VM container
 Requires=docker.service
 After=docker.service
 
+# The unit stays active while the VM runs (docker start -a follows the container). At host shutdown or
+# reboot systemd stops it before Docker: docker stop sends SIGTERM, the container sends Windows an ACPI
+# shutdown and waits up to 120 s. Shutting Windows down from inside ends the unit on its own.
 [Service]
-Type=oneshot
+Type=exec
 Environment=CONTAINER=windows
 EnvironmentFile=-/etc/omarchy-enterprise/windows-vm.conf
-ExecStart=/usr/bin/docker start ${CONTAINER}
+ExecStart=/usr/bin/docker start -a ${CONTAINER}
+ExecStop=/usr/bin/docker stop -t 120 ${CONTAINER}
+TimeoutStopSec=150
+SuccessExitStatus=143

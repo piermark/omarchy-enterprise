@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Active Directory Users and Computers
+Name[it]=Utenti e computer di Active Directory
+Comment=Manage domain users, groups, computers and organizational units
+Comment[it]=Gestisci utenti, gruppi, computer e unità organizzative del dominio
+TryExec=/usr/bin/omarchy-enterprise-ad
+Exec=/usr/bin/omarchy-enterprise-ad --page users
+Icon=system-users
+Terminal=false
+StartupWMClass=org.omarchy.Enterprise.ADAdmin
+Categories=System;Network;
+Keywords=Active Directory;RSAT;LDAP;DNS;DHCP;GPO;

@@ -4,6 +4,8 @@
 ([dockur/windows](https://github.com/dockur/windows)) con la porta RDP pubblicata su localhost.
 
 - Se la VM è spenta, il lanciatore la avvia (`omarchy-enterprise-windows-start.service`) e attende che sia pronta.
+  La unit resta attiva finché Windows è acceso: allo spegnimento o al riavvio della postazione Windows riceve
+  uno spegnimento ordinato e ha fino a 120 s per chiudersi prima che Docker si fermi.
   Una regola polkit consente a **ogni utente seduto alla postazione** (locale o di dominio) di avviare o
   spegnere quella VM; non concede altro (nessun gruppo docker, nessun'altra unit).
 - Gli **utenti di dominio** entrano nella VM con **lo stesso account** usato su Omarchy (`utente@dominio`, per qualsiasi

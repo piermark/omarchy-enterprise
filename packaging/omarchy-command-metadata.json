@@ -66,5 +66,9 @@
     "summary": "Show an Enterprise view in the terminal (used by the menu)",
     "args": "<action>",
     "hidden": "true"
+  },
+  "omarchy-enterprise-ad": {
+    "summary": "Active Directory administration: users and computers, DNS, DHCP, Group Policy",
+    "args": "[--page users|dns|dhcp|gpo]"
   }
 }

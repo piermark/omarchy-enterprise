@@ -4,7 +4,8 @@ The native desktop interface uses GTK4, Libadwaita and PyGObject. On an installe
 workstation, open **Omarchy Enterprise** from the desktop menu
 or use `omarchy-enterprise desktop` as a regular user.
 
-Start with the overview to identify which configuration needs attention.
+Version 1.0.0 was tested on Omarchy 4.6. Start with the overview to identify which
+configuration needs attention.
 Use the Active Directory, File Servers, Printers and Windows pages to review
 or save drafts. Review Security and Recovery before approving a change.
 Run scoped administrative actions separately using an authorized terminal.
@@ -14,6 +15,32 @@ The installer has a separate desktop entry. Start with Standalone, review
 its proposed files and use a private target directory for source evaluation.
 Consult [installation](installation.md) for prerequisites and
 [availability](availability.md) for the tested scope.
+
+## Domain Administration
+
+The **Domain Administration** page opens the native Active Directory tools
+(`omarchy-enterprise-ad`): Users and computers, DNS, DHCP, Group Policy, Sites and
+Services, Domains and Trusts, Administrative Center, ADSI Edit, Certification
+Authority, DFS Management and Shared Folders. Each row opens that tool. The page
+also shows whether the components are installed: Samba's Python modules for the
+directory, `python-pywinrm` and `python-pykerberos` for the Windows servers reached
+over WinRM. See [Domain Administration](domain-administration.md).
+
+## Sign-in & SSH
+
+The **Sign-in & SSH** page shows which login screen is in use and switches between
+the Enterprise login screen (Omarchy 4.6, domain and local accounts) and SDDM, from
+the next restart. Its second section turns on SSH for domain accounts in the AD
+groups you list, with or without Kerberos tickets; local accounts are not affected.
+Both ask for administrator authorization. See [Sign-in and SSH](sign-in-and-ssh.md).
+
+## Proxy
+
+The **Proxy** page sets one HTTP proxy for every account, local and domain: browsers,
+updates (`pacman`, also through `sudo`), curl and Python tools use it from the next
+sign-in. Exceptions are reached directly; the page suggests the loopback addresses,
+the Active Directory domain and the private networks. Keep the domain there: the
+Active Directory tools speak HTTP (WinRM) to the Windows servers. See [Proxy](proxy.md).
 
 ## Remote Desktop
 

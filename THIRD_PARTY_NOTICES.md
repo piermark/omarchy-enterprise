@@ -47,6 +47,11 @@ upstream license texts for these components. The
 records Cargo license declarations and lock entries, including dependencies for
 other targets and tests.
 
+The login screen for Omarchy 4.6 (`greeter/`) is derived from Omarchy's
+`default/splash/greeter`, `greeter.lua` and `ui/greeter.qml` (MIT License,
+copyright the Omarchy authors) and loads Omarchy's own screen components from
+`/usr/share/omarchy/default/splash/ui` at run time; they are not copied.
+
 Omarchy, GTK, Libadwaita, PyGObject, Samba, SSSD, Kerberos, CUPS, GVFS,
 Docker, FreeRDP, OpenSSL, OpenH264 and FFmpeg carry their own licenses. CI fetches the GitHub checkout
 action separately. Dockur images and Windows installation media are supplied

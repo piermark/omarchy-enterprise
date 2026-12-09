@@ -100,14 +100,8 @@ def administrator_commands(path):
 def workstation_review(root, *, packages, space=shutil.disk_usage):
     root = Path(root)
     review = installation.review(root)
-    version_state, _ = installation.metadata(root, "etc/omarchy/version")
-    version = None
-    if version_state == "CONFIGURED":
-        fd = os.open(root / "etc/omarchy/version", os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-        with os.fdopen(fd, "rb") as stream:
-            candidate = stream.read(32).strip() if stat.S_ISREG(os.fstat(stream.fileno()).st_mode) else b""
-        if candidate in (b"4.5", b"4.5.0"):
-            version = candidate.decode()
+    candidate = installation.omarchy_version(root)
+    version = candidate if installation.supported_omarchy(candidate) else None
     return {"workflow": review["workflow"], "version": version, "packages": packages,
             "available_bytes": space(root).free,
             "configuration": [(name, installation.metadata(root, name)[0])

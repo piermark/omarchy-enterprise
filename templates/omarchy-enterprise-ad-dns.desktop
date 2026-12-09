@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=DNS Manager
+Name[it]=Gestione DNS
+Comment=Manage the domain's DNS zones and records
+Comment[it]=Gestisci zone e record DNS del dominio
+TryExec=/usr/bin/omarchy-enterprise-ad
+Exec=/usr/bin/omarchy-enterprise-ad --page dns
+Icon=network-server
+Terminal=false
+StartupWMClass=org.omarchy.Enterprise.ADAdmin
+Categories=System;Network;
+Keywords=Active Directory;RSAT;LDAP;DNS;DHCP;GPO;

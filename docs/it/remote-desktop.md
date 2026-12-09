@@ -1,4 +1,4 @@
-# Desktop remoto (Omarchy Enterprise 0.6.0)
+# Desktop remoto (Omarchy Enterprise 1.0.0)
 
 Collegati da Windows con **Connessione Desktop remoto (mstsc)** a una postazione Omarchy unita ad
 Active Directory ed entra con l'account di dominio, come su un PC Windows.
@@ -20,7 +20,7 @@ Active Directory ed entra con l'account di dominio, come su un PC Windows.
 ## Installazione
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-0.6.0-5-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.0.0-1-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
 ```
 
@@ -32,6 +32,11 @@ sudo net ads setspn add TERMSRV/ws01.example.com -P
 sudo net ads setspn add TERMSRV/WS01 -P
 sudo net ads keytab create -P
 ```
+
+Se sulla postazione c'è anche la VM Windows (pubblica `127.0.0.1:3389`), fai ascoltare il servizio
+solo sull'indirizzo della LAN: `oe-rdp-setup --bind 192.0.2.10:3389`, oppure `OE_RDP_BIND` in
+`/etc/oe-rdp/oe-rdp.env` e `systemctl restart oe-rdp`. Il valore predefinito `0.0.0.0:3389` occupa anche
+`127.0.0.1:3389`: la VM non parte e il Centro di controllo segnala il conflitto.
 
 Poi apri la porta 3389 solo verso le reti dei client e gestisci tutto dal **Centro di controllo →
 Desktop remoto** (modalità, gruppi, limiti, timeout, sessioni).

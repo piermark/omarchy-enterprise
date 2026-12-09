@@ -11,7 +11,7 @@ import shlex
 import shutil
 import sys
 
-from . import __version__, operational
+from . import __version__, installation, operational
 
 PACMAN = "/usr/bin/pacman"
 PACKAGE = "omarchy-enterprise"
@@ -26,10 +26,8 @@ def preflight(root=Path("/"), *, run=operational.command, machine=platform.machi
         raise ValueError("Omarchy Enterprise supports x86_64 Omarchy workstations")
     with (root / "etc/os-release").open() as stream:
         arch = any(line.strip() in {"ID=arch", 'ID="arch"'} for line in stream)
-    with (root / "etc/omarchy/version").open() as stream:
-        version = stream.read(32).strip()
-    if not arch or version not in {"4.5", "4.5.0"}:
-        raise ValueError("Omarchy Enterprise requires Omarchy 4.5 (Arch-based)")
+    if not arch or not installation.supported_omarchy(installation.omarchy_version(root)):
+        raise ValueError("Omarchy Enterprise requires Omarchy 4.5 or 4.6 (Arch-based)")
     for target in ("usr", "var"):
         path = str(root / target)
         code, result = run(("/usr/bin/findmnt", "--noheadings", "--output",

@@ -6,24 +6,34 @@
 
 Created by **[Marco Porro](https://www.marcoporro.it)** ([x.com/MarcoPorro](https://x.com/MarcoPorro) · [www.marcoporro.it](https://www.marcoporro.it))
 
-Repository: **[github.com/piermark/omarchy-enterprise](https://github.com/piermark/omarchy-enterprise)** · Version **0.6.0** (tag `v0.6.0`, packages `omarchy-enterprise 0.6.0-5` and `omarchy-enterprise-rdp 0.6.0-5`) · License **[MIT](LICENSE)**
+Repository: **[github.com/piermark/omarchy-enterprise](https://github.com/piermark/omarchy-enterprise)** · Version **1.0.0** (tag `v1.0.0`, packages `omarchy-enterprise 1.0.0-3` and `omarchy-enterprise-rdp 1.0.0-1`) · License **[MIT](LICENSE)**
 
-**New in 0.6.0**
+**Tested on Omarchy 4.6** (Hyprland 0.57) on a physical workstation joined to a real Active Directory domain.
 
-- **Remote Desktop with Active Directory login:** connect from Windows with the built-in Remote Desktop
-  Connection (`mstsc`) and sign in with your domain account (TLS, NLA, Kerberos), in workstation or
-  multisession mode, with console privacy, session limits and timeouts, managed from the Control Center.
-- **Windows VM launcher:** one click starts the Windows virtual machine and signs you in with the same
-  domain account you use on Omarchy, for every user of the workstation.
-- **Contacts and calendars:** Thunderbird preconfigured with **CardDAV** (contacts), **CalDAV** (calendars)
-  and the **LDAP** company address book, plus vCard (`.vcf`) import.
-- **LDAP directory:** sign in with accounts from any LDAP server through SSSD.
-- **Update safety:** a pacman hook and the Control Center check, after every Omarchy, Hyprland or
-  aquamarine update, that Remote Desktop still matches the system, and rebuild its patch when needed.
+**New in 1.0.0**
 
-See [Remote Desktop](docs/remote-desktop.md), [Windows VM](docs/windows-vm.md) and the [changelog](CHANGELOG.md).
+- **Active Directory administration on Omarchy:** native tools in the spirit of Windows RSAT, from the new
+  **Domain Administration** page: Users and computers, DNS, DHCP, Group Policy, Sites and Services, Domains
+  and Trusts, Administrative Center (Recycle Bin, password settings), ADSI Edit, Certification Authority,
+  DFS Management and Shared Folders. Kerberos sign-in with your own account, no stored password.
+- **Login screen for Omarchy 4.6:** an Enterprise greetd screen with Omarchy's look that signs in domain
+  and local accounts (domain / this computer selector), and domain users that survive Omarchy updates.
+- **SSH for domain accounts** in the AD groups you choose, with password or Kerberos ticket; local
+  accounts unchanged.
+- **Proxy for every account** from the Control Center: browsers, updates and command-line tools, with
+  exceptions for the domain and internal networks.
+- **Control Center:** new **Domain Administration**, **Sign-in & SSH** and **Proxy** pages; Enterprise Guard also
+  watches the login screen, SSH and Remote Desktop settings.
 
-![Remote Desktop page of the Control Center](assets/screenshots/control-center-remote-desktop.png)
+Also included, from 0.6.0: **Remote Desktop with Active Directory login** (`mstsc`, TLS, NLA, Kerberos;
+workstation and multisession modes, console privacy), the **Windows VM launcher** with the same domain
+account, **Contacts and calendars** (Thunderbird with CardDAV, CalDAV, LDAP address book, vCard),
+**LDAP sign-in**, and **update safety** for Remote Desktop after Omarchy updates.
+
+See [Domain Administration](docs/domain-administration.md), [Sign-in and SSH](docs/sign-in-and-ssh.md),
+[Remote Desktop](docs/remote-desktop.md), [Windows VM](docs/windows-vm.md) and the [changelog](CHANGELOG.md).
+
+![Domain Administration page of the Control Center](assets/screenshots/control-center-domain-administration.png)
 
 [![License: MIT](assets/license-mit.svg)](LICENSE)
 
@@ -33,7 +43,7 @@ desktop users review configuration, workstation resources and recovery options.
 A separate administrative CLI reviews plans and applies scoped changes only with
 explicit approval.
 
-**Early release, not production-ready:** see the [availability matrix](docs/availability.md).
+**Security review recommended before wide production use:** see the [availability matrix](docs/availability.md) for what was tested live and what is still pending.
 
 ## Install
 
@@ -68,6 +78,7 @@ or [Build the package from source](#build-the-package-from-source).
 
 - [Install](#install)
 - [Feature overview](#feature-overview)
+- [Domain Administration: Active Directory tools](#domain-administration-active-directory-tools)
 - [Remote Desktop: how it works](#remote-desktop-how-it-works)
 - [Windows VM: how it works](#windows-vm-how-it-works)
 - [Screenshots](#screenshots)
@@ -89,10 +100,10 @@ or [Build the package from source](#build-the-package-from-source).
 
 The desktop application for the regular user session, in English and Italian. It opens on an
 **Overview** with a summary of what is fine, what to check and what has problems, then offers pages for
-**Active Directory** (and LDAP), **File Servers**, **Printers**, **Windows VM**, **Remote Desktop**,
+**Active Directory** (and LDAP), **Domain Administration**, **Sign-in & SSH**, **File Servers**, **Printers**, **Windows VM**, **Remote Desktop**,
 **Contacts & Calendars**, **Security**, **Inventory**, **Updates & Recovery** and the **Installer**.
 Pages show the live state with coloured status badges. Changes to system services (Remote Desktop,
-LDAP, Thunderbird) are applied with administrator authorization (`pkexec`), with a backup of every file
+LDAP, Thunderbird, login screen, SSH) are applied with administrator authorization (`pkexec`), with a backup of every file
 and a check before activation. A Zenity fallback is used when GTK4 or Libadwaita are unavailable. The
 Omarchy menu and the terminal console (`omarchy-enterprise-view`) show the same information.
 See [Control Center](docs/control-center.md).
@@ -107,10 +118,28 @@ It is the recommended first step. See [quick start](docs/quick-start.md).
 
 Generates and reviews Samba ADS, SSSD and Kerberos configuration before any change approval. Samba
 maintains the machine trust, SSSD resolves directory users and groups and handles PAM login, Kerberos
-supplies tickets. Domain users sign in at the graphical login (SDDM) with their home directory created
-on first login. Local diagnostics cover DNS SRV discovery, time synchronization, machine trust and SSSD
+supplies tickets. Domain users sign in at the graphical login (the Enterprise login screen on
+Omarchy 4.6, or SDDM) with their home directory created on first login, and over SSH when they belong
+to the groups you choose. Local diagnostics cover DNS SRV discovery, time synchronization, machine trust and SSSD
 resolution. Group names with spaces (for example `domain users`) are supported.
 See [Active Directory](docs/active-directory.md).
+
+### Domain Administration (Active Directory tools)
+
+`omarchy-enterprise-ad` administers the domain itself from Omarchy, like Windows RSAT. See
+[Domain Administration: Active Directory tools](#domain-administration-active-directory-tools).
+
+### Sign-in & SSH
+
+The Enterprise login screen for Omarchy 4.6 (greetd, Omarchy's look, domain and local accounts) and
+SSH for domain accounts in chosen AD groups, both switched from the Control Center. A pacman hook puts
+the directory sources back into `/etc/nsswitch.conf` after every Omarchy update. See
+[Sign-in and SSH](docs/sign-in-and-ssh.md).
+
+### Proxy
+
+One HTTP proxy for every account (browsers, `pacman`, curl, Python), with the domain and the internal
+networks reached directly, set from the Control Center **Proxy** page. See [Proxy](docs/proxy.md).
 
 ### LDAP directory (any LDAP server)
 
@@ -161,12 +190,43 @@ Directory account, as you would to a Windows PC. See
 
 ### Enterprise Guard, updates, backup and recovery
 
-Guard compares managed configuration (SSSD, Samba, Kerberos, NSS, PAM and more) against a saved
+Guard compares managed configuration (SSSD, Samba, Kerberos, NSS, PAM, the login screen, SSH,
+Remote Desktop and more) against a saved
 baseline and reports drift. Update checks, package integrity, snapshot readiness and offline image
 rollback are in **Updates & Recovery**, together with the **Remote Desktop compatibility** check (see
 below). Interrupted operations are recovered from their journals, receipts or bookmark checkpoints with
 a fresh, scoped approval. Inventory, compliance, audit and certificate tools are available from the
 terminal. See [security](docs/security.md) and [recovery](docs/recovery.md).
+
+## Domain Administration: Active Directory tools
+
+![Users and computers in the Active Directory tools](assets/screenshots/ad-users-and-computers.png)
+
+| Tool | What it does |
+| --- | --- |
+| Users and computers | OUs, users, groups, computers; passwords, enable/disable, unlock, membership, move, rename, delete; account options, attribute editor, Security tab |
+| DNS | Forward and reverse zones, records, dynamic updates, aging; forwarders, conditional forwarders, scavenging, cache (WinRM) |
+| DHCP | Scopes, leases, reservations, exclusions, scope and server options, failover, statistics (WinRM) |
+| Group Policy | Create, delete, rename, link, enforce, disable links, status, block inheritance, registry-based settings |
+| Sites and Services | Sites, subnets, site links, move a domain controller |
+| Domains and Trusts | Functional levels, operations masters, trusts (view), UPN suffixes |
+| Administrative Center | AD Recycle Bin (restore, restore to, enable), password policy (view), fine-grained password settings |
+| ADSI Edit | Every naming context, attributes, permissions |
+| Certification Authority | Issued, pending, revoked requests; revoke, issue, deny, publish CRL; templates to issue (WinRM) |
+| DFS Management | Namespace folders and targets, online/offline, replication (view) (WinRM) |
+| Shared Folders | Shares, permissions, sessions, open files (WinRM) |
+
+- **Sign-in:** the domain user's Kerberos ticket, or the domain password asked once (private ticket
+  cache, removed at exit). No stored password; Active Directory decides what each account may change.
+- **Protocols:** LDAP with Kerberos sealing, the DNS server RPC and `samba-tool gpo` towards the domain
+  controllers; for Windows-only roles, WinRM (port 5985) with Kerberos and encrypted messages, running fixed
+  PowerShell scripts with values passed as data only.
+- **Requirements:** `samba` (Python modules); for WinRM tools `python-pywinrm` and `python-pykerberos`,
+  and WinRM enabled on those servers.
+- **Not covered (use Windows):** creating trusts, transferring operations masters, Group Policy security
+  settings, scripts and preferences, writing GPO security filtering.
+
+Full guide: [Domain Administration](docs/domain-administration.md) · [Amministrazione dominio (italiano)](docs/it/domain-administration.md).
 
 ## Remote Desktop: how it works
 
@@ -221,7 +281,7 @@ workstation are never closed); `rdp-status --sessions` in the Omarchy menu and t
 **Setup** on a workstation joined to AD:
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-0.6.0-5-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.0.0-1-x86_64.pkg.tar.zst
 sudo net ads dns register -P                  # the workstation name must resolve
 sudo net ads setspn add TERMSRV/ws01.example.com -P
 sudo net ads setspn add TERMSRV/WS01 -P
@@ -272,8 +332,12 @@ Control Center pages, shown with example data:
 | **Remote Desktop:** service, mode, allowed groups, limits, sessions | **Windows VM:** open, shut down, status |
 | ![Contacts & Calendars](assets/screenshots/control-center-contacts-calendars.png) | ![Updates & Recovery](assets/screenshots/control-center-updates-recovery.png) |
 | **Contacts & Calendars:** CardDAV, CalDAV, LDAP address book, vCard | **Updates & Recovery:** Remote Desktop compatibility after updates |
-| ![Active Directory](assets/screenshots/control-center-active-directory.png) | |
-| **Active Directory:** services, configuration and login evidence | |
+| ![Active Directory](assets/screenshots/control-center-active-directory.png) | ![Sign-in & SSH](assets/screenshots/control-center-sign-in-ssh.png) |
+| **Active Directory:** services, configuration and login evidence | **Sign-in & SSH:** login screen, SSH for domain groups |
+| ![Domain Administration](assets/screenshots/control-center-domain-administration.png) | ![Group Policy](assets/screenshots/ad-group-policy.png) |
+| **Domain Administration:** the Active Directory tools | **Group Policy** in the Active Directory tools |
+| ![Proxy](assets/screenshots/control-center-proxy.png) | |
+| **Proxy:** one proxy for every account, with exceptions | |
 
 ## Architecture
 
@@ -286,7 +350,8 @@ Control Center pages, shown with example data:
 | `omarchy-enterprise` | Desktop-user CLI: `desktop`, `install`, `doctor`, `ad-diagnostics`, `file-servers`, `windows-plan`, `windows-connect`, `rdp-capabilities`, `migration`, `recover` and more (`--help` lists all). |
 | `omarchy-enterprise-admin` | Administrator CLI for scoped `operational` deploy, rollback, recover and abort with short-lived approval tokens, plus `diagnose`. |
 | `omarchy-enterprise rdp-status [--sessions]` | Remote Desktop service state and sessions (also in the Omarchy menu) |
-| `omarchy-enterprise services-apply` | Applies Remote Desktop, LDAP and Thunderbird settings (used by the Control Center through `pkexec`) |
+| `omarchy-enterprise services-apply` | Applies Remote Desktop, LDAP, Thunderbird, `login-screen` and `ssh` settings (used by the Control Center through `pkexec`) |
+| `omarchy-enterprise-ad` | Active Directory tools (`--page users\|dns\|dhcp\|gpo\|sites\|trusts\|admincenter\|adsi\|pki\|dfs\|shares`) |
 | `omarchy-enterprise-windows` | Windows VM launcher (`--stop`, `--forget-password`) |
 
 The Remote Desktop package adds:
@@ -324,14 +389,14 @@ Download from **[Releases](https://github.com/piermark/omarchy-enterprise/releas
 
 | Asset | Description |
 | --- | --- |
-| `omarchy-enterprise-0.6.0-release.tar` | **All-in-one release:** both packages, `install-0.6.0.sh`, `SHA256SUMS`, changelog and guides |
-| `omarchy-enterprise-0.6.0-source.tar.gz` | Source archive of Omarchy Enterprise with `SOURCE-SHA256SUMS` |
-| `omarchy-enterprise-rdp-0.6.0.tar.zst` | Source bundle of the Remote Desktop service (hypr-rdp, IronRDP and sspi forks, patched aquamarine, vendored crates, `REVISIONS`) |
+| `omarchy-enterprise-1.0.0-release.tar` | **All-in-one release:** both packages, `install-1.0.0.sh`, `SHA256SUMS`, changelog and guides |
+| `omarchy-enterprise-1.0.0-source.tar.gz` | Source archive of Omarchy Enterprise with `SOURCE-SHA256SUMS` |
+| `omarchy-enterprise-rdp-1.0.0.tar.zst` | Source bundle of the Remote Desktop service (hypr-rdp, IronRDP and sspi forks, patched aquamarine, vendored crates, `REVISIONS`) |
 | `Omarchy-Enterprise-User-Guide.pdf` | Illustrated user guide (9 pages, English) |
 | `SHA256SUMS` / `SHA256SUMS.asc` | Checksums and their detached OpenPGP signature |
 | `omarchy-enterprise-signing-key.asc` / `release-keyring.gpg` | Public release signing key (armored / binary keyring for `gpgv`) |
-| `omarchy-enterprise-0.6.0-5-any.pkg.tar.zst` (+ `.sig`) | Signed prebuilt package, served by the [signed pacman repository](#install) |
-| `omarchy-enterprise-rdp-0.6.0-5-x86_64.pkg.tar.zst` (+ `.sig`) | Signed Remote Desktop service package (optional) |
+| `omarchy-enterprise-1.0.0-3-any.pkg.tar.zst` (+ `.sig`) | Signed prebuilt package, served by the [signed pacman repository](#install) |
+| `omarchy-enterprise-rdp-1.0.0-1-x86_64.pkg.tar.zst` (+ `.sig`) | Signed Remote Desktop service package (optional) |
 
 Release signing key: **Marco Porro (Omarchy Enterprise) &lt;piermark@gmail.com&gt;**, Ed25519,
 fingerprint **`CDBB 05E0 13F4 F1E8 BBE8  F000 6E3D 9649 B45A DEC7`** (`CDBB05E013F4F1E8BBE8F0006E3D9649B45ADEC7`). Confirm it through an independent channel (for
@@ -348,19 +413,19 @@ sha256sum -c --ignore-missing SHA256SUMS                  # every downloaded fil
 ## Install the prebuilt package
 
 > The signed package is available from the [signed pacman repository](https://piermark.github.io/omarchy-enterprise/x86_64/).
-> Requires x86_64 Omarchy 4.5 (4.5 or 4.5.0). Keep Pacman signature verification enabled.
+> Requires x86_64 Omarchy 4.6 or 4.5 (1.0.0 tested on Omarchy 4.6). Keep Pacman signature verification enabled.
 
-1. Download `omarchy-enterprise-0.6.0-5-any.pkg.tar.zst` (and, for Remote Desktop,
-   `omarchy-enterprise-rdp-0.6.0-5-x86_64.pkg.tar.zst`), their `.sig`, `SHA256SUMS`,
+1. Download `omarchy-enterprise-1.0.0-3-any.pkg.tar.zst` (and, for Remote Desktop,
+   `omarchy-enterprise-rdp-1.0.0-1-x86_64.pkg.tar.zst`), their `.sig`, `SHA256SUMS`,
    `SHA256SUMS.asc` and the public key, then verify them as shown above.
 2. Trust the release key in Pacman's keyring and install:
 
    ```sh
    sudo pacman-key --add omarchy-enterprise-signing-key.asc
    sudo pacman-key --lsign-key CDBB05E013F4F1E8BBE8F0006E3D9649B45ADEC7
-   sudo pacman -U omarchy-enterprise-0.6.0-5-any.pkg.tar.zst
+   sudo pacman -U omarchy-enterprise-1.0.0-3-any.pkg.tar.zst
    # optional, on a domain-joined workstation:
-   sudo pacman -U omarchy-enterprise-rdp-0.6.0-5-x86_64.pkg.tar.zst
+   sudo pacman -U omarchy-enterprise-rdp-1.0.0-1-x86_64.pkg.tar.zst
    sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
    ```
 
@@ -375,11 +440,10 @@ sha256sum -c --ignore-missing SHA256SUMS                  # every downloaded fil
 3. **First launch:** as the regular desktop user, open **Omarchy Enterprise** from the
    menu (or run `omarchy-enterprise desktop`), start with Overview, then open
    **Omarchy Enterprise Installer** (`omarchy-enterprise provision-wizard`) to stage and
-   review the Standalone profile. Check `omarchy-enterprise --version` reports `v0.6.0`.
+   review the Standalone profile. Check `omarchy-enterprise --version` reports `v1.0.0`.
 4. **Uninstall:** `sudo pacman -Rns omarchy-enterprise`. Review and roll back any
    deployed policy with `omarchy-enterprise-admin operational rollback` first.
-   `0.6.0-5` upgrades `0.5.0-1` and earlier laboratory builds (for example
-   `0.5.0lab15-2`). Remove Remote Desktop with `sudo pacman -Rns omarchy-enterprise-rdp`.
+   `1.0.0-1` upgrades every 0.6.0 and 0.5.0 package and earlier laboratory builds. Remove Remote Desktop with `sudo pacman -Rns omarchy-enterprise-rdp`.
 
 ## Build the package from source
 
@@ -387,15 +451,15 @@ On Omarchy (Arch Linux based) with `base-devel` and `gettext` installed, as a
 regular user:
 
 ```sh
-tar -xzf omarchy-enterprise-0.6.0-source.tar.gz
+tar -xzf omarchy-enterprise-1.0.0-source.tar.gz
 cd omarchy-enterprise
 sha256sum -c SOURCE-SHA256SUMS
 cd packaging && makepkg --syncdeps      # runs the tests in check()
-sudo pacman -U omarchy-enterprise-0.6.0-5-any.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-1.0.0-3-any.pkg.tar.zst
 ```
 
 The Remote Desktop package builds offline from its source bundle (Rust 1.94 or later,
-`cmake`, `hyprwayland-scanner`): extract `omarchy-enterprise-rdp-0.6.0.tar.zst` next to its
+`cmake`, `hyprwayland-scanner`): extract `omarchy-enterprise-rdp-1.0.0.tar.zst` next to its
 `PKGBUILD` and run `makepkg`; `check()` runs the service tests.
 
 For a byte-reproducible build matching the release, use
@@ -416,18 +480,20 @@ Gettext's `msgfmt` (`python -B -m unittest discover -s tests -v`). Replace
 
 ## Feature availability and limitations
 
-| Capability | 0.6.0 scope |
+| Capability | 1.0.0 scope (tested on Omarchy 4.6) |
 | --- | --- |
 | Standalone | Deployment and rollback tested on the reference workstation; signed package installed from the signed pacman repository in a clean Arch environment |
 | Control Center | Native GTK4/Libadwaita interface in English and Italian, launched and navigated on the reference workstation |
 | Active Directory | Samba ADS enrollment, machine trust and Winbind, SSSD with NSS/PAM and Kerberos tickets tested on the reference workstation |
-| Graphical domain login | SDDM login with domain and local accounts, home directory provisioning and multi-user tested on the reference workstation |
+| Graphical domain login | Enterprise greetd login screen (Omarchy 4.6) with domain / this computer selector, and SDDM, with domain and local accounts, home directory provisioning and multi-user tested on the reference workstation |
+| Active Directory administration | All 11 tools tested live in reading on a real domain (including DHCP, CA, DFS and shares over WinRM); changes to AD tested offline only |
+| SSH for domain groups | Domain administrator sign-in tested live; local accounts unchanged |
 | File servers | Managed Nautilus bookmarks; SMB and GVFS exercised during development. Live Kerberos SMB acceptance pending |
 | Printers | CUPS discovery and queue inspection tested; IPP/IPPS queue plans. Live queue changes pending |
 | Enterprise Guard | Baseline checks, backup and recovery tested on the reference workstation |
 | Windows workspace | Dockur/Docker/QEMU guests with dedicated storage and manual startup tested on the reference workstation. Guest isolation acceptance pending |
 | Windows VM launcher | On-demand start for every seated user tested on the reference workstation; sign-in with the domain account requires a domain-joined VM (acceptance pending) |
-| Remote Desktop (`mstsc`, AD Kerberos login, workstation and multisession) | Laboratory release, live-tested on the reference workstation with Windows 10 against a real AD domain; independent security review pending ([details](docs/remote-desktop.md)) |
+| Remote Desktop (`mstsc`, AD Kerberos login, workstation and multisession) | Live-tested on the reference workstation (Omarchy 4.6) with Windows 10 against a real AD domain; independent security review pending ([details](docs/remote-desktop.md)) |
 | LDAP directory, contacts and calendars (Thunderbird) | Implemented and offline-tested; live acceptance pending |
 | OCS Inventory, Zabbix | Roadmap |
 
@@ -447,6 +513,9 @@ scope and the remaining acceptance by workflow.
 | [Troubleshooting](docs/troubleshooting.md) | [Security](docs/security.md) and [recovery](docs/recovery.md) |
 | [Remote Desktop](docs/remote-desktop.md) | [Desktop remoto (italiano)](docs/it/remote-desktop.md) |
 | [Windows VM](docs/windows-vm.md) | [VM Windows (italiano)](docs/it/windows-vm.md) |
+| [Domain Administration](docs/domain-administration.md) | [Amministrazione dominio (italiano)](docs/it/domain-administration.md) |
+| [Sign-in and SSH](docs/sign-in-and-ssh.md) | [Accesso e SSH (italiano)](docs/it/sign-in-and-ssh.md) |
+| [Proxy](docs/proxy.md) | [Proxy (italiano)](docs/it/proxy.md) |
 | [Avvio rapido](docs/it/quick-start.md) | [Installazione](docs/it/installation.md) |
 
 See the [changelog](CHANGELOG.md) for release scope.

@@ -2012,3 +2012,2332 @@ msgstr "Si avvia quando serve"
 
 msgid "Not in use"
 msgstr "Non in uso"
+
+# Active Directory administration (oe/adadmin)
+msgid "User"
+msgstr "Utente"
+
+msgid "Group"
+msgstr "Gruppo"
+
+msgid "Computer"
+msgstr "Computer"
+
+msgid "Organizational unit"
+msgstr "Unità organizzativa"
+
+msgid "Container"
+msgstr "Contenitore"
+
+msgid "Contact"
+msgstr "Contatto"
+
+msgid "First name"
+msgstr "Nome"
+
+msgid "Initials"
+msgstr "Iniziali"
+
+msgid "Last name"
+msgstr "Cognome"
+
+msgid "Display name"
+msgstr "Nome visualizzato"
+
+msgid "Description"
+msgstr "Descrizione"
+
+msgid "Office"
+msgstr "Ufficio"
+
+msgid "Telephone"
+msgstr "Telefono"
+
+msgid "Mobile"
+msgstr "Cellulare"
+
+msgid "E-mail"
+msgstr "E-mail"
+
+msgid "Web page"
+msgstr "Pagina web"
+
+msgid "Job title"
+msgstr "Posizione"
+
+msgid "Department"
+msgstr "Reparto"
+
+msgid "Company"
+msgstr "Società"
+
+msgid "Street"
+msgstr "Via"
+
+msgid "City"
+msgstr "Città"
+
+msgid "State/province"
+msgstr "Provincia"
+
+msgid "Postal code"
+msgstr "CAP"
+
+msgid "Home folder"
+msgstr "Cartella home"
+
+msgid "Home drive"
+msgstr "Unità home"
+
+msgid "Profile path"
+msgstr "Percorso profilo"
+
+msgid "Logon script"
+msgstr "Script di accesso"
+
+msgid "User logon name"
+msgstr "Nome di accesso utente"
+
+msgid "Location"
+msgstr "Posizione"
+
+msgid "Notes"
+msgstr "Note"
+
+msgid "Logon name (pre-Windows 2000)"
+msgstr "Nome di accesso (precedente a Windows 2000)"
+
+msgid "Created"
+msgstr "Creato"
+
+msgid "Changed"
+msgstr "Modificato"
+
+msgid "Operating system"
+msgstr "Sistema operativo"
+
+msgid "OS version"
+msgstr "Versione del sistema operativo"
+
+msgid "DNS name"
+msgstr "Nome DNS"
+
+msgid "Distinguished name"
+msgstr "Nome distinto"
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Users and computers"
+msgstr "Utenti e computer"
+
+msgid "DNS"
+msgstr "DNS"
+
+msgid "DHCP"
+msgstr "DHCP"
+
+msgid "Group Policy"
+msgstr "Criteri di gruppo"
+
+msgid "Up"
+msgstr "Su"
+
+msgid "Search results"
+msgstr "Risultati della ricerca"
+
+msgid "Members updated"
+msgstr "Membri aggiornati"
+
+msgid "Delete"
+msgstr "Elimina"
+
+msgid "User created"
+msgstr "Utente creato"
+
+msgid "Delete the record?"
+msgstr "Eliminare il record?"
+
+msgid "Address leases"
+msgstr "Lease di indirizzi"
+
+msgid "Reservations"
+msgstr "Prenotazioni"
+
+msgid "Exclusions"
+msgstr "Esclusioni"
+
+msgid "Scope options"
+msgstr "Opzioni ambito"
+
+msgid "Signing in…"
+msgstr "Accesso in corso…"
+
+msgid "Find users, groups, computers…"
+msgstr "Cerca utenti, gruppi, computer…"
+
+msgid "New"
+msgstr "Nuovo"
+
+msgid "Refresh"
+msgstr "Aggiorna"
+
+msgid "Empty"
+msgstr "Vuoto"
+
+msgid "Properties"
+msgstr "Proprietà"
+
+msgid "Move…"
+msgstr "Sposta…"
+
+msgid "Rename…"
+msgstr "Rinomina…"
+
+msgid "Delete…"
+msgstr "Elimina…"
+
+msgid "Actions"
+msgstr "Azioni"
+
+msgid "Account enabled"
+msgstr "Account abilitato"
+
+msgid "Account disabled"
+msgstr "Account disabilitato"
+
+msgid "Reset password of %s"
+msgstr "Reimposta la password di %s"
+
+msgid "Reset"
+msgstr "Reimposta"
+
+msgid "No groups besides the primary group"
+msgstr "Nessun gruppo oltre al gruppo primario"
+
+msgid "Rename %s"
+msgstr "Rinomina %s"
+
+msgid "Rename"
+msgstr "Rinomina"
+
+msgid "Delete %s?"
+msgstr "Eliminare %s?"
+
+msgid "%s will be deleted from Active Directory. This cannot be undone from here."
+msgstr "%s verrà eliminato da Active Directory. Da qui non si può annullare."
+
+msgid "The passwords do not match"
+msgstr "Le password non coincidono"
+
+msgid "New group in %s"
+msgstr "Nuovo gruppo in %s"
+
+msgid "Create"
+msgstr "Crea"
+
+msgid "New computer in %s"
+msgstr "Nuovo computer in %s"
+
+msgid "New organizational unit in %s"
+msgstr "Nuova unità organizzativa in %s"
+
+msgid "New record"
+msgstr "Nuovo record"
+
+msgid "No zones"
+msgstr "Nessuna zona"
+
+msgid "No records"
+msgstr "Nessun record"
+
+msgid "(same as parent folder)"
+msgstr "(come la cartella padre)"
+
+msgid "New reservation…"
+msgstr "Nuova prenotazione…"
+
+msgid "New exclusion range…"
+msgstr "Nuovo intervallo di esclusione…"
+
+msgid "Activate scope"
+msgstr "Attiva ambito"
+
+msgid "Deactivate scope"
+msgstr "Disattiva ambito"
+
+msgid "No scopes"
+msgstr "Nessun ambito"
+
+msgid "Nothing to show"
+msgstr "Niente da mostrare"
+
+msgid "The change is made on %s."
+msgstr "La modifica viene fatta su %s."
+
+msgid "Clients get addresses from an active scope only."
+msgstr "I client ricevono indirizzi solo da un ambito attivo."
+
+msgid "Read-only: Group Policy objects are edited with Windows' Group Policy Management."
+msgstr "Sola lettura: gli oggetti Criteri di gruppo si modificano con Gestione Criteri di gruppo di Windows."
+
+msgid "No Group Policy objects"
+msgstr "Nessun oggetto Criteri di gruppo"
+
+msgid "Active Directory administration"
+msgstr "Amministrazione Active Directory"
+
+msgid "Sign in as…"
+msgstr "Accedi come…"
+
+msgid "Connecting…"
+msgstr "Connessione…"
+
+msgid "Sign in to %s"
+msgstr "Accedi a %s"
+
+msgid "Sign in"
+msgstr "Accedi"
+
+msgid "The password goes to Kerberos only; it is not saved."
+msgstr "La password va solo a Kerberos; non viene salvata."
+
+msgid "Reset password…"
+msgstr "Reimposta password…"
+
+msgid "Member of…"
+msgstr "Membro di…"
+
+msgid "Members…"
+msgstr "Membri…"
+
+msgid "locked"
+msgstr "bloccato"
+
+msgid "Saved"
+msgstr "Salvato"
+
+msgid "New password"
+msgstr "Nuova password"
+
+msgid "Confirm password"
+msgstr "Conferma password"
+
+msgid "User must change password at next logon"
+msgstr "Cambio password obbligatorio al prossimo accesso"
+
+msgid "Unlock the account"
+msgstr "Sblocca l'account"
+
+msgid "Add to group (name)"
+msgstr "Aggiungi al gruppo (nome)"
+
+msgid "%s is member of"
+msgstr "%s è membro di"
+
+msgid "Add"
+msgstr "Aggiungi"
+
+msgid "Add member (name)"
+msgstr "Aggiungi membro (nome)"
+
+msgid "Remove member (name)"
+msgstr "Rimuovi membro (nome)"
+
+msgid "Members of %s"
+msgstr "Membri di %s"
+
+msgid "Move %s"
+msgstr "Sposta %s"
+
+msgid "Move"
+msgstr "Sposta"
+
+msgid "New name"
+msgstr "Nuovo nome"
+
+msgid "Renamed"
+msgstr "Rinominato"
+
+msgid "Deleted"
+msgstr "Eliminato"
+
+msgid "New user in %s"
+msgstr "Nuovo utente in %s"
+
+msgid "Group name"
+msgstr "Nome del gruppo"
+
+msgid "Scope"
+msgstr "Ambito"
+
+msgid "Security group (otherwise distribution)"
+msgstr "Gruppo di sicurezza (altrimenti distribuzione)"
+
+msgid "Group created"
+msgstr "Gruppo creato"
+
+msgid "Computer name"
+msgstr "Nome del computer"
+
+msgid "Computer created"
+msgstr "Computer creato"
+
+msgid "Name"
+msgstr "Nome"
+
+msgid "Organizational unit created"
+msgstr "Unità organizzativa creata"
+
+msgid "Subdomain"
+msgstr "Sottodominio"
+
+msgid "Name (@ for the zone itself)"
+msgstr "Nome (@ per la zona stessa)"
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "Data"
+msgstr "Dati"
+
+msgid "New record in %s"
+msgstr "Nuovo record in %s"
+
+msgid "Data: A 192.0.2.10 · CNAME host.example.com · MX mail.example.com 10 · SRV host.example.com 389 0 100 · TXT \"text\""
+msgstr "Dati: A 192.0.2.10 · CNAME host.example.com · MX mail.example.com 10 · SRV host.example.com 389 0 100 · TXT \"testo\""
+
+msgid "No DHCP server is authorized in Active Directory"
+msgstr "Nessun server DHCP autorizzato in Active Directory"
+
+msgid "%(used)s in use, %(free)s free"
+msgstr "%(used)s in uso, %(free)s liberi"
+
+msgid "Done"
+msgstr "Fatto"
+
+msgid "New reservation in %s"
+msgstr "Nuova prenotazione in %s"
+
+msgid "New exclusion range in %s"
+msgstr "Nuovo intervallo di esclusione in %s"
+
+msgid "Activate"
+msgstr "Attiva"
+
+msgid "Deactivate"
+msgstr "Disattiva"
+
+msgid "No Kerberos ticket: sign in with a domain account."
+msgstr "Nessun ticket Kerberos: accedi con un account di dominio."
+
+msgid "the domain"
+msgstr "il dominio"
+
+msgid "Administrator account"
+msgstr "Account amministratore"
+
+msgid "Password"
+msgstr "Password"
+
+msgid "Locked"
+msgstr "Bloccato"
+
+msgid "Enable"
+msgstr "Abilita"
+
+msgid "Disable"
+msgstr "Disabilita"
+
+msgid "Unlock"
+msgstr "Sblocca"
+
+msgid "Password reset"
+msgstr "Password reimpostata"
+
+msgid "No single group matches “%s”"
+msgstr "Nessun gruppo univoco corrisponde a “%s”"
+
+msgid "No members"
+msgstr "Nessun membro"
+
+msgid "Destination"
+msgstr "Destinazione"
+
+msgid "Moved"
+msgstr "Spostato"
+
+msgid "Logon name"
+msgstr "Nome di accesso"
+
+msgid "Logon domain"
+msgstr "Dominio di accesso"
+
+msgid "Account is disabled"
+msgstr "Account disabilitato"
+
+msgid "Add to reservations"
+msgstr "Aggiungi alle prenotazioni"
+
+msgid "Delete lease"
+msgstr "Elimina lease"
+
+msgid "Reservation name"
+msgstr "Nome della prenotazione"
+
+msgid "IP address"
+msgstr "Indirizzo IP"
+
+msgid "MAC address"
+msgstr "Indirizzo MAC"
+
+msgid "Reservation added"
+msgstr "Prenotazione aggiunta"
+
+msgid "Start IP address"
+msgstr "Indirizzo IP iniziale"
+
+msgid "End IP address"
+msgstr "Indirizzo IP finale"
+
+msgid "Exclusion added"
+msgstr "Esclusione aggiunta"
+
+msgid "Activate %s?"
+msgstr "Attivare %s?"
+
+msgid "Deactivate %s?"
+msgstr "Disattivare %s?"
+
+msgid "enforced"
+msgstr "applicato"
+
+msgid "link disabled"
+msgstr "collegamento disabilitato"
+
+msgid "Not linked"
+msgstr "Non collegato"
+
+msgid "Added to %s"
+msgstr "Aggiunto a %s"
+
+msgid "No single object matches “%s”"
+msgstr "Nessun oggetto univoco corrisponde a “%s”"
+
+msgid "No single member matches “%s”"
+msgstr "Nessun membro univoco corrisponde a “%s”"
+
+msgid "Global"
+msgstr "Globale"
+
+msgid "Domain local"
+msgstr "Locale al dominio"
+
+msgid "Universal"
+msgstr "Universale"
+
+msgid "dynamic"
+msgstr "dinamico"
+
+msgid "Delete reservation"
+msgstr "Elimina prenotazione"
+
+msgid "Excluded from distribution"
+msgstr "Escluso dalla distribuzione"
+
+msgid "Account unlocked"
+msgstr "Account sbloccato"
+
+msgid "Record deleted"
+msgstr "Record eliminato"
+
+msgid "Reserved"
+msgstr "Prenotato"
+
+msgid "Delete exclusion"
+msgstr "Elimina esclusione"
+
+msgid "Record added"
+msgstr "Record aggiunto"
+
+msgid "Record updated"
+msgstr "Record aggiornato"
+
+msgid "Delete the lease of %s?"
+msgstr "Eliminare il lease di %s?"
+
+msgid "%(n)s links"
+msgstr "%(n)s collegamenti"
+
+msgid "distribution"
+msgstr "distribuzione"
+
+msgid "Delete the reservation of %s?"
+msgstr "Eliminare la prenotazione di %s?"
+
+msgid "Delete the exclusion %(start)s – %(end)s?"
+msgstr "Eliminare l'esclusione %(start)s – %(end)s?"
+
+msgid "A MAC address is expected (for example 00-15-5d-01-02-03)"
+msgstr "Serve un indirizzo MAC (per esempio 00-15-5d-01-02-03)"
+
+msgid "An IPv4 address is expected"
+msgstr "Serve un indirizzo IPv4"
+
+msgid "Unexpected DHCP server name"
+msgstr "Nome del server DHCP non valido"
+
+msgid "The reservation needs a name"
+msgstr "La prenotazione richiede un nome"
+
+msgid "DHCP management needs python-pywinrm and python-requests-kerberos"
+msgstr "La gestione DHCP richiede python-pywinrm e python-requests-kerberos"
+
+msgid "WinRM on %(server)s: %(error)s"
+msgstr "WinRM su %(server)s: %(error)s"
+
+msgid "Unexpected answer from %s"
+msgstr "Risposta inattesa da %s"
+
+msgid "PowerShell failed on %s"
+msgstr "PowerShell non riuscito su %s"
+
+msgid "The object does not exist"
+msgstr "L'oggetto non esiste"
+
+msgid "Access denied: this account may not make the change"
+msgstr "Accesso negato: questo account non può fare la modifica"
+
+msgid "The directory refused the change (for example a password that does not meet the policy, or an OU protected from accidental deletion)"
+msgstr "La directory ha rifiutato la modifica (per esempio una password che non rispetta i criteri, o un'UO protetta dall'eliminazione accidentale)"
+
+msgid "The container is not empty"
+msgstr "Il contenitore non è vuoto"
+
+msgid "An object with that name already exists"
+msgstr "Esiste già un oggetto con quel nome"
+
+msgid "The value does not meet the directory's rules (constraint)"
+msgstr "Il valore non rispetta le regole della directory (vincolo)"
+
+msgid "Kerberos sign-in rejected: sign in again"
+msgstr "Accesso Kerberos rifiutato: accedi di nuovo"
+
+msgid "Values are single lines of at most 1024 characters"
+msgstr "I valori sono righe singole di al massimo 1024 caratteri"
+
+msgid "The name is required (at most 64 characters)"
+msgstr "Il nome è obbligatorio (al massimo 64 caratteri)"
+
+msgid "Account names have at most 20 characters, without \" / \\ [ ] : ; | = , + * ? < > @"
+msgstr "I nomi di account hanno al massimo 20 caratteri, senza \" / \\ [ ] : ; | = , + * ? < > @"
+
+msgid "Type at least two characters"
+msgstr "Scrivi almeno due caratteri"
+
+msgid "The object no longer exists"
+msgstr "L'oggetto non esiste più"
+
+msgid "The container is outside the domain"
+msgstr "Il contenitore è fuori dal dominio"
+
+msgid "The password is required"
+msgstr "La password è obbligatoria"
+
+msgid "Unknown group scope"
+msgstr "Ambito del gruppo sconosciuto"
+
+msgid "Computer names have at most 15 characters"
+msgstr "I nomi dei computer hanno al massimo 15 caratteri"
+
+msgid "Directory error %s"
+msgstr "Errore della directory %s"
+
+msgid "Cannot open the directory on %(dc)s: %(error)s"
+msgstr "Impossibile aprire la directory su %(dc)s: %(error)s"
+
+msgid "%s cannot be changed here"
+msgstr "%s non si può modificare qui"
+
+msgid "Access denied: this account may not change DNS"
+msgstr "Accesso negato: questo account non può modificare il DNS"
+
+msgid "The record already exists"
+msgstr "Il record esiste già"
+
+msgid "The record does not exist"
+msgstr "Il record non esiste"
+
+msgid "No records with that name"
+msgstr "Nessun record con quel nome"
+
+msgid "The zone does not exist"
+msgstr "La zona non esiste"
+
+msgid "Record names are letters, digits, - _ and dots (@ for the zone itself)"
+msgstr "I nomi dei record sono lettere, cifre, - _ e punti (@ per la zona stessa)"
+
+msgid "The record data is required, on one line"
+msgstr "I dati del record sono obbligatori, su una riga"
+
+msgid "Unsupported record type %s"
+msgstr "Tipo di record non supportato: %s"
+
+msgid "DNS server error: %s"
+msgstr "Errore del server DNS: %s"
+
+msgid "A host name is expected"
+msgstr "Serve un nome host"
+
+msgid "Cannot reach the DNS server on %(server)s: %(error)s"
+msgstr "Server DNS non raggiungibile su %(server)s: %(error)s"
+
+msgid "Invalid record data: %s"
+msgstr "Dati del record non validi: %s"
+
+msgid "An IPv6 address is expected"
+msgstr "Serve un indirizzo IPv6"
+
+msgid "Host and priority are expected (mail.example.com 10)"
+msgstr "Servono host e priorità (mail.example.com 10)"
+
+msgid "Host, port, priority and weight are expected (dc01.example.com 389 0 100)"
+msgstr "Servono host, porta, priorità e peso (dc01.example.com 389 0 100)"
+
+msgid "Unexpected account name"
+msgstr "Nome di account non valido"
+
+msgid "This computer is not joined to an Active Directory domain (no realm in smb.conf)"
+msgstr "Questo computer non è unito a un dominio Active Directory (nessun realm in smb.conf)"
+
+msgid "Sign-in failed"
+msgstr "Accesso non riuscito"
+
+msgid "No domain controller found for %(realm)s: %(error)s"
+msgstr "Nessun domain controller trovato per %(realm)s: %(error)s"
+
+msgid "global"
+msgstr "globale"
+
+msgid "domain local"
+msgstr "locale al dominio"
+
+msgid "universal"
+msgstr "universale"
+
+msgid "active"
+msgstr "attivo"
+
+msgid "inactive"
+msgstr "inattivo"
+
+msgid "enabled"
+msgstr "abilitato"
+
+msgid "user settings disabled"
+msgstr "impostazioni utente disabilitate"
+
+msgid "computer settings disabled"
+msgstr "impostazioni computer disabilitate"
+
+msgid "all settings disabled"
+msgstr "tutte le impostazioni disabilitate"
+
+msgid "Account and domain controller"
+msgstr "Account e domain controller"
+
+msgid "Signed in as %(principal)s\nDomain controller: %(dc)s"
+msgstr "Accesso come %(principal)s\nDomain controller: %(dc)s"
+
+msgid "expires %s"
+msgstr "scade %s"
+
+msgid "1 link"
+msgstr "1 collegamento"
+
+msgid "Declined"
+msgstr "Rifiutato"
+
+msgid "Expired"
+msgstr "Scaduto"
+
+msgid "ActiveReservation"
+msgstr "Prenotazione attiva"
+
+msgid "InactiveReservation"
+msgstr "Prenotazione inattiva"
+
+msgid "Offered"
+msgstr "Offerto"
+
+# Active Directory administration: remaining RSAT consoles (oe/adadmin)
+
+msgid "%(files)s open files · connected for %(minutes)s minutes"
+msgstr "%(files)s file aperti · connesso da %(minutes)s minuti"
+
+msgid "%(key)s must be between %(low)s and %(high)s"
+msgstr "%(key)s deve essere tra %(low)s e %(high)s"
+
+msgid "%(kind)s · from %(parent)s · deleted %(when)s"
+msgstr "%(kind)s · da %(parent)s · eliminato il %(when)s"
+
+msgid "%d connected"
+msgstr "%d connessi"
+
+msgid "%d domain controllers"
+msgstr "%d domain controller"
+
+msgid "%s applies to"
+msgstr "%s si applica a"
+
+msgid "%s is required"
+msgstr "%s è obbligatorio"
+
+msgid "%s must be a whole number"
+msgstr "%s deve essere un numero intero"
+
+msgid "%s takes a single value"
+msgstr "%s accetta un solo valore"
+
+msgid "(binary, %d bytes)"
+msgstr "(binario, %d byte)"
+
+msgid "1 domain controller"
+msgstr "1 domain controller"
+
+msgid "A DNS-style suffix is expected (for example example.org)"
+msgstr "Serve un suffisso in forma DNS (per esempio example.org)"
+
+msgid "A folder on the server is expected (for example D:\\Shares\\Office)"
+msgstr "Serve una cartella sul server (per esempio D:\\Shares\\Ufficio)"
+
+msgid "A network in CIDR form is expected (for example 192.0.2.0/24)"
+msgstr "Serve una rete in forma CIDR (per esempio 192.0.2.0/24)"
+
+msgid "A network path is expected (\\\\server\\share\\folder)"
+msgstr "Serve un percorso di rete (\\\\server\\condivisione\\cartella)"
+
+msgid "A number is expected"
+msgstr "Serve un numero"
+
+msgid "A registry key is expected (for example Software\\Policies\\Example)"
+msgstr "Serve una chiave di registro (per esempio Software\\Policies\\Example)"
+
+msgid "A setting with the same key and value name is replaced. Clients apply changes at their next Group Policy refresh."
+msgstr "Un'impostazione con la stessa chiave e lo stesso nome di valore viene sostituita. I client applicano le modifiche al prossimo aggiornamento dei Criteri di gruppo."
+
+msgid "A site link joins at least two sites"
+msgstr "Un collegamento tra siti unisce almeno due siti"
+
+msgid "A zone name is expected (for example example.com or 2.0.192.in-addr.arpa)"
+msgstr "Serve un nome di zona (per esempio example.com o 2.0.192.in-addr.arpa)"
+
+msgid "ADSI Edit"
+msgstr "Modifica ADSI"
+
+msgid "Account (DOMAIN\\name or Everyone)"
+msgstr "Account (DOMINIO\\nome o Everyone)"
+
+msgid "Account expires at the end of (YYYY-MM-DD, empty = never)"
+msgstr "L'account scade alla fine del giorno (AAAA-MM-GG, vuoto = mai)"
+
+msgid "Account is sensitive and cannot be delegated"
+msgstr "L'account è sensibile e non può essere delegato"
+
+msgid "Account options exist for users and computers only"
+msgstr "Le opzioni dell'account esistono solo per utenti e computer"
+
+msgid "Account options of %s"
+msgstr "Opzioni dell'account di %s"
+
+msgid "Account options…"
+msgstr "Opzioni dell'account…"
+
+msgid "Accounts using it keep it until you change them."
+msgstr "Gli account che lo usano lo mantengono finché non li modifichi."
+
+msgid "Acks"
+msgstr "Ack"
+
+msgid "Active Directory-integrated primary zone, secure dynamic updates off until you enable them."
+msgstr "Zona primaria integrata in Active Directory; aggiornamenti dinamici disattivati finché non li abiliti."
+
+msgid "Add UPN suffix"
+msgstr "Aggiungi suffisso UPN"
+
+msgid "Add UPN suffix…"
+msgstr "Aggiungi suffisso UPN…"
+
+msgid "Add a template to issue…"
+msgstr "Aggiungi un modello da rilasciare…"
+
+msgid "Add folder target…"
+msgstr "Aggiungi destinazione cartella…"
+
+msgid "Add permission on %s"
+msgstr "Aggiungi autorizzazione su %s"
+
+msgid "Add user or group (name)"
+msgstr "Aggiungi utente o gruppo (nome)"
+
+msgid "Added"
+msgstr "Aggiunto"
+
+msgid "Add…"
+msgstr "Aggiungi…"
+
+msgid "Administrative Center"
+msgstr "Centro di amministrazione"
+
+msgid "Aging and scavenging on %s"
+msgstr "Durata e pulitura su %s"
+
+msgid "Aging and scavenging…"
+msgstr "Durata e pulitura…"
+
+msgid "All DNS servers in the domain"
+msgstr "Tutti i server DNS del dominio"
+
+msgid "All DNS servers in the forest"
+msgstr "Tutti i server DNS della foresta"
+
+msgid "All its records are deleted from Active Directory on every DNS server."
+msgstr "Tutti i suoi record vengono eliminati da Active Directory su ogni server DNS."
+
+msgid "All templates are already issued"
+msgstr "Tutti i modelli sono già rilasciati"
+
+msgid "Allow"
+msgstr "Consenti"
+
+msgid "Allow (off = deny)"
+msgstr "Consenti (spento = nega)"
+
+msgid "Also on descendant objects"
+msgstr "Anche sugli oggetti discendenti"
+
+msgid "Alternative UPN suffix"
+msgstr "Suffisso UPN alternativo"
+
+msgid "An IP address is expected"
+msgstr "Serve un indirizzo IP"
+
+msgid "An account is expected (DOMAIN\\name or Everyone)"
+msgstr "Serve un account (DOMINIO\\nome o Everyone)"
+
+msgid "An empty value clears the attribute."
+msgstr "Un valore vuoto cancella l'attributo."
+
+msgid "Applies to"
+msgstr "Si applica a"
+
+msgid "Applies to…"
+msgstr "Si applica a…"
+
+msgid "Apply group policy"
+msgstr "Applica criteri di gruppo"
+
+msgid "At least one server address is required"
+msgstr "Serve almeno un indirizzo di server"
+
+msgid "Attribute editor…"
+msgstr "Editor attributi…"
+
+msgid "Attributes of %s"
+msgstr "Attributi di %s"
+
+msgid "Block inheritance"
+msgstr "Blocca ereditarietà"
+
+msgid "Boot Server Host Name"
+msgstr "Nome host del server di avvio"
+
+msgid "Bootfile Name"
+msgstr "Nome del file di avvio"
+
+msgid "Bring online"
+msgstr "Porta online"
+
+msgid "CA compromise"
+msgstr "CA compromessa"
+
+msgid "CRL published"
+msgstr "CRL pubblicato"
+
+msgid "Cache cleared"
+msgstr "Cache svuotata"
+
+msgid "Certificate issued"
+msgstr "Certificato rilasciato"
+
+msgid "Certificate reinstated"
+msgstr "Certificato ripristinato"
+
+msgid "Certificate revoked"
+msgstr "Certificato revocato"
+
+msgid "Certificate templates to issue"
+msgstr "Modelli di certificato da rilasciare"
+
+msgid "Certificates already issued stay valid."
+msgstr "I certificati già rilasciati restano validi."
+
+msgid "Certification Authority"
+msgstr "Autorità di certificazione"
+
+msgid "Change"
+msgstr "Modifica"
+
+msgid "Change group members"
+msgstr "Modifica membri del gruppo"
+
+msgid "Change password"
+msgstr "Cambia password"
+
+msgid "Change site…"
+msgstr "Cambia sito…"
+
+msgid "Clear cache"
+msgstr "Svuota cache"
+
+msgid "Clients and replication follow the server's site: move it only if its address is in that site's subnets."
+msgstr "Client e replica seguono il sito del server: spostalo solo se il suo indirizzo è nelle subnet di quel sito."
+
+msgid "Close %s?"
+msgstr "Chiudere %s?"
+
+msgid "Close file"
+msgstr "Chiudi file"
+
+msgid "Close session"
+msgstr "Chiudi sessione"
+
+msgid "Close the session of %s?"
+msgstr "Chiudere la sessione di %s?"
+
+msgid "Conditional forwarder added"
+msgstr "Inoltro condizionale aggiunto"
+
+msgid "Conditional forwarders"
+msgstr "Inoltri condizionali"
+
+msgid "Conditional forwarders…"
+msgstr "Inoltri condizionali…"
+
+msgid "Cost"
+msgstr "Costo"
+
+msgid "Cost and interval are whole numbers"
+msgstr "Costo e intervallo sono numeri interi"
+
+msgid "Cost goes from 1 to 32767, the interval from 15 to 10080 minutes"
+msgstr "Il costo va da 1 a 32767, l'intervallo da 15 a 10080 minuti"
+
+msgid "DFS Management"
+msgstr "Gestione DFS"
+
+msgid "DNS Domain Name"
+msgstr "Nome di dominio DNS"
+
+msgid "DNS Domain Search List"
+msgstr "Elenco di ricerca dei domini DNS"
+
+msgid "DNS Servers"
+msgstr "Server DNS"
+
+msgid "DNS server"
+msgstr "Server DNS"
+
+msgid "Data (one line; one value per line for REG_MULTI_SZ)"
+msgstr "Dati (una riga; un valore per riga per REG_MULTI_SZ)"
+
+msgid "Dates are written YYYY-MM-DD"
+msgstr "Le date si scrivono AAAA-MM-GG"
+
+msgid "Declines"
+msgstr "Rifiuti"
+
+msgid "Default naming context"
+msgstr "Contesto dei nomi predefinito"
+
+msgid "Delete folder…"
+msgstr "Elimina cartella…"
+
+msgid "Delete link…"
+msgstr "Elimina collegamento…"
+
+msgid "Delete option"
+msgstr "Elimina opzione"
+
+msgid "Delete option %s?"
+msgstr "Eliminare l'opzione %s?"
+
+msgid "Delete scope…"
+msgstr "Elimina ambito…"
+
+msgid "Delete the conditional forwarder %s?"
+msgstr "Eliminare l'inoltro condizionale %s?"
+
+msgid "Delete the link to %s?"
+msgstr "Eliminare il collegamento a %s?"
+
+msgid "Delete the scope %s?"
+msgstr "Eliminare l'ambito %s?"
+
+msgid "Delete the site %s?"
+msgstr "Eliminare il sito %s?"
+
+msgid "Delete the site link %s?"
+msgstr "Eliminare il collegamento tra siti %s?"
+
+msgid "Delete the subnet %s?"
+msgstr "Eliminare la subnet %s?"
+
+msgid "Delete the zone %s?"
+msgstr "Eliminare la zona %s?"
+
+msgid "Delete zone…"
+msgstr "Elimina zona…"
+
+msgid "Deleted objects keep their attributes and can be restored."
+msgstr "Gli oggetti eliminati conservano gli attributi e si possono ripristinare."
+
+msgid "Deny"
+msgstr "Nega"
+
+msgid "Deny request %s?"
+msgstr "Rifiutare la richiesta %s?"
+
+msgid "Disable link"
+msgstr "Disabilita collegamento"
+
+msgid "Disabled: %(d)s · Locked: %(l)s"
+msgstr "Disabilitato: %(d)s · Bloccato: %(l)s"
+
+msgid "Discovers"
+msgstr "Discover"
+
+msgid "Do not link now"
+msgstr "Non collegare ora"
+
+msgid "Do not require Kerberos preauthentication"
+msgstr "Non richiedere la preautenticazione Kerberos"
+
+msgid "Domain functional level"
+msgstr "Livello di funzionalità del dominio"
+
+msgid "Domain naming master"
+msgstr "Master per la denominazione dei domini"
+
+msgid "Domain password policy"
+msgstr "Criterio password del dominio"
+
+msgid "Domains and Trusts"
+msgstr "Domini e trust"
+
+msgid "Dynamic updates"
+msgstr "Aggiornamenti dinamici"
+
+msgid "Enable link"
+msgstr "Abilita collegamento"
+
+msgid "Enable the Active Directory Recycle Bin?"
+msgstr "Abilitare il Cestino di Active Directory?"
+
+msgid "Enable/disable account"
+msgstr "Abilita/disabilita account"
+
+msgid "Enable…"
+msgstr "Abilita…"
+
+msgid "Enforced"
+msgstr "Applicato"
+
+msgid "Enforced: off"
+msgstr "Applicato: disattiva"
+
+msgid "Enforced: on"
+msgstr "Applicato: attiva"
+
+msgid "Failed requests"
+msgstr "Richieste non riuscite"
+
+msgid "Failover"
+msgstr "Failover"
+
+msgid "File closed"
+msgstr "File chiuso"
+
+msgid "Find deleted objects…"
+msgstr "Cerca oggetti eliminati…"
+
+msgid "Folder created"
+msgstr "Cartella creata"
+
+msgid "Folder on the server (for example D:\\Shares\\Office)"
+msgstr "Cartella sul server (per esempio D:\\Shares\\Ufficio)"
+
+msgid "Folder target (\\\\server\\share)"
+msgstr "Destinazione cartella (\\\\server\\condivisione)"
+
+msgid "Forest and domains"
+msgstr "Foresta e domini"
+
+msgid "Forest functional level"
+msgstr "Livello di funzionalità della foresta"
+
+msgid "Forwarder addresses, one per line"
+msgstr "Indirizzi dei server d'inoltro, uno per riga"
+
+msgid "Forwarders of %s"
+msgstr "Server d'inoltro di %s"
+
+msgid "Forwarders…"
+msgstr "Server d'inoltro…"
+
+msgid "Full control"
+msgstr "Controllo completo"
+
+msgid "GPO created"
+msgstr "GPO creato"
+
+msgid "GPO status"
+msgstr "Stato GPO"
+
+msgid "GPO status…"
+msgstr "Stato GPO…"
+
+msgid "Group Policy: %s"
+msgstr "Criteri di gruppo: %s"
+
+msgid "IPv4 reverse zones use /8, /16 or /24"
+msgstr "Le zone inverse IPv4 usano /8, /16 o /24"
+
+msgid "IPv6 reverse zones use a prefix length that is a multiple of 4"
+msgstr "Le zone inverse IPv6 usano un prefisso multiplo di 4"
+
+msgid "In use"
+msgstr "In uso"
+
+msgid "Infrastructure master"
+msgstr "Master per l'infrastruttura"
+
+msgid "Inheritance from the parent is disabled"
+msgstr "L'ereditarietà dall'oggetto padre è disattivata"
+
+msgid "Inheritance…"
+msgstr "Ereditarietà…"
+
+msgid "Inherited entries are changed on the parent object"
+msgstr "Le voci ereditate si modificano sull'oggetto padre"
+
+msgid "Inherits permissions from the parent"
+msgstr "Eredita le autorizzazioni dall'oggetto padre"
+
+msgid "Intervals are whole numbers of hours"
+msgstr "Gli intervalli sono numeri interi di ore"
+
+msgid "Issue"
+msgstr "Rilascia"
+
+msgid "Issued by %s"
+msgstr "Rilasciato da %s"
+
+msgid "Issued certificates"
+msgstr "Certificati rilasciati"
+
+msgid "Its leases, reservations and options are deleted on %s."
+msgstr "Lease, prenotazioni e opzioni vengono eliminati su %s."
+
+msgid "Kerberos realm (MIT)"
+msgstr "Area di autenticazione Kerberos (MIT)"
+
+msgid "Last scavenging: %s"
+msgstr "Ultima pulitura: %s"
+
+msgid "Lease duration (hours)"
+msgstr "Durata del lease (ore)"
+
+msgid "Link"
+msgstr "Collega"
+
+msgid "Link %s"
+msgstr "Collega %s"
+
+msgid "Link deleted"
+msgstr "Collegamento eliminato"
+
+msgid "Link the site to others with a site link and give it subnets."
+msgstr "Collega il sito agli altri con un collegamento tra siti e assegnagli delle subnet."
+
+msgid "Link to"
+msgstr "Collega a"
+
+msgid "Link to…"
+msgstr "Collega a…"
+
+msgid "Linked"
+msgstr "Collegato"
+
+msgid "Lockout after failed attempts (0 = never)"
+msgstr "Blocco dopo tentativi falliti (0 = mai)"
+
+msgid "Lockout duration (minutes, 0 = until an administrator unlocks)"
+msgstr "Durata del blocco (minuti, 0 = finché un amministratore non sblocca)"
+
+msgid "Low-level editor: changes here bypass the checks of the other tools."
+msgstr "Editor di basso livello: le modifiche qui saltano i controlli degli altri strumenti."
+
+msgid "Maximum password age (days, 0 = never)"
+msgstr "Validità massima password (giorni, 0 = mai)"
+
+msgid "Members"
+msgstr "Membri"
+
+msgid "Minimum password age (days)"
+msgstr "Validità minima password (giorni)"
+
+msgid "Minimum password length"
+msgstr "Lunghezza minima password"
+
+msgid "Move %(server)s to %(site)s?"
+msgstr "Spostare %(server)s in %(site)s?"
+
+msgid "Move %s to"
+msgstr "Sposta %s in"
+
+msgid "Move to another site…"
+msgstr "Sposta in un altro sito…"
+
+msgid "NTP Servers"
+msgstr "Server NTP"
+
+msgid "Naks"
+msgstr "Nak"
+
+msgid "Namespace folders"
+msgstr "Cartelle dello spazio dei nomi"
+
+msgid "Namespace servers"
+msgstr "Server dello spazio dei nomi"
+
+msgid "Network (for example 192.0.2.0/24)"
+msgstr "Rete (per esempio 192.0.2.0/24)"
+
+msgid "New GPO"
+msgstr "Nuovo GPO"
+
+msgid "New Group Policy object"
+msgstr "Nuovo oggetto Criteri di gruppo"
+
+msgid "New conditional forwarder"
+msgstr "Nuovo inoltro condizionale"
+
+msgid "New folder in %s"
+msgstr "Nuova cartella in %s"
+
+msgid "New folder…"
+msgstr "Nuova cartella…"
+
+msgid "New forward lookup zone"
+msgstr "Nuova zona di ricerca diretta"
+
+msgid "New password settings"
+msgstr "Nuove impostazioni password"
+
+msgid "New password settings…"
+msgstr "Nuove impostazioni password…"
+
+msgid "New reverse lookup zone"
+msgstr "Nuova zona di ricerca inversa"
+
+msgid "New reverse lookup zone…"
+msgstr "Nuova zona di ricerca inversa…"
+
+msgid "New scope on %s"
+msgstr "Nuovo ambito su %s"
+
+msgid "New scope…"
+msgstr "Nuovo ambito…"
+
+msgid "New setting in %s"
+msgstr "Nuova impostazione in %s"
+
+msgid "New share on %s"
+msgstr "Nuova condivisione su %s"
+
+msgid "New share…"
+msgstr "Nuova condivisione…"
+
+msgid "New site"
+msgstr "Nuovo sito"
+
+msgid "New site link"
+msgstr "Nuovo collegamento tra siti"
+
+msgid "New site link…"
+msgstr "Nuovo collegamento tra siti…"
+
+msgid "New site…"
+msgstr "Nuovo sito…"
+
+msgid "New subnet"
+msgstr "Nuova subnet"
+
+msgid "New subnet…"
+msgstr "Nuova subnet…"
+
+msgid "New target for %s"
+msgstr "Nuova destinazione per %s"
+
+msgid "New users can then log on as name@suffix."
+msgstr "I nuovi utenti potranno accedere come nome@suffisso."
+
+msgid "New zone…"
+msgstr "Nuova zona…"
+
+msgid "No Windows server found in Active Directory"
+msgstr "Nessun server Windows trovato in Active Directory"
+
+msgid "No domain-based namespace in Active Directory"
+msgstr "Nessuno spazio dei nomi basato su dominio in Active Directory"
+
+msgid "No enterprise certification authority is registered in Active Directory"
+msgstr "Nessuna autorità di certificazione enterprise è registrata in Active Directory"
+
+msgid "No registry-based settings"
+msgstr "Nessuna impostazione basata sul registro"
+
+msgid "No servers"
+msgstr "Nessun server"
+
+msgid "No single entry matches “%s”"
+msgstr "Nessuna voce unica corrisponde a “%s”"
+
+msgid "No single user or group matches “%s”"
+msgstr "Nessun utente o gruppo unico corrisponde a “%s”"
+
+msgid "No-refresh interval (hours)"
+msgstr "Intervallo senza aggiornamento (ore)"
+
+msgid "Nobody yet"
+msgstr "Ancora nessuno"
+
+msgid "Nonsecure and secure"
+msgstr "Non protetti e protetti"
+
+msgid "Normal"
+msgstr "Normale"
+
+msgid "Objects deleted until now cannot be restored from here."
+msgstr "Gli oggetti eliminati finora non si possono ripristinare da qui."
+
+msgid "Offers"
+msgstr "Offer"
+
+msgid "Offline"
+msgstr "Offline"
+
+msgid "Online"
+msgstr "Online"
+
+msgid "Only a site without servers can be deleted."
+msgstr "Si può eliminare solo un sito senza server."
+
+msgid "Only the namespace folder is deleted: the shared folders and their files stay."
+msgstr "Viene eliminata solo la cartella dello spazio dei nomi: le cartelle condivise e i file restano."
+
+msgid "Open files"
+msgstr "File aperti"
+
+msgid "Option"
+msgstr "Opzione"
+
+msgid "Option set"
+msgstr "Opzione impostata"
+
+msgid "Owner: %s"
+msgstr "Proprietario: %s"
+
+msgid "PDC emulator"
+msgstr "Emulatore PDC"
+
+msgid "Password must meet complexity requirements"
+msgstr "La password deve soddisfare i requisiti di complessità"
+
+msgid "Password never expires"
+msgstr "Nessuna scadenza password"
+
+msgid "Password policies"
+msgstr "Criteri password"
+
+msgid "Passwords remembered"
+msgstr "Password memorizzate"
+
+msgid "Pending requests"
+msgstr "Richieste in sospeso"
+
+msgid "Percent in use"
+msgstr "Percentuale in uso"
+
+msgid "Permission"
+msgstr "Autorizzazione"
+
+msgid "Permission added"
+msgstr "Autorizzazione aggiunta"
+
+msgid "Permission removed"
+msgstr "Autorizzazione rimossa"
+
+msgid "Precedence (lower wins)"
+msgstr "Precedenza (vince la più bassa)"
+
+msgid "Properties of %s"
+msgstr "Proprietà di %s"
+
+msgid "Properties…"
+msgstr "Proprietà…"
+
+msgid "Publish the CRL"
+msgstr "Pubblica il CRL"
+
+msgid "RID master"
+msgstr "Master RID"
+
+msgid "Read"
+msgstr "Lettura"
+
+msgid "Reason"
+msgstr "Motivo"
+
+msgid "Recycle Bin"
+msgstr "Cestino"
+
+msgid "Recycle Bin enabled"
+msgstr "Cestino abilitato"
+
+msgid "Refresh interval (hours)"
+msgstr "Intervallo di aggiornamento (ore)"
+
+msgid "Registry key (for example Software\\Policies\\Example)"
+msgstr "Chiave di registro (per esempio Software\\Policies\\Example)"
+
+msgid "Releases"
+msgstr "Rilasci"
+
+msgid "Remote management needs python-pywinrm and python-pykerberos"
+msgstr "La gestione remota richiede python-pywinrm e python-pykerberos"
+
+msgid "Remove (part of the name)"
+msgstr "Rimuovi (parte del nome)"
+
+msgid "Remove target…"
+msgstr "Rimuovi destinazione…"
+
+msgid "Remove the UPN suffix %s?"
+msgstr "Rimuovere il suffisso UPN %s?"
+
+msgid "Remove the target %s?"
+msgstr "Rimuovere la destinazione %s?"
+
+msgid "Remove this permission?"
+msgstr "Rimuovere questa autorizzazione?"
+
+msgid "Remove this setting?"
+msgstr "Rimuovere questa impostazione?"
+
+msgid "Removed"
+msgstr "Rimosso"
+
+msgid "Replicate every (minutes)"
+msgstr "Replica ogni (minuti)"
+
+msgid "Replication"
+msgstr "Replica"
+
+msgid "Request denied"
+msgstr "Richiesta rifiutata"
+
+msgid "Requests"
+msgstr "Request"
+
+msgid "Reset password"
+msgstr "Reimposta password"
+
+msgid "Reset the failed attempts counter after (minutes)"
+msgstr "Azzera il contatore dei tentativi dopo (minuti)"
+
+msgid "Restore %s to"
+msgstr "Ripristina %s in"
+
+msgid "Restore to…"
+msgstr "Ripristina in…"
+
+msgid "Restored"
+msgstr "Ripristinato"
+
+msgid "Revoke"
+msgstr "Revoca"
+
+msgid "Revoke certificate %s"
+msgstr "Revoca il certificato %s"
+
+msgid "Revoked certificates"
+msgstr "Certificati revocati"
+
+msgid "Revoke…"
+msgstr "Revoca…"
+
+msgid "Router"
+msgstr "Router"
+
+msgid "SID filtering"
+msgstr "filtro SID"
+
+msgid "Scavenge stale records automatically"
+msgstr "Pulisci automaticamente i record obsoleti"
+
+msgid "Scavenge stale records now"
+msgstr "Pulisci ora i record obsoleti"
+
+msgid "Scavenge stale resource records"
+msgstr "Pulisci i record di risorse obsoleti"
+
+msgid "Scavenging period (hours)"
+msgstr "Periodo di pulitura (ore)"
+
+msgid "Scavenging started"
+msgstr "Pulitura avviata"
+
+msgid "Schema"
+msgstr "Schema"
+
+msgid "Schema master"
+msgstr "Master schema"
+
+msgid "Scope created (inactive): set its options, then activate it"
+msgstr "Ambito creato (inattivo): imposta le opzioni, poi attivalo"
+
+msgid "Scope deleted"
+msgstr "Ambito eliminato"
+
+msgid "Scope properties…"
+msgstr "Proprietà dell'ambito…"
+
+msgid "Scopes"
+msgstr "Ambiti"
+
+msgid "Secure only"
+msgstr "Solo protetti"
+
+msgid "Security filtering of %s"
+msgstr "Filtro di sicurezza di %s"
+
+msgid "Security filtering…"
+msgstr "Filtro di sicurezza…"
+
+msgid "Security of %s"
+msgstr "Sicurezza di %s"
+
+msgid "Security…"
+msgstr "Sicurezza…"
+
+msgid "Server addresses, one per line"
+msgstr "Indirizzi dei server, uno per riga"
+
+msgid "Server options"
+msgstr "Opzioni server"
+
+msgid "Server statistics…"
+msgstr "Statistiche del server…"
+
+msgid "Session closed"
+msgstr "Sessione chiusa"
+
+msgid "Set"
+msgstr "Imposta"
+
+msgid "Set by the Default Domain Policy GPO (read-only here)"
+msgstr "Impostato dal GPO Default Domain Policy (qui in sola lettura)"
+
+msgid "Set option on %s"
+msgstr "Imposta opzione su %s"
+
+msgid "Set option…"
+msgstr "Imposta opzione…"
+
+msgid "Setting removed"
+msgstr "Impostazione rimossa"
+
+msgid "Setting saved"
+msgstr "Impostazione salvata"
+
+msgid "Settings apply to the computer or to the user"
+msgstr "Le impostazioni si applicano al computer o all'utente"
+
+msgid "Settings of %s"
+msgstr "Impostazioni di %s"
+
+msgid "Settings: registry-based policies (Administrative Templates). Security settings, scripts and preferences stay with Windows' Group Policy Management Editor."
+msgstr "Impostazioni: criteri basati sul registro (Modelli amministrativi). Impostazioni di sicurezza, script e preferenze restano all'Editor Gestione Criteri di gruppo di Windows."
+
+msgid "Settings…"
+msgstr "Impostazioni…"
+
+msgid "Share created"
+msgstr "Condivisione creata"
+
+msgid "Share name"
+msgstr "Nome condivisione"
+
+msgid "Share names are letters, digits, spaces and . _ - $ (at most 80)"
+msgstr "I nomi delle condivisioni sono lettere, cifre, spazi e . _ - $ (al massimo 80)"
+
+msgid "Share permission on %s"
+msgstr "Autorizzazione di condivisione su %s"
+
+msgid "Share permission: Everyone can read. Give more rights in Share permissions; NTFS permissions still apply."
+msgstr "Autorizzazione di condivisione: Everyone in lettura. Dai più diritti in Autorizzazioni condivisione; le autorizzazioni NTFS restano valide."
+
+msgid "Share permissions of %s"
+msgstr "Autorizzazioni condivisione di %s"
+
+msgid "Share permissions…"
+msgstr "Autorizzazioni condivisione…"
+
+msgid "Share removed"
+msgstr "Condivisione rimossa"
+
+msgid "Shared Folders"
+msgstr "Cartelle condivise"
+
+msgid "Shares"
+msgstr "Condivisioni"
+
+msgid "Site"
+msgstr "Sito"
+
+msgid "Site created"
+msgstr "Sito creato"
+
+msgid "Site deleted"
+msgstr "Sito eliminato"
+
+msgid "Site link created"
+msgstr "Collegamento tra siti creato"
+
+msgid "Site links"
+msgstr "Collegamenti tra siti"
+
+msgid "Site of %s"
+msgstr "Sito di %s"
+
+msgid "Sites"
+msgstr "Siti"
+
+msgid "Sites and Services"
+msgstr "Siti e servizi"
+
+msgid "Sites, one per line (at least two)"
+msgstr "Siti, uno per riga (almeno due)"
+
+msgid "Smart card is required for interactive logon"
+msgstr "Smart card obbligatoria per l'accesso interattivo"
+
+msgid "Started: %s"
+msgstr "Avviato: %s"
+
+msgid "Statistics of %s"
+msgstr "Statistiche di %s"
+
+msgid "Status of %s"
+msgstr "Stato di %s"
+
+msgid "Stop issuing"
+msgstr "Non rilasciare più"
+
+msgid "Stop issuing %s?"
+msgstr "Non rilasciare più %s?"
+
+msgid "Stop sharing"
+msgstr "Interrompi condivisione"
+
+msgid "Stop sharing %s?"
+msgstr "Interrompere la condivisione di %s?"
+
+msgid "Stop sharing…"
+msgstr "Interrompi condivisione…"
+
+msgid "Store in Active Directory and replicate to the domain"
+msgstr "Memorizza in Active Directory e replica nel dominio"
+
+msgid "Store passwords using reversible encryption"
+msgstr "Archivia le password con crittografia reversibile"
+
+msgid "Stored in: %s"
+msgstr "Memorizzata in: %s"
+
+msgid "Subnet created"
+msgstr "Subnet creata"
+
+msgid "Subnet deleted"
+msgstr "Subnet eliminata"
+
+msgid "Subnet mask"
+msgstr "Subnet mask"
+
+msgid "Subnets"
+msgstr "Subnet"
+
+msgid "Suffix (for example example.org)"
+msgstr "Suffisso (per esempio example.org)"
+
+msgid "Take offline"
+msgstr "Porta offline"
+
+msgid "Target added"
+msgstr "Destinazione aggiunta"
+
+msgid "Template"
+msgstr "Modello"
+
+msgid "Template to issue on %s"
+msgstr "Modello da rilasciare su %s"
+
+msgid "The GPO and its links are deleted from Active Directory and SYSVOL."
+msgstr "Il GPO e i suoi collegamenti vengono eliminati da Active Directory e da SYSVOL."
+
+msgid "The GPO itself is kept."
+msgstr "Il GPO resta."
+
+msgid "The GPO needs a name"
+msgstr "Il GPO ha bisogno di un nome"
+
+msgid "The GPO needs a name (not starting with -)"
+msgstr "Il GPO ha bisogno di un nome (che non inizi con -)"
+
+msgid "The GPO was created but its identifier was not reported"
+msgstr "Il GPO è stato creato ma il suo identificativo non è stato restituito"
+
+msgid "The Recycle Bin is enabled"
+msgstr "Il Cestino è abilitato"
+
+msgid "The Recycle Bin is not enabled"
+msgstr "Il Cestino non è abilitato"
+
+msgid "The entry no longer exists: refresh"
+msgstr "La voce non esiste più: aggiorna"
+
+msgid "The folder and its files stay on the server."
+msgstr "La cartella e i suoi file restano sul server."
+
+msgid "The folder must be inside the namespace %s"
+msgstr "La cartella deve trovarsi nello spazio dei nomi %s"
+
+msgid "The folder needs a name"
+msgstr "La cartella ha bisogno di un nome"
+
+msgid "The interval goes from 1 to 8760 hours"
+msgstr "L'intervallo va da 1 a 8760 ore"
+
+msgid "The lease duration goes from 1 hour to 999 days"
+msgstr "La durata del lease va da 1 ora a 999 giorni"
+
+msgid "The lease duration is a number of hours"
+msgstr "La durata del lease è un numero di ore"
+
+msgid "The number is out of range"
+msgstr "Il numero è fuori intervallo"
+
+msgid "The option needs a value"
+msgstr "L'opzione ha bisogno di un valore"
+
+msgid "The range must be inside one subnet, start before end"
+msgstr "L'intervallo deve stare in una sola subnet, con l'inizio prima della fine"
+
+msgid "The scope needs a name"
+msgstr "L'ambito ha bisogno di un nome"
+
+msgid "The security descriptor cannot be read with this account"
+msgstr "Il descrittore di sicurezza non è leggibile con questo account"
+
+msgid "The subnet mask is not valid"
+msgstr "La subnet mask non è valida"
+
+msgid "The value"
+msgstr "Il valore"
+
+msgid "Then choose the users and groups it applies to."
+msgstr "Poi scegli gli utenti e i gruppi a cui si applica."
+
+msgid "This changes the whole forest and cannot be undone. It needs Enterprise Admins rights."
+msgstr "Modifica tutta la foresta e non si può annullare. Servono i diritti di Enterprise Admins."
+
+msgid "This object"
+msgstr "Questo oggetto"
+
+msgid "To set server options choose “Server options” in the view list first."
+msgstr "Per impostare le opzioni del server scegli prima “Opzioni server” nell'elenco delle viste."
+
+msgid "Tools"
+msgstr "Strumenti"
+
+msgid "Total addresses"
+msgstr "Indirizzi totali"
+
+msgid "Trust for delegation to any service (Kerberos only)"
+msgstr "Computer attendibile per la delega a qualsiasi servizio (solo Kerberos)"
+
+msgid "Trusts"
+msgstr "Trust"
+
+msgid "Type a user or group name"
+msgstr "Scrivi il nome di un utente o di un gruppo"
+
+msgid "UPN suffixes"
+msgstr "Suffissi UPN"
+
+msgid "Unexpected GPO identifier"
+msgstr "Identificativo GPO non valido"
+
+msgid "Unexpected answer from samba-tool gpo show"
+msgstr "Risposta inattesa da samba-tool gpo show"
+
+msgid "Unexpected certification authority name"
+msgstr "Nome dell'autorità di certificazione non valido"
+
+msgid "Unexpected file"
+msgstr "File non valido"
+
+msgid "Unexpected serial number or reason"
+msgstr "Numero di serie o motivo non valido"
+
+msgid "Unexpected server name"
+msgstr "Nome del server non valido"
+
+msgid "Unexpected session"
+msgstr "Sessione non valida"
+
+msgid "Unknown GPO status"
+msgstr "Stato GPO sconosciuto"
+
+msgid "Unknown certificate template"
+msgstr "Modello di certificato sconosciuto"
+
+msgid "Unknown permission"
+msgstr "Autorizzazione sconosciuta"
+
+msgid "Unknown request list"
+msgstr "Elenco di richieste sconosciuto"
+
+msgid "Unknown site %s"
+msgstr "Sito %s sconosciuto"
+
+msgid "Unlock account"
+msgstr "Sblocca account"
+
+msgid "Unrevoke (certificate hold only)"
+msgstr "Annulla revoca (solo sospensione)"
+
+msgid "Unsaved data in open files may be lost."
+msgstr "I dati non salvati nei file aperti possono andare persi."
+
+msgid "Unsaved data in the file may be lost."
+msgstr "I dati non salvati nel file possono andare persi."
+
+msgid "Unsupported option"
+msgstr "Opzione non supportata"
+
+msgid "Unsupported value type"
+msgstr "Tipo di valore non supportato"
+
+msgid "Unsupported zone option"
+msgstr "Opzione di zona non supportata"
+
+msgid "Use only Kerberos DES encryption types for this account"
+msgstr "Usa solo tipi di crittografia Kerberos DES per questo account"
+
+msgid "Use root hints if no forwarders are available"
+msgstr "Usa gli hint radice se nessun server d'inoltro è disponibile"
+
+msgid "User or group"
+msgstr "Utente o gruppo"
+
+msgid "Value"
+msgstr "Valore"
+
+msgid "Value (addresses separated by commas)"
+msgstr "Valore (indirizzi separati da virgole)"
+
+msgid "Value name"
+msgstr "Nome valore"
+
+msgid "Values, one per line"
+msgstr "Valori, uno per riga"
+
+msgid "WINS/NBNS Servers"
+msgstr "Server WINS/NBNS"
+
+msgid "Who receives this GPO. Change it with Windows' Group Policy Management: it also sets the matching SYSVOL permissions."
+msgstr "Chi riceve questo GPO. Si modifica con Gestione Criteri di gruppo di Windows, che imposta anche le autorizzazioni SYSVOL corrispondenti."
+
+msgid "Windows NT (downlevel)"
+msgstr "Windows NT (livello inferiore)"
+
+msgid "Write"
+msgstr "Scrittura"
+
+msgid "Zone created"
+msgstr "Zona creata"
+
+msgid "Zone deleted"
+msgstr "Zona eliminata"
+
+msgid "Zone name"
+msgstr "Nome zona"
+
+msgid "Zone properties…"
+msgstr "Proprietà della zona…"
+
+msgid "Zones"
+msgstr "Zone"
+
+msgid "affiliation changed"
+msgstr "affiliazione modificata"
+
+msgid "applies to"
+msgstr "si applica a"
+
+msgid "blocked"
+msgstr "bloccata"
+
+msgid "certificate hold"
+msgstr "sospensione del certificato"
+
+msgid "cessation of operation"
+msgstr "cessazione attività"
+
+msgid "child domain"
+msgstr "dominio figlio"
+
+msgid "cost %(cost)s, every %(interval)s minutes"
+msgstr "costo %(cost)s, ogni %(interval)s minuti"
+
+msgid "create child objects"
+msgstr "crea oggetti figlio"
+
+msgid "cross-organization (selective authentication)"
+msgstr "tra organizzazioni (autenticazione selettiva)"
+
+msgid "delete"
+msgstr "elimina"
+
+msgid "delete child objects"
+msgstr "elimina oggetti figlio"
+
+msgid "delete subtree"
+msgstr "elimina sottoalbero"
+
+msgid "descendant objects only"
+msgstr "solo oggetti discendenti"
+
+msgid "disabled"
+msgstr "disabilitato"
+
+msgid "explicit"
+msgstr "esplicita"
+
+msgid "extended right"
+msgstr "diritto esteso"
+
+msgid "forest trust"
+msgstr "trust tra foreste"
+
+msgid "full control"
+msgstr "controllo completo"
+
+msgid "global catalog"
+msgstr "catalogo globale"
+
+msgid "incoming"
+msgstr "in ingresso"
+
+msgid "inherited"
+msgstr "ereditata"
+
+msgid "key compromise"
+msgstr "chiave compromessa"
+
+msgid "list contents"
+msgstr "elenca contenuto"
+
+msgid "list object"
+msgstr "elenca oggetto"
+
+msgid "modify owner"
+msgstr "modifica proprietario"
+
+msgid "modify permissions"
+msgstr "modifica autorizzazioni"
+
+msgid "no"
+msgstr "no"
+
+msgid "no site"
+msgstr "nessun sito"
+
+msgid "non-transitive"
+msgstr "non transitivo"
+
+msgid "offline"
+msgstr "offline"
+
+msgid "online"
+msgstr "online"
+
+msgid "outgoing"
+msgstr "in uscita"
+
+msgid "precedence %(p)s · applies to %(n)s"
+msgstr "precedenza %(p)s · si applica a %(n)s"
+
+msgid "read permissions"
+msgstr "leggi autorizzazioni"
+
+msgid "read properties"
+msgstr "leggi proprietà"
+
+msgid "read-only"
+msgstr "sola lettura"
+
+msgid "samba-tool gpo failed: %s"
+msgstr "samba-tool gpo non riuscito: %s"
+
+msgid "stored in Active Directory"
+msgstr "memorizzato in Active Directory"
+
+msgid "superseded"
+msgstr "sostituito"
+
+msgid "the server"
+msgstr "il server"
+
+msgid "this object and descendants"
+msgstr "questo oggetto e discendenti"
+
+msgid "transitive"
+msgstr "transitivo"
+
+msgid "tree root"
+msgstr "radice di albero"
+
+msgid "two-way"
+msgstr "bidirezionale"
+
+msgid "unspecified"
+msgstr "non specificato"
+
+msgid "until %s"
+msgstr "fino al %s"
+
+msgid "validated write"
+msgstr "scrittura convalidata"
+
+msgid "within the forest"
+msgstr "nella foresta"
+
+msgid "write properties"
+msgstr "scrivi proprietà"
+
+msgid "yes"
+msgstr "sì"
+
+# Control Center: domain administration, sign-in and SSH
+
+msgid "Accounts, groups, computers and organizational units; account options, attributes and security"
+msgstr "Account, gruppi, computer e unità organizzative; opzioni account, attributi e sicurezza"
+
+msgid "Zones and records; forwarders, aging and scavenging"
+msgstr "Zone e record; server d'inoltro, durata e pulitura"
+
+msgid "Scopes, leases, reservations, options and failover (WinRM)"
+msgstr "Ambiti, lease, prenotazioni, opzioni e failover (WinRM)"
+
+msgid "Create, link and enforce GPOs; registry-based settings"
+msgstr "Crea, collega e applica GPO; impostazioni basate sul registro"
+
+msgid "Sites, subnets, site links and domain controllers"
+msgstr "Siti, subnet, collegamenti tra siti e domain controller"
+
+msgid "Functional levels, operations masters, trusts and UPN suffixes"
+msgstr "Livelli di funzionalità, master operazioni, trust e suffissi UPN"
+
+msgid "Active Directory Recycle Bin and password settings objects"
+msgstr "Cestino di Active Directory e oggetti impostazioni password"
+
+msgid "Every naming context, attributes and permissions"
+msgstr "Tutti i contesti dei nomi, attributi e autorizzazioni"
+
+msgid "Issued, pending and revoked certificates; templates to issue (WinRM)"
+msgstr "Certificati rilasciati, in sospeso e revocati; modelli da rilasciare (WinRM)"
+
+msgid "Namespace folders and targets (WinRM)"
+msgstr "Cartelle e destinazioni dello spazio dei nomi (WinRM)"
+
+msgid "Shares, permissions, sessions and open files (WinRM)"
+msgstr "Condivisioni, autorizzazioni, sessioni e file aperti (WinRM)"
+
+msgid "Native tools in the spirit of Windows RSAT. They sign in with your Kerberos ticket (or ask for your domain password once); Active Directory decides what your account may change. The tools marked WinRM need Windows Remote Management (port 5985) on those servers."
+msgstr "Strumenti nativi sul modello di RSAT di Windows. Accedono con il tuo ticket Kerberos (o chiedono una volta la password di dominio); è Active Directory a decidere cosa può modificare il tuo account. Gli strumenti indicati con WinRM richiedono Gestione remota Windows (porta 5985) su quei server."
+
+msgid "Login screen"
+msgstr "Schermata di accesso"
+
+msgid "The Enterprise login screen has Omarchy's look and signs in domain accounts and local accounts (button in the top-left corner, or Tab on the name). Changes take effect at the next restart."
+msgstr "La schermata di accesso Enterprise ha l'aspetto di Omarchy e accetta account di dominio e locali (pulsante in alto a sinistra, o Tab sul nome). Le modifiche valgono dal prossimo riavvio."
+
+msgid "SSH for domain accounts"
+msgstr "SSH per gli account di dominio"
+
+msgid "Local accounts sign in over SSH as before. Domain accounts are accepted only when they belong to one of these groups, with their password or a Kerberos ticket."
+msgstr "Gli account locali accedono via SSH come prima. Gli account di dominio sono accettati solo se appartengono a uno di questi gruppi, con la password o con un ticket Kerberos."
+
+msgid "Allowed AD groups (comma-separated, e.g. domain admins@example.com)"
+msgstr "Gruppi AD autorizzati (separati da virgole, es. domain admins@example.com)"
+
+msgid "Accept Kerberos tickets"
+msgstr "Accetta ticket Kerberos"
+
+msgid "Single sign-on from domain computers (GSSAPI)"
+msgstr "Accesso unico dai computer del dominio (GSSAPI)"
+
+msgid "Not covered (use Windows): creating trusts, transferring operations masters, Group Policy security settings, scripts and preferences."
+msgstr "Non coperti (usa Windows): creazione di trust, trasferimento dei master operazioni, impostazioni di sicurezza, script e preferenze dei Criteri di gruppo."
+
+msgid "Use the Enterprise login screen"
+msgstr "Usa la schermata di accesso Enterprise"
+
+msgid "Go back to SDDM"
+msgstr "Torna a SDDM"
+
+msgid "Apply SSH access?"
+msgstr "Applicare l'accesso SSH?"
+
+msgid "sshd is reloaded; open SSH sessions stay. Administrator authorization is required."
+msgstr "sshd viene ricaricato; le sessioni SSH aperte restano. Serve l'autorizzazione di un amministratore."
+
+msgid "Apply SSH access"
+msgstr "Applica accesso SSH"
+
+msgid "Active Directory tools"
+msgstr "Strumenti di Active Directory"
+
+msgid "Turn off SSH for domain accounts"
+msgstr "Disattiva SSH per gli account di dominio"
+
+msgid "Enterprise login screen"
+msgstr "Schermata di accesso Enterprise"
+
+msgid "Use the Enterprise login screen?"
+msgstr "Usare la schermata di accesso Enterprise?"
+
+msgid "It replaces the current login screen at the next restart. Administrator authorization is required."
+msgstr "Sostituisce la schermata attuale dal prossimo riavvio. Serve l'autorizzazione di un amministratore."
+
+msgid "Go back to SDDM?"
+msgstr "Tornare a SDDM?"
+
+msgid "SDDM is used from the next restart. Omarchy updates may switch back to their own screen."
+msgstr "SDDM viene usato dal prossimo riavvio. Gli aggiornamenti di Omarchy potrebbero rimettere la loro schermata."
+
+msgid "SSH access"
+msgstr "Accesso SSH"
+
+msgid "Turn off SSH for domain accounts?"
+msgstr "Disattivare SSH per gli account di dominio?"
+
+msgid "Local accounts keep SSH access."
+msgstr "Gli account locali mantengono l'accesso SSH."
+
+msgid "Turn off"
+msgstr "Disattiva"
+
+msgid "Domain Administration"
+msgstr "Amministrazione dominio"
+
+msgid "Active Directory tools: users, DNS, DHCP, Group Policy and more."
+msgstr "Strumenti di Active Directory: utenti, DNS, DHCP, Criteri di gruppo e altro."
+
+msgid "Sign-in & SSH"
+msgstr "Accesso e SSH"
+
+msgid "Login screen for domain and local accounts, SSH for domain groups."
+msgstr "Schermata di accesso per account di dominio e locali, SSH per gruppi di dominio."
+
+msgid "Directory, DNS and Group Policy (Samba Python)"
+msgstr "Directory, DNS e Criteri di gruppo (Samba Python)"
+
+msgid "Windows servers over WinRM (DHCP, DNS settings, CA, DFS, shares)"
+msgstr "Server Windows via WinRM (DHCP, impostazioni DNS, CA, DFS, condivisioni)"
+
+msgid "Display manager"
+msgstr "Gestore di accesso"
+
+msgid "SSH with a Kerberos ticket"
+msgstr "SSH con ticket Kerberos"
+
+# Control Center: proxy
+msgid "Proxy"
+msgstr "Proxy"
+
+msgid "Proxy server for browsers, updates and command-line tools."
+msgstr "Server proxy per browser, aggiornamenti e strumenti da riga di comando."
+
+msgid "Proxy for every account"
+msgstr "Proxy per tutti gli account"
+
+msgid "Proxy server"
+msgstr "Server proxy"
+
+msgid "Kept through sudo (pacman)"
+msgstr "Mantenuto con sudo (pacman)"
+
+msgid "Browsers, updates (pacman) and command-line tools use it for every account, local and domain, from the next sign-in. Addresses in the exceptions are reached directly: keep the domain and the internal networks there, the Active Directory tools need them."
+msgstr "Browser, aggiornamenti (pacman) e strumenti da riga di comando lo usano per tutti gli account, locali e di dominio, dal prossimo accesso. Gli indirizzi nelle eccezioni si raggiungono direttamente: lascia lì il dominio e le reti interne, servono agli strumenti di Active Directory."
+
+msgid "Proxy host (e.g. proxy.example.com)"
+msgstr "Host del proxy (es. proxy.example.com)"
+
+msgid "Port"
+msgstr "Porta"
+
+msgid "Exceptions (comma-separated: .example.com, 10.0.0.0/8)"
+msgstr "Eccezioni (separate da virgole: .example.com, 10.0.0.0/8)"
+
+msgid "Use this proxy?"
+msgstr "Usare questo proxy?"
+
+msgid "It applies from the next sign-in; open sessions keep their settings. Administrator authorization is required."
+msgstr "Vale dal prossimo accesso; le sessioni aperte mantengono le impostazioni attuali. Serve l'autorizzazione di un amministratore."
+
+msgid "Apply proxy"
+msgstr "Applica il proxy"
+
+msgid "Turn off the proxy"
+msgstr "Disattiva il proxy"
+
+msgid "Turn off the proxy?"
+msgstr "Disattivare il proxy?"
+
+msgid "Connections go direct from the next sign-in."
+msgstr "Dal prossimo accesso le connessioni vanno dirette."
+
+
+msgid "Windows VM port"
+msgstr "Porta della VM Windows"
+
+msgid "Conflict: the service listens on every address and holds the Windows VM port; set OE_RDP_BIND in /etc/oe-rdp/oe-rdp.env to the LAN address"
+msgstr "Conflitto: il servizio ascolta su tutti gli indirizzi e occupa la porta della VM Windows; imposta OE_RDP_BIND in /etc/oe-rdp/oe-rdp.env sull'indirizzo della LAN"
+
+msgid "Conflict: the Remote Desktop service listens on every address and holds this port; set OE_RDP_BIND in /etc/oe-rdp/oe-rdp.env to the LAN address"
+msgstr "Conflitto: il Desktop remoto ascolta su tutti gli indirizzi e occupa questa porta; imposta OE_RDP_BIND in /etc/oe-rdp/oe-rdp.env sull'indirizzo della LAN"

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Group Policy (view)
+Name[it]=Criteri di gruppo (vista)
+Comment=See Group Policy objects and their links
+Comment[it]=Vedi gli oggetti Criteri di gruppo e i loro collegamenti
+TryExec=/usr/bin/omarchy-enterprise-ad
+Exec=/usr/bin/omarchy-enterprise-ad --page gpo
+Icon=emblem-documents
+Terminal=false
+StartupWMClass=org.omarchy.Enterprise.ADAdmin
+Categories=System;Network;
+Keywords=Active Directory;RSAT;LDAP;DNS;DHCP;GPO;

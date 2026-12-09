@@ -35,6 +35,24 @@ class BootstrapTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "x86_64"):
                 bootstrap.preflight(root, **(kwargs | {"machine": lambda: "aarch64"}))
 
+    def test_omarchy_46_version_from_the_package_database(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "var/lib/pacman/local/omarchy-4.6.0-1").mkdir(parents=True)
+            (root / "var/lib/pacman/local/omarchy-settings-4.6.0-1").mkdir(parents=True)
+            from oe import installation
+            self.assertEqual(installation.omarchy_version(root), "4.6.0")
+            self.assertTrue(installation.supported_omarchy("4.6.0"))
+            self.assertTrue(installation.supported_omarchy("4.5"))
+            self.assertFalse(installation.supported_omarchy("4.7.0"))
+            self.assertFalse(installation.supported_omarchy("4.60"))
+            (root / "etc").mkdir()
+            (root / "etc/os-release").write_text("ID=arch\n")
+            run = Mock(side_effect=[(0, "btrfs rw"), (0, "ext4 rw"), (0, ""),
+                                    (1, "error: package 'omarchy-enterprise' was not found\n")])
+            self.assertEqual(bootstrap.preflight(root, run=run, machine=lambda: "x86_64",
+                                                 disk=lambda _: SimpleNamespace(free=2**30)), (None, []))
+
     def test_signature_pin_and_package_identity(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory)

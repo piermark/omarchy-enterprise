@@ -20,6 +20,16 @@ FILES=(
     /etc/pam.d/sudo
     /etc/pam.d/polkit-1
     /etc/pam.d/omarchy-lock-password
+    /etc/pam.d/omarchy-enterprise-login
+    /etc/pam.d/sshd
+    /etc/ssh/sshd_config.d/50-omarchy-enterprise.conf
+    /etc/greetd/config.toml
+    /etc/sssd/conf.d/50-omarchy-enterprise-login.conf
+    /etc/omarchy-enterprise/login-screen.conf
+    /etc/omarchy-enterprise/nsswitch-ad.lines
+    /etc/oe-rdp/oe-rdp.toml
+    /etc/environment
+    /etc/sudoers.d/50-omarchy-enterprise-proxy
     /etc/sddm.conf.d/zz-enterprise.conf
     /etc/sddm/greeter-hyprland.lua
     /etc/sudoers.d/90-active-directory

@@ -1,6 +1,8 @@
 import pathlib
 import re
+import os
 import subprocess
+import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -28,6 +30,61 @@ class WindowsVmLauncherTests(unittest.TestCase):
             unit = (VM / name).read_text()
             self.assertIn("EnvironmentFile=-/etc/omarchy-enterprise/windows-vm.conf", unit)
             self.assertIn("${CONTAINER}", unit)
+
+    def test_the_vm_unit_follows_the_container_and_shuts_windows_down_cleanly(self):
+        unit = (VM / "omarchy-enterprise-windows-start.service").read_text()
+        self.assertIn("Type=exec", unit)
+        self.assertIn("ExecStart=/usr/bin/docker start -a ${CONTAINER}", unit)
+        self.assertIn("ExecStop=/usr/bin/docker stop -t 120 ${CONTAINER}", unit)
+        self.assertIn("After=docker.service", unit)   # stopped before Docker at shutdown
+        timeout = int(re.search(r"^TimeoutStopSec=(\d+)$", unit, re.M).group(1))
+        self.assertGreater(timeout, 120)
+
+    def _launch(self, *, unit_after_start, port_open):
+        """Runs the launcher up to the VM start with fake systemctl/nc/notify-send; returns (exit code, notes, calls)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            (tmp / "bin").mkdir()
+            (tmp / "unit").write_text("inactive")
+            fakes = {
+                "systemctl": f'''echo "$*" >> {tmp}/calls
+case $1 in
+  is-active) [ "$(cat {tmp}/unit)" = active ] ;;
+  start) echo {unit_after_start} > {tmp}/unit ;;
+esac''',
+                "nc": "exit " + ("0" if port_open else "1"),
+                "notify-send": f'echo "${{@: -1}}" >> {tmp}/notes',
+                "sleep": "exit 0",
+                "secret-tool": "exit 1", "zenity": "exit 1", "xfreerdp3": "exit 0",
+            }
+            for name, body in fakes.items():
+                (tmp / "bin" / name).write_text("#!/bin/bash\n" + body + "\n")
+                (tmp / "bin" / name).chmod(0o755)
+            (tmp / "cfg").mkdir()
+            (tmp / "cfg" / "omarchy-enterprise-windows.conf").write_text("WIN_USER=user1\n")
+            env = {"PATH": f"{tmp}/bin:/usr/bin:/bin", "HOME": str(tmp), "USER": "user1",
+                   "XDG_CONFIG_HOME": str(tmp / "cfg")}
+            result = subprocess.run(["bash", str(VM / "omarchy-enterprise-windows")], env=env,
+                                    capture_output=True, text=True, timeout=30)
+            read = lambda name: (tmp / name).read_text() if (tmp / name).exists() else ""
+            return result.returncode, read("notes"), read("calls")
+
+    def test_an_open_port_without_the_vm_unit_still_starts_the_vm(self):
+        # oe-rdp on 0.0.0.0:3389 answers on 127.0.0.1:3389: the launcher must not take it for the VM.
+        code, notes, calls = self._launch(unit_after_start="failed", port_open=True)
+        self.assertEqual(code, 1)
+        self.assertIn("start omarchy-enterprise-windows-start.service", calls)
+        self.assertIn("another service already uses 127.0.0.1:3389", notes)
+
+    def test_a_vm_that_dies_while_starting_is_reported(self):
+        code, notes, calls = self._launch(unit_after_start="failed", port_open=False)
+        self.assertEqual(code, 1)
+        self.assertIn("stopped while starting", notes)
+
+    def test_a_running_vm_unit_is_not_started_again(self):
+        code, notes, calls = self._launch(unit_after_start="active", port_open=True)
+        self.assertIn("start omarchy-enterprise-windows-start.service", calls)   # first run starts it
+        self.assertNotIn("cannot start", notes)
 
     def _account(self, user, netbios=""):
         lines = (VM / "omarchy-enterprise-windows").read_text().splitlines()

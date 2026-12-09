@@ -16,6 +16,9 @@ import time
 from pathlib import Path
 
 from . import enterprise_services as es
+from . import login_screen
+from . import proxy
+from . import remote_shell
 
 RDP_BINARY = os.environ.get("OE_RDP_BINARY", "/usr/lib/oe-rdp/hypr-rdp")
 MAX_INPUT = 64 * 1024
@@ -178,6 +181,17 @@ def add_parser(commands):
     sess.add_argument("action", choices=("list", "disconnect", "close"))
     sess.add_argument("user", nargs="?")
     actions.add_parser("status")
+    login = actions.add_parser("login-screen", help="greetd with the Enterprise login screen (Omarchy 4.6) or SDDM")
+    login.add_argument("action", choices=("enable", "disable", "status"))
+    ssh = actions.add_parser("ssh", help="SSH for domain accounts in chosen AD groups (local accounts as before)")
+    ssh.add_argument("action", choices=("enable", "disable", "status"))
+    ssh.add_argument("--group", action="append", default=[], help="AD group as SSSD names it (repeatable)")
+    ssh.add_argument("--no-kerberos", action="store_true", help="passwords only, no Kerberos ticket (GSSAPI)")
+    px = actions.add_parser("proxy", help="HTTP proxy for every account (/etc/environment, kept through sudo)")
+    px.add_argument("action", choices=("enable", "disable", "status"))
+    px.add_argument("--host")
+    px.add_argument("--port", default="3128")
+    px.add_argument("--exception", action="append", default=[], help="address that bypasses the proxy (repeatable)")
     return parser
 
 
@@ -187,6 +201,15 @@ def main(args, host=None, stdin=None):
         if args.service == "status":
             print(json.dumps(status(host), indent=2))
             return 0
+        if args.service == "login-screen" and args.action == "status":
+            print(json.dumps(login_screen.status(host), indent=2))
+            return 0
+        if args.service == "ssh" and args.action == "status":
+            print(json.dumps(remote_shell.status(host), indent=2))
+            return 0
+        if args.service == "proxy" and args.action == "status":
+            print(json.dumps(proxy.status(host), indent=2))
+            return 0
         if os.geteuid() != 0 and host.root == Path("/"):
             print("services-apply must run as root (the Control Center uses pkexec)", file=sys.stderr)
             return 1
@@ -195,6 +218,27 @@ def main(args, host=None, stdin=None):
         elif args.service == "ldap":
             password = (stdin or sys.stdin).read(4096).rstrip("\n")
             lines = apply_ldap(host, _read_document(args.document), password)
+        elif args.service == "login-screen":
+            if args.action == "enable":
+                lines = login_screen.enable(host, _write, _restore, _ok)
+            else:
+                lines = login_screen.disable(host, _ok)
+        elif args.service == "ssh":
+            try:
+                if args.action == "enable":
+                    lines = remote_shell.enable(host, _write, _restore, _ok, args.group, kerberos=not args.no_kerberos)
+                else:
+                    lines = remote_shell.disable(host, _write, _restore, _ok)
+            except ValueError as error:
+                raise es.Invalid(str(error)) from error
+        elif args.service == "proxy":
+            try:
+                if args.action == "enable":
+                    lines = proxy.enable(host, _write, _restore, _ok, args.host, args.port, args.exception)
+                else:
+                    lines = proxy.disable(host, _write, _restore, _ok)
+            except ValueError as error:
+                raise es.Invalid(str(error)) from error
         elif args.service == "thunderbird":
             ldap = _read_document(args.ldap) if args.ldap else None
             dav = _read_document(args.dav) if args.dav else None

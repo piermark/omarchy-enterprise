@@ -17,6 +17,9 @@ from .localization import _
 PAGES = {
     "overview": (_("Overview"), "view-grid-symbolic", _("Installation, services and workstation readiness.")),
     "directory": (_("Active Directory"), "system-users-symbolic", _("Configuration, services and login evidence.")),
+    "domain": (_("Domain Administration"), "preferences-system-network-symbolic", _("Active Directory tools: users, DNS, DHCP, Group Policy and more.")),
+    "access": (_("Sign-in & SSH"), "system-lock-screen-symbolic", _("Login screen for domain and local accounts, SSH for domain groups.")),
+    "proxy": (_("Proxy"), "network-server-symbolic", _("Proxy server for browsers, updates and command-line tools.")),
     "files": (_("File Servers"), "folder-remote-symbolic", _("Authorized resources and managed Nautilus bookmarks.")),
     "printers": (_("Printers"), "printer-symbolic", _("CUPS configuration and queue availability.")),
     "windows": (_("Windows VM"), "computer-symbolic", _("Start and open the Windows virtual machine.")),
@@ -106,6 +109,39 @@ UNIT_STATES = {"active": "ACTIVE", "inactive": "INACTIVE", "failed": "FAILED", "
                "deactivating": "DEACTIVATING", "reloading": "RELOADING"}
 
 
+RDP_ENV = "/etc/oe-rdp/oe-rdp.env"
+
+
+def _assignments(path, keys):
+    values = {}
+    try:
+        for line in Path(path).read_text(encoding="utf-8").splitlines():
+            key, sep, value = line.partition("=")
+            if sep and key.strip() in keys:
+                values[key.strip()] = value.strip().strip('"')
+    except (OSError, UnicodeDecodeError):
+        pass
+    return values
+
+
+def rdp_listen_address(env=RDP_ENV):
+    return _assignments(env, {"OE_RDP_BIND"}).get("OE_RDP_BIND", "")
+
+
+def rdp_windows_port_conflict(env=RDP_ENV, conf=WINDOWS_CONF):
+    """True when oe-rdp listens on every address on the port the Windows VM publishes on the loopback.
+
+    A wildcard listener also holds 127.0.0.1:<port>: Docker cannot publish the VM's port, and the launcher
+    would reach oe-rdp instead of Windows."""
+    bind = rdp_listen_address(env)
+    if not bind or not Path(conf).exists():
+        return False
+    address, _sep, port = bind.rpartition(":")
+    vm = {"HOST": "127.0.0.1", "PORT": "3389"} | _assignments(conf, {"HOST", "PORT"})
+    return (address in ("0.0.0.0", "[::]") and port == vm["PORT"]
+            and vm["HOST"] in ("127.0.0.1", "localhost", "::1"))
+
+
 def remote_service_state():
     """State of the installed oe-rdp service, or DISABLED when the package is not installed."""
     from .. import diagnostics
@@ -125,6 +161,12 @@ def live_remote_rows():
         (_("Start automatically"), state("ACTIVE" if live.get("enabled") == "enabled" else "DISABLED")),
         (_("Authentication"), _("Kerberos (NLA) with the domain computer account")),
     ]
+    if rdp_listen_address():
+        rows.append((_("Listening address"), rdp_listen_address()))
+    if rdp_windows_port_conflict():
+        rows.append((_("Windows VM port"), _("Conflict: the service listens on every address and holds the "
+                                             "Windows VM port; set OE_RDP_BIND in /etc/oe-rdp/oe-rdp.env "
+                                             "to the LAN address")))
     if document:
         rows += [
             (_("Session mode"), _("Multisession (like Windows Server RDS)") if document["session_mode"] == "multisession"
@@ -371,6 +413,9 @@ class Backend:
             (_("Effective restart policy"), state(runtime["restart_policy"])),
             (_("Storage readiness"), state(runtime["storage"])),
             (_("FreeRDP client"), state("AVAILABLE" if freerdp_available() else "UNAVAILABLE")),
+            *(((_("Windows VM port"), _("Conflict: the Remote Desktop service listens on every address and "
+                                        "holds this port; set OE_RDP_BIND in /etc/oe-rdp/oe-rdp.env to the "
+                                        "LAN address")),) if rdp_windows_port_conflict() else ()),
         ), runtime)
 
     def remote(self, token, *, policy_path=None):
@@ -492,6 +537,36 @@ class Backend:
         configured = Path(es.THUNDERBIRD_CFG).exists()
         return View(((_("Thunderbird"), state("AVAILABLE" if installed else "UNAVAILABLE")),
                      (_("Contacts and calendars server"), state("CONFIGURED" if configured else "NOT CONFIGURED"))))
+
+    def domain(self, token):
+        import importlib.util
+        found = lambda name: importlib.util.find_spec(name) is not None
+        tools = os.access("/usr/bin/omarchy-enterprise-ad", os.X_OK)
+        return View(((_("Active Directory tools"), state("AVAILABLE" if tools else "UNAVAILABLE")),
+                     (_("Directory, DNS and Group Policy (Samba Python)"), state("AVAILABLE" if found("samba") else "UNAVAILABLE")),
+                     (_("Windows servers over WinRM (DHCP, DNS settings, CA, DFS, shares)"),
+                      state("AVAILABLE" if found("winrm") and found("kerberos") else "NOT CONFIGURED"))))
+
+    def access(self, token):
+        from .. import login_screen, remote_shell, services_apply
+        host = services_apply.Host()
+        login = login_screen.status(host)
+        shell = remote_shell.status(host)
+        enterprise = login["display_manager"] == "greetd" and login["greetd_config"] == "enterprise"
+        return View(((_("Enterprise login screen"), state("ACTIVE" if enterprise else "OFF")),
+                     (_("Display manager"), login["display_manager"]),
+                     (_("SSH for domain accounts"), state("ACTIVE" if shell["domain_ssh"] else "OFF")),
+                     (_("SSH with a Kerberos ticket"), state("ACTIVE" if shell["kerberos"] else "OFF"))),
+                    advanced={"login_screen": login, "ssh": shell})
+
+    def proxy(self, token):
+        from .. import proxy, services_apply
+        current = proxy.status(services_apply.Host())
+        server = f"{current['host']}:{current['port']}" if current["enabled"] else _("None")
+        return View(((_("Proxy for every account"), state("ACTIVE" if current["enabled"] else "OFF")),
+                     (_("Proxy server"), server),
+                     (_("Kept through sudo (pacman)"), state("ACTIVE" if current["sudo"] else "OFF"))),
+                    advanced={"proxy": current})
 
     def save_remote(self, token, document):
         values = remote_desktop.validate(document)

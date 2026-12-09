@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import stat
 
 from .migration import NAMES, encode
@@ -14,6 +15,33 @@ AD = ("etc/sssd/sssd.conf", "etc/samba/smb.conf", "etc/pam.d/system-auth-ad",
 LEGACY = tuple("usr/local/bin/" + name for name in NAMES)
 MARKERS = ("usr/bin/omarchy-launch-tui", "etc/omarchy-enterprise/policy.json",
            "etc/omarchy-enterprise/provision.json")
+
+
+SUPPORTED_OMARCHY = re.compile(r"4\.[56](\.\d+)?")
+
+
+def omarchy_version(root):
+    """Omarchy's version: /etc/omarchy/version (4.5), otherwise the installed omarchy package (4.6 has no
+    version file). Returns the version string or None when it cannot be determined."""
+    root = Path(root)
+    path = root / "etc/omarchy/version"
+    if path.is_file() and not path.is_symlink():
+        with path.open("rb") as stream:
+            return stream.read(32).strip().decode("ascii", "replace") or None
+    local = root / "var/lib/pacman/local"
+    try:
+        names = [entry.name for entry in local.iterdir()]
+    except OSError:
+        return None
+    for name in names:
+        match = re.fullmatch(r"omarchy-(\d+(?:\.\d+)+)-\d+(?:\.\d+)?", name)
+        if match:
+            return match.group(1)
+    return None
+
+
+def supported_omarchy(version):
+    return bool(version) and SUPPORTED_OMARCHY.fullmatch(version) is not None
 
 
 def metadata(root, relative):

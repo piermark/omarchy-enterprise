@@ -1,0 +1,13 @@
+#!/usr/bin/python3 -IB
+# SPDX-License-Identifier: MIT
+"""Active Directory administration (users and computers, DNS, DHCP, Group Policy) as the signed-in user."""
+import os
+import sys
+
+if os.geteuid() == 0:
+    sys.exit("Run the Active Directory tools as your own user: they use your Kerberos ticket, not root.")
+here = os.path.dirname(os.path.realpath(__file__))
+sys.path.insert(0, os.path.dirname(here) if os.path.isdir(os.path.join(os.path.dirname(here), "oe")) else "/usr/lib/omarchy-enterprise")
+from oe.adadmin import app
+
+raise SystemExit(app.main(sys.argv))

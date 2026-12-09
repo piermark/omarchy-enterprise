@@ -27,6 +27,10 @@ SECRET=(service omarchy-enterprise-windows container "$CONTAINER" account)
 
 note() { notify-send -a "$TITLE" -i windows "$TITLE" "$1" 2>/dev/null || echo "$TITLE: $1" >&2; }
 port_open() { nc -z -w 1 "$HOST" "$PORT" 2>/dev/null; }
+UNIT=omarchy-enterprise-windows-start.service
+# The start unit stays active while the container runs (docker start -a), so the VM is "on" only when the unit
+# is active: an open port alone may belong to another service (for example oe-rdp listening on every address).
+vm_running() { systemctl is-active --quiet "$UNIT"; }
 
 case "${1:-}" in
   --stop)
@@ -55,13 +59,26 @@ if [[ -z $WIN_USER ]]; then
 fi
 
 # 1. Is the VM running?
-if ! port_open; then
+if ! vm_running; then
+  port_busy=no; port_open && port_busy=yes
   note "Starting the Windows VM…"
-  if ! systemctl start omarchy-enterprise-windows-start.service; then
+  if ! systemctl start "$UNIT"; then
     note "Could not start the Windows VM (permission denied or Docker unavailable)"
     exit 1
   fi
-  for ((i = 0; i < WAIT; i += 2)); do port_open && break; sleep 2; done
+  for ((i = 0; i < WAIT; i += 2)); do
+    if ! vm_running; then
+      if [[ $port_busy == yes ]]; then
+        note "The Windows VM cannot start: another service already uses $HOST:$PORT (for example the Remote Desktop service listening on all addresses)"
+      else
+        note "The Windows VM stopped while starting (see: journalctl -u $UNIT)"
+      fi
+      exit 1
+    fi
+    [[ $port_busy == no ]] && port_open && break
+    [[ $port_busy == yes && $i -ge 10 ]] && port_open && break   # port already open: wait until the unit has survived its first seconds
+    sleep 2
+  done
   if ! port_open; then
     note "The Windows VM does not answer on $HOST:$PORT after $WAIT s"
     exit 1

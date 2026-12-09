@@ -4,6 +4,8 @@
 ([dockur/windows](https://github.com/dockur/windows)) with its RDP port published on localhost.
 
 - If the VM is off, the launcher starts it (`omarchy-enterprise-windows-start.service`) and waits for it.
+  The unit stays active while Windows runs: when the workstation shuts down or reboots, Windows receives an
+  orderly shutdown and has up to 120 s to close before Docker stops.
   A polkit rule lets **any user seated at the workstation** (local or domain account) start or shut down
   that VM; it grants nothing else (no Docker group, no other units).
 - **Domain users** sign in to the VM with the **same account** they use on Omarchy (`user@domain`, for any

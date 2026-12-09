@@ -458,3 +458,166 @@ def windows_launcher(center):
     actions.append(button(_("Forget my Windows password"), lambda: run("--forget-password")))
     box.append(actions)
     return box
+
+
+# ------------------------------------------------------------------------ Domain administration
+
+AD_COMMAND = "/usr/bin/omarchy-enterprise-ad"
+AD_TOOLS = (
+    ("users", _("Users and computers"), "system-users-symbolic",
+     _("Accounts, groups, computers and organizational units; account options, attributes and security")),
+    ("dns", _("DNS"), "network-server-symbolic", _("Zones and records; forwarders, aging and scavenging")),
+    ("dhcp", _("DHCP"), "network-wired-symbolic", _("Scopes, leases, reservations, options and failover (WinRM)")),
+    ("gpo", _("Group Policy"), "document-properties-symbolic",
+     _("Create, link and enforce GPOs; registry-based settings")),
+    ("sites", _("Sites and Services"), "mark-location-symbolic", _("Sites, subnets, site links and domain controllers")),
+    ("trusts", _("Domains and Trusts"), "network-workgroup-symbolic",
+     _("Functional levels, operations masters, trusts and UPN suffixes")),
+    ("admincenter", _("Administrative Center"), "user-trash-symbolic",
+     _("Active Directory Recycle Bin and password settings objects")),
+    ("adsi", _("ADSI Edit"), "accessories-text-editor-symbolic", _("Every naming context, attributes and permissions")),
+    ("pki", _("Certification Authority"), "channel-secure-symbolic",
+     _("Issued, pending and revoked certificates; templates to issue (WinRM)")),
+    ("dfs", _("DFS Management"), "folder-remote-symbolic", _("Namespace folders and targets (WinRM)")),
+    ("shares", _("Shared Folders"), "folder-publicshare-symbolic", _("Shares, permissions, sessions and open files (WinRM)")),
+)
+
+
+def open_ad_tool(center, page):
+    try:
+        subprocess.Popen([AD_COMMAND, "--page", page], start_new_session=True,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as error:
+        _result(center, _("Active Directory tools"), False, str(error))
+
+
+def domain_tools(center):
+    """Launchers for the native Active Directory tools (omarchy-enterprise-ad)."""
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(box, _("Tools"),
+                    _("Native tools in the spirit of Windows RSAT. They sign in with your Kerberos ticket (or ask "
+                      "for your domain password once); Active Directory decides what your account may change. "
+                      "The tools marked WinRM need Windows Remote Management (port 5985) on those servers."))
+    if not os.access(AD_COMMAND, os.X_OK):
+        rows.add(Adw.ActionRow(title=_("Active Directory tools"), subtitle=_("Not installed")))
+        return box
+    for page, title, icon, subtitle in AD_TOOLS:
+        row = Adw.ActionRow(title=title, subtitle=subtitle, activatable=True)
+        row.add_prefix(Gtk.Image.new_from_icon_name(icon))
+        row.add_suffix(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+        row.connect("activated", lambda _row, name=page: open_ad_tool(center, name))
+        rows.add(row)
+    box.append(label(_("Not covered (use Windows): creating trusts, transferring operations masters, Group Policy "
+                       "security settings, scripts and preferences."), "dim-label"))
+    return box
+
+
+# ------------------------------------------------------------------------------- Sign-in & SSH
+
+def _admin_action(center, title, args):
+    def operation(_token):
+        return run_admin(args, timeout=300)
+
+    def done(value):
+        _result(center, title, *value)
+        center.refresh()
+
+    center.work(operation, done, cancellable=False)
+
+
+def access_page(center, details):
+    """Login screen (greetd + Enterprise screen, or SDDM) and SSH for domain groups."""
+    from .. import remote_shell
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+    login = details.get("login_screen") or {}
+    shell = details.get("ssh") or {}
+
+    rows = _section(box, _("Login screen"),
+                    _("The Enterprise login screen has Omarchy's look and signs in domain accounts and local accounts "
+                      "(button in the top-left corner, or Tab on the name). Changes take effect at the next restart."))
+    enterprise = login.get("display_manager") == "greetd" and login.get("greetd_config") == "enterprise"
+    rows.add(Adw.ActionRow(title=_("In use"), subtitle=_("Enterprise login screen") if enterprise else
+                           (login.get("display_manager") or _("Unknown"))))
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Use the Enterprise login screen"), lambda: dialog(
+        center.window, _("Use the Enterprise login screen?"),
+        _("It replaces the current login screen at the next restart. Administrator authorization is required."),
+        _("Apply"), lambda: _admin_action(center, _("Login screen"), ["login-screen", "enable"])), suggested=not enterprise))
+    actions.append(button(_("Go back to SDDM"), lambda: dialog(
+        center.window, _("Go back to SDDM?"),
+        _("SDDM is used from the next restart. Omarchy updates may switch back to their own screen."),
+        _("Apply"), lambda: _admin_action(center, _("Login screen"), ["login-screen", "disable"]))))
+    box.append(actions)
+
+    rows = _section(box, _("SSH for domain accounts"),
+                    _("Local accounts sign in over SSH as before. Domain accounts are accepted only when they belong "
+                      "to one of these groups, with their password or a Kerberos ticket."))
+    groups = _text(rows, _("Allowed AD groups (comma-separated, e.g. domain admins@example.com)"),
+                   ", ".join(shell.get("groups") or []))
+    kerberos = _switch(rows, _("Accept Kerberos tickets"), shell.get("kerberos", True) if shell.get("domain_ssh") else True,
+                       _("Single sign-on from domain computers (GSSAPI)"))
+    error = label("", "error")
+    box.append(error)
+
+    def apply():
+        try:
+            chosen = remote_shell.check_groups(_items(groups.get_text()))
+        except ValueError:
+            error.set_text(_("Check: ") + _("Allowed AD groups"))
+            return
+        error.set_text("")
+        args = ["ssh", "enable"] + [part for group in chosen for part in ("--group", group)]
+        if not kerberos.get_active():
+            args.append("--no-kerberos")
+        dialog(center.window, _("Apply SSH access?"),
+               _("sshd is reloaded; open SSH sessions stay. Administrator authorization is required."),
+               _("Apply"), lambda: _admin_action(center, _("SSH access"), args))
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Apply SSH access"), apply, suggested=True))
+    if shell.get("domain_ssh"):
+        actions.append(button(_("Turn off SSH for domain accounts"), lambda: dialog(
+            center.window, _("Turn off SSH for domain accounts?"), _("Local accounts keep SSH access."),
+            _("Turn off"), lambda: _admin_action(center, _("SSH access"), ["ssh", "disable"]), destructive=True)))
+    box.append(actions)
+    return box
+
+
+
+def proxy_page(center, current):
+    """HTTP proxy for every account: /etc/environment block + sudo drop-in, through services-apply."""
+    from .. import proxy
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+    rows = _section(box, _("Proxy server"),
+                    _("Browsers, updates (pacman) and command-line tools use it for every account, local and domain, "
+                      "from the next sign-in. Addresses in the exceptions are reached directly: keep the domain and "
+                      "the internal networks there, the Active Directory tools need them."))
+    host = _text(rows, _("Proxy host (e.g. proxy.example.com)"), current.get("host", ""))
+    port = _spin(rows, _("Port"), int(current.get("port") or 3128), 1, 65535)
+    exceptions = _text(rows, _("Exceptions (comma-separated: .example.com, 10.0.0.0/8)"),
+                       ", ".join(current.get("exceptions") or []))
+    error = label("", "error")
+    box.append(error)
+
+    def apply():
+        try:
+            chosen_host, chosen_port, chosen = proxy.check(host.get_text(), int(port.get_value()), _items(exceptions.get_text()))
+        except ValueError:
+            error.set_text(_("Check: ") + _("Proxy server"))
+            return
+        error.set_text("")
+        args = ["proxy", "enable", "--host", chosen_host, "--port", str(chosen_port)]
+        for item in chosen:
+            args += ["--exception", item]
+        dialog(center.window, _("Use this proxy?"),
+               _("It applies from the next sign-in; open sessions keep their settings. Administrator authorization is required."),
+               _("Apply"), lambda: _admin_action(center, _("Proxy"), args))
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Apply proxy"), apply, suggested=True))
+    if current.get("enabled"):
+        actions.append(button(_("Turn off the proxy"), lambda: dialog(
+            center.window, _("Turn off the proxy?"), _("Connections go direct from the next sign-in."),
+            _("Turn off"), lambda: _admin_action(center, _("Proxy"), ["proxy", "disable"]), destructive=True)))
+    box.append(actions)
+    return box

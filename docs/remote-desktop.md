@@ -35,7 +35,7 @@ workstation joined to Active Directory, and sign in with a domain account — li
 ## Install and configure
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-0.6.0-5-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.0.0-1-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --mode workstation --sssd-gpo
 ```
 
@@ -48,6 +48,11 @@ rolled back if `sssctl config-check` fails).
 
 Users get the agent at their next graphical login. Afterwards manage everything from the
 **Omarchy Enterprise Control Center → Remote Desktop** (mode, groups, limits, sessions).
+
+With the Windows VM on this workstation (it publishes `127.0.0.1:3389`), make the service listen
+on the LAN address only: `oe-rdp-setup --bind 192.0.2.10:3389`, or `OE_RDP_BIND` in
+`/etc/oe-rdp/oe-rdp.env` and `systemctl restart oe-rdp`. The default `0.0.0.0:3389` also holds
+`127.0.0.1:3389`: the VM cannot start and the Control Center reports the conflict.
 
 Open the firewall only towards your client networks, for example:
 

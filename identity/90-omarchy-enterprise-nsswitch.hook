@@ -1,0 +1,14 @@
+# Omarchy's omarchy-settings overwrites /etc/nsswitch.conf at every update: put the directory
+# (SSSD) sources back so domain users keep signing in, locally and through Remote Desktop.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = omarchy-settings
+Target = filesystem
+Target = omarchy-enterprise
+
+[Action]
+Description = Omarchy Enterprise: keeping directory users in nsswitch.conf...
+When = PostTransaction
+Exec = /usr/lib/omarchy-enterprise/nsswitch-ad-restore

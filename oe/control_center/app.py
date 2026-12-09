@@ -160,10 +160,16 @@ class Center(Adw.Application):
         if self.route == "windows":
             self.body.append(services_page.windows_launcher(self))
         self.body.append(group(rows))
-        if view.advanced is not None:
+        if view.advanced is not None and self.route not in ("access", "proxy"):
             self.body.append(button(_("Advanced diagnostics"), lambda: dialog(
                 self.window, _("Advanced diagnostics"), _("Categorical backend diagnostics."),
                 child=scrolled_text(json.dumps(view.advanced, indent=2)))))
+        if self.route == "domain":
+            self.body.append(services_page.domain_tools(self))
+        elif self.route == "access":
+            self.body.append(services_page.access_page(self, view.advanced or {}))
+        elif self.route == "proxy":
+            self.body.append(services_page.proxy_page(self, (view.advanced or {}).get("proxy") or {}))
         if self.route == "directory":
             self.body.append(label(_("Machine trust and SSSD validation require an administrator. Service activity and login acceptance are independent.")))
             self.body.append(label("omarchy-enterprise-admin diagnose", "monospace"))
