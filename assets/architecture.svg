@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 900" width="1440" height="900" role="img" aria-labelledby="title">
-<title id="title">Omarchy Enterprise 1.0.0 workstation architecture</title>
+<title id="title">Omarchy Enterprise 1.2.0 workstation architecture</title>
 <rect width="1440" height="900" fill="#191918"/>
 <text x="54" y="75" fill="#faf3e8" font-family="Liberation Sans, sans-serif" font-size="48" font-weight="700">Workstation architecture</text>
-<text x="54" y="117" fill="#d2c5b6" font-family="Liberation Sans, sans-serif" font-size="22" font-weight="400">Omarchy Enterprise 1.0.0: Control Center, administration, directory, resources, Windows and Remote Desktop</text>
+<text x="54" y="117" fill="#d2c5b6" font-family="Liberation Sans, sans-serif" font-size="22" font-weight="400">Omarchy Enterprise 1.2.0: Control Center, administration, directory, resources, Windows and Remote Desktop</text>
 <path d="M269 266V300H720" stroke="#efb568" stroke-width="3" fill="none"/>
 <path d="M1171 266V300H720" stroke="#efb568" stroke-width="3" fill="none"/>
 <path d="M720 300V330" stroke="#efb568" stroke-width="3" fill="none"/>
