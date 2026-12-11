@@ -1,9 +1,9 @@
 # Guida rapida
 
 Usare un ambiente di prova sacrificabile e un account senza privilegi
-amministrativi. Scaricare l'archivio sorgente `omarchy-enterprise-1.0.0-source.tar.gz` dalla
-[release `v1.0.0`](https://github.com/piermark/omarchy-enterprise/releases/tag/v1.0.0) e decomprimerlo, poi eseguire dalla directory estratta
-`omarchy-enterprise-1.0.0`:
+amministrativi. Scaricare l'archivio sorgente `omarchy-enterprise-1.2.0-source.tar.gz` dalla
+[release `v1.2.0`](https://github.com/piermark/omarchy-enterprise/releases/tag/v1.2.0) e decomprimerlo, poi eseguire dalla directory estratta
+`omarchy-enterprise-1.2.0`:
 
 ```sh
 sha256sum -c SOURCE-SHA256SUMS

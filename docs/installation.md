@@ -45,12 +45,12 @@ lists the acceptance still pending; evaluate on a disposable system first.
 
 ## Manually verified package installation
 
-The Arch package `omarchy-enterprise-1.0.0-3-any.pkg.tar.zst` (Pacman version
-`1.0.0-3`) is signed with the release key and served by the signed pacman
+The Arch package `omarchy-enterprise-1.2.0-8-any.pkg.tar.zst` (Pacman version
+`1.2.0-8`) is signed with the release key and served by the signed pacman
 repository; the optional Remote Desktop package is
-`omarchy-enterprise-rdp-1.0.0-1-x86_64.pkg.tar.zst`. Both, with their `.sig`,
+`omarchy-enterprise-rdp-1.2.0-1-x86_64.pkg.tar.zst`. Both, with their `.sig`,
 `SHA256SUMS` and `SHA256SUMS.asc`, are also in the
-[v1.0.0 release](https://github.com/piermark/omarchy-enterprise/releases/tag/v1.0.0). To verify and install the package file by hand, follow these steps.
+[v1.2.0 release](https://github.com/piermark/omarchy-enterprise/releases/tag/v1.2.0). To verify and install the package file by hand, follow these steps.
 
 1. Use a regular desktop session for the graphical workflow. The native
    interface needs PyGObject, GTK 4.8 or later and Libadwaita 1.4 or later.
@@ -59,7 +59,7 @@ repository; the optional Remote Desktop package is
    dependency transaction space requirements.
 2. Obtain the package, detached signature, `SHA256SUMS`, `SHA256SUMS.asc` and
    the OpenPGP release keyring (`release-keyring.gpg`, from the
-   [v1.0.0 release](https://github.com/piermark/omarchy-enterprise/releases/tag/v1.0.0).
+   [v1.2.0 release](https://github.com/piermark/omarchy-enterprise/releases/tag/v1.2.0).
    Confirm the full primary fingerprint `CDBB05E013F4F1E8BBE8F0006E3D9649B45ADEC7` through an independent
    trusted channel. Verify the checksum list signature with
    `gpgv --keyring ./release-keyring.gpg SHA256SUMS.asc SHA256SUMS`,

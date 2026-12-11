@@ -1,11 +1,17 @@
 # What is tested and what is not yet verified
 
-**Tested on Omarchy 4.6** (Hyprland 0.57) on a workstation joined to an Active Directory domain, with
+**Tested on Omarchy 4.6.1** (Hyprland 0.57, aquamarine 0.16) on a workstation joined to an Active Directory domain, with
 Windows Remote Desktop Connection (`mstsc`) as the client. Omarchy 4.5 remains supported.
 
 ## Not yet verified live
 
+- Joining a new PC to the domain with *Configure this PC* (the wizard was run on a PC already joined).
+- LAPS password rotation (the domain's LAPS policy is read).
+- A Group Policy object with the Omarchy templates applied to a PC.
 - Write operations of the Active Directory tools (reading was verified).
+- PowerShell on a server, sudo inside a remote desktop and reconnection after a network change.
+- Known issue: Edge as a Windows app can look cut after its window is moved; closing and reopening it shows
+  it whole.
 - Remote Desktop idle timeout, connection take-over, disconnected timeout and TCP keepalive.
 - LDAP, CardDAV and CalDAV against real servers.
 - Refusal of users outside the allowed groups, or disabled users.

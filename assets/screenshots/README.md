@@ -1,6 +1,6 @@
 # Screenshots
 
-Control Center pages (1.0.0) captured in an isolated graphical session with example data
+Control Center pages (1.0.0 and 1.2.0) captured in an isolated graphical session with example data
 (`example.com`, documentation addresses). They contain no data of a real site.
 
 | File | Page |

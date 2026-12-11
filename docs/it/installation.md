@@ -9,10 +9,10 @@ la [matrice di disponibilità](../availability.md)). Per la prova offline servon
 l'interfaccia grafica servono PyGObject, GTK 4.8 o superiore e Libadwaita
 1.4 o superiore.
 
-Il pacchetto Arch `omarchy-enterprise-1.0.0-3-any.pkg.tar.zst` (versione
-Pacman `1.0.0-3`) è firmato con la chiave di rilascio e distribuito dal
+Il pacchetto Arch `omarchy-enterprise-1.2.0-8-any.pkg.tar.zst` (versione
+Pacman `1.2.0-8`) è firmato con la chiave di rilascio e distribuito dal
 repository pacman firmato; il pacchetto facoltativo del Desktop remoto è
-`omarchy-enterprise-rdp-1.0.0-1-x86_64.pkg.tar.zst`. Per installarlo a mano, ottenere l'impronta della chiave da un canale fidato separato
+`omarchy-enterprise-rdp-1.2.0-1-x86_64.pkg.tar.zst`. Per installarlo a mano, ottenere l'impronta della chiave da un canale fidato separato
 e verificare sia la firma sia gli hash. Seguire la
 [procedura completa in inglese](../installation.md).
 Mantenere un account amministrativo locale e un backup verificato.
@@ -37,9 +37,9 @@ Gli aggiornamenti arrivano con `sudo pacman -Syu`.
 
 ## Pacchetto precompilato
 
-Il pacchetto firmato `omarchy-enterprise-1.0.0-3-any.pkg.tar.zst` e la sua
+Il pacchetto firmato `omarchy-enterprise-1.2.0-8-any.pkg.tar.zst` e la sua
 `.sig` si scaricano dal [repository pacman firmato](https://piermark.github.io/omarchy-enterprise/);
-la [release `v1.0.0`](https://github.com/piermark/omarchy-enterprise/releases/tag/v1.0.0) contiene entrambi i pacchetti con le loro
+la [release `v1.2.0`](https://github.com/piermark/omarchy-enterprise/releases/tag/v1.2.0) contiene entrambi i pacchetti con le loro
 `.sig`, i sorgenti, la guida e i checksum firmati. Impronta della chiave di firma (Ed25519,
 Marco Porro (Omarchy Enterprise)): `CDBB 05E0 13F4 F1E8 BBE8  F000 6E3D 9649 B45A DEC7`. Dopo averla verificata da un canale
 indipendente:
@@ -49,9 +49,9 @@ gpg --verify SHA256SUMS.asc SHA256SUMS
 sha256sum -c --ignore-missing SHA256SUMS
 sudo pacman-key --add omarchy-enterprise-signing-key.asc
 sudo pacman-key --lsign-key CDBB05E013F4F1E8BBE8F0006E3D9649B45ADEC7
-sudo pacman -U omarchy-enterprise-1.0.0-3-any.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-1.2.0-8-any.pkg.tar.zst
 # facoltativo, su una postazione nel dominio:
-sudo pacman -U omarchy-enterprise-rdp-1.0.0-1-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.2.0-1-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
 ```
 

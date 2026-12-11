@@ -13,15 +13,22 @@ figure assets/screenshots/control-center-active-directory.png | Control Center: 
 chapter docs/domain-administration.md
 figure assets/screenshots/ad-users-and-computers.png | Active Directory tools: Users and computers.
 figure assets/screenshots/ad-group-policy.png | Active Directory tools: Group Policy.
+figure assets/screenshots/ad-workstation-fleet.png | Active Directory tools: Workstation fleet.
+figure assets/screenshots/ad-laps.png | Active Directory tools: LAPS password of a computer.
+figure assets/screenshots/ad-powershell.png | Active Directory tools: PowerShell on a Windows server.
+figure assets/screenshots/control-center-group-policy.png | Control Center: the Group Policy page.
 chapter docs/sign-in-and-ssh.md
 figure assets/screenshots/control-center-sign-in-ssh.png | Control Center: the Sign-in & SSH page.
 chapter docs/proxy.md
 figure assets/screenshots/control-center-proxy.png | Control Center: the Proxy page.
+figure assets/screenshots/control-center-firewall.png | Control Center: the Firewall page.
 chapter docs/remote-desktop.md
 figure assets/remote-desktop-flow.png | Remote Desktop: how a connection is authenticated and handed to the user's session.
 figure assets/screenshots/control-center-remote-desktop.png | Control Center: the Remote Desktop page.
+figure assets/screenshots/control-center-remote-desktop-resolution.png | Control Center: workstation session resolution and connections by IP address.
 chapter docs/windows-vm.md
 figure assets/screenshots/control-center-windows-vm.png | Control Center: the Windows VM page.
+figure assets/screenshots/control-center-windows-apps.png | Control Center: Windows apps on Omarchy.
 chapter docs/file-servers.md
 chapter docs/printers.md nobreak
 chapter docs/windows-workspace.md nobreak

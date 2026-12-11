@@ -1,8 +1,8 @@
 # Quick start
 
 Start on a disposable evaluation system as a regular user. Download the source
-archive `omarchy-enterprise-1.0.0-source.tar.gz` from the [`v1.0.0` release](https://github.com/piermark/omarchy-enterprise/releases/tag/v1.0.0).
-Extract it, open a terminal in the extracted `omarchy-enterprise-1.0.0`
+archive `omarchy-enterprise-1.2.0-source.tar.gz` from the [`v1.2.0` release](https://github.com/piermark/omarchy-enterprise/releases/tag/v1.2.0).
+Extract it, open a terminal in the extracted `omarchy-enterprise-1.2.0`
 directory, and run:
 
 ```sh
