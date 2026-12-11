@@ -140,6 +140,10 @@ class Center(Adw.Application):
             return
         if self.route == "installer":
             self.show_setup()
+        elif self.route == "setup":
+            from . import setup_wizard
+            self.page()
+            self.body.append(setup_wizard.page(self))
         elif self.route == "files":
             self.work(self.backend.file_status, self.show_files)
         elif self.route == "contacts":
@@ -159,8 +163,9 @@ class Center(Adw.Application):
             self.body.append(overview_hero(rows))
         if self.route == "windows":
             self.body.append(services_page.windows_launcher(self))
+            self.body.append(services_page.windows_apps_section(self))
         self.body.append(group(rows))
-        if view.advanced is not None and self.route not in ("access", "proxy"):
+        if view.advanced is not None and self.route not in ("access", "proxy", "firewall", "grouppolicy"):
             self.body.append(button(_("Advanced diagnostics"), lambda: dialog(
                 self.window, _("Advanced diagnostics"), _("Categorical backend diagnostics."),
                 child=scrolled_text(json.dumps(view.advanced, indent=2)))))
@@ -168,6 +173,10 @@ class Center(Adw.Application):
             self.body.append(services_page.domain_tools(self))
         elif self.route == "access":
             self.body.append(services_page.access_page(self, view.advanced or {}))
+        elif self.route == "grouppolicy":
+            self.body.append(services_page.group_policy_page(self, (view.advanced or {}).get("grouppolicy") or {}))
+        elif self.route == "firewall":
+            self.body.append(services_page.firewall_page(self, (view.advanced or {}).get("firewall") or {}))
         elif self.route == "proxy":
             self.body.append(services_page.proxy_page(self, (view.advanced or {}).get("proxy") or {}))
         if self.route == "directory":

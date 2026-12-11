@@ -1,4 +1,4 @@
-# Desktop remoto (Omarchy Enterprise 1.0.0)
+# Desktop remoto (Omarchy Enterprise 1.2.0)
 
 Collegati da Windows con **Connessione Desktop remoto (mstsc)** a una postazione Omarchy unita ad
 Active Directory ed entra con l'account di dominio, come su un PC Windows.
@@ -11,6 +11,9 @@ Active Directory ed entra con l'account di dominio, come su un PC Windows.
   Hyprland per ogni utente). **Una sessione per utente**: chi è già collegato ritrova la sua sessione.
 - **Privacy della console**: mentre usi in remoto la sessione della postazione, il monitor è spento e
   tastiera e mouse locali sono disattivati; alla disconnessione la sessione si blocca.
+- **Risoluzione della sessione di postazione**: collegandoti alla sessione aperta sullo schermo vedi il
+  desktop alla risoluzione di mstsc (schermo virtuale; i monitor fisici si spengono e tornano come erano
+  alla fine). Con `seat_resolution = "monitor"` resta la risoluzione del monitor fisico.
 - **Timeout**: disconnessione dopo un periodo senza input (`idle_timeout_minutes`) e chiusura dei
   desktop remoti disconnessi (`disconnected_timeout_minutes`).
 
@@ -20,7 +23,7 @@ Active Directory ed entra con l'account di dominio, come su un PC Windows.
 ## Installazione
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-1.0.0-1-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.2.0-1-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
 ```
 
@@ -33,18 +36,26 @@ sudo net ads setspn add TERMSRV/WS01 -P
 sudo net ads keytab create -P
 ```
 
-Se sulla postazione c'è anche la VM Windows (pubblica `127.0.0.1:3389`), fai ascoltare il servizio
-solo sull'indirizzo della LAN: `oe-rdp-setup --bind 192.0.2.10:3389`, oppure `OE_RDP_BIND` in
-`/etc/oe-rdp/oe-rdp.env` e `systemctl restart oe-rdp`. Il valore predefinito `0.0.0.0:3389` occupa anche
-`127.0.0.1:3389`: la VM non parte e il Centro di controllo segnala il conflitto.
+`oe-rdp-setup` mette il servizio in ascolto sull'indirizzo LAN della postazione (quello a cui risolve il
+suo nome DNS, altrimenti quello della rotta predefinita) e, se rieseguito, mantiene l'indirizzo già
+configurato. Per cambiarlo: `oe-rdp-setup --bind 192.0.2.10:3389`, oppure `OE_RDP_BIND` in
+`/etc/oe-rdp/oe-rdp.env` e `systemctl restart oe-rdp`. Con un indirizzo DHCP, rieseguilo se l'indirizzo
+cambia. Evita `0.0.0.0:3389` se sulla postazione c'è la VM Windows: occupa anche `127.0.0.1:3389`, la VM
+non parte e il Centro di controllo segnala il conflitto.
 
 Poi apri la porta 3389 solo verso le reti dei client e gestisci tutto dal **Centro di controllo →
 Desktop remoto** (modalità, gruppi, limiti, timeout, sessioni).
 
 ## Collegarsi
 
-Da Windows: `mstsc /v:ws01.example.com` (usa il **nome**, non l'indirizzo IP: per IP Windows passa a
-NTLM, che il servizio rifiuta). Utente `EXAMPLE\utente`.
+Da Windows: `mstsc /v:ws01.example.com`, utente `EXAMPLE\utente`. Per **nome** Windows usa Kerberos.
+Per **indirizzo IP** (`mstsc /v:192.0.2.10`) Windows non può usare Kerberos e manda NTLMv2: il servizio
+lo fa verificare a un controller di dominio tramite winbind, come un membro di dominio Windows, senza
+mai vedere la password. NTLMv1 non è mai accettato. Per consentire solo le connessioni per nome:
+`allow_ip_logon = false` (Control Center: *Consenti connessioni per indirizzo IP*).
+
+Il suono esce dal PC client (*Riproduci in questo computer*) e i file si copiano e incollano nei due
+sensi tramite gli appunti. Non sono disponibili il reindirizzamento di unità, stampanti e smart card.
 
 ## Sessioni
 
@@ -53,6 +64,11 @@ sudo oe-rdp-sessions list
 sudo oe-rdp-sessions disconnect utente@example.com   # il desktop resta attivo
 sudo oe-rdp-sessions close utente@example.com        # chiude un desktop remoto
 ```
+
+Chiudere mstsc con la X disconnette soltanto: un desktop remoto separato resta aperto (con le sue app) fino a
+`disconnected_timeout_minutes` (Centro di controllo → Desktop remoto → Timeout disconnesse; 1 = chiuso circa un
+minuto dopo la finestra, 0 = mai). Se nel frattempo lo stesso utente entra dalla schermata, il desktop remoto
+viene chiuso prima, così il desktop locale può partire (per uno stesso account non possono essere aperti insieme).
 
 ## Aggiornamenti di Omarchy
 
@@ -74,7 +90,7 @@ remoto**. Gli snapshot automatici di Omarchy permettono di avviare il sistema pr
 | Sintomo | Causa |
 |---|---|
 | mstsc: "errore di autenticazione … oplock …" | testo di mstsc per un errore NLA: leggi `journalctl -u oe-rdp` |
-| rifiuto collegandosi per IP | usa il nome della postazione (Kerberos) |
+| rifiuto collegandosi per IP | `allow_ip_logon = false`, oppure `logons by IP address disabled` all'avvio (manca `workgroup` in smb.conf) |
 | `remote session failed to start … 224 (PAM …)` | SSSD nega il servizio `oe-rdp`: `oe-rdp-setup --sssd-gpo` oppure la GPO dei Servizi Desktop remoto |
 | `account is not the owner of the Hyprland session` | modalità postazione: entra solo l'utente collegato alla postazione |
 | `no RDP agent is running` | l'utente non ha una sessione grafica aperta o l'agente è fermo |

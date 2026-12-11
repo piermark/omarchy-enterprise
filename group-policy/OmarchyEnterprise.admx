@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT
+     Omarchy Enterprise administrative template. Copy this file to the Central Store
+     (\\<domain>\SYSVOL\<domain>\Policies\PolicyDefinitions) and the .adml files to its en-US / it-IT folders.
+     Read on Omarchy PCs by `omarchy-enterprise gpupdate` (Computer Configuration only). -->
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="omarchy" namespace="OmarchyEnterprise.Policies.OmarchyEnterprise"/>
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0"/>
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_OmarchyEnterprise20" displayName="$(string.SUPPORTED_OmarchyEnterprise20)"/>
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="OmarchyEnterprise" displayName="$(string.OmarchyEnterprise)"/>
+  </categories>
+  <policies>
+    <policy name="RemoteDesktop" class="Machine" displayName="$(string.RemoteDesktop)" explainText="$(string.RemoteDesktop_Help)"
+            presentation="$(presentation.RemoteDesktop)" key="Software\Policies\OmarchyEnterprise\RemoteDesktop" valueName="Enabled">
+      <parentCategory ref="OmarchyEnterprise"/>
+      <supportedOn ref="SUPPORTED_OmarchyEnterprise20"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+      <elements>
+        <list id="AllowedGroups" key="Software\Policies\OmarchyEnterprise\RemoteDesktop\AllowedGroups" valuePrefix=""/>
+        <boolean id="Multisession" valueName="Multisession">
+          <trueValue><decimal value="1"/></trueValue><falseValue><decimal value="0"/></falseValue>
+        </boolean>
+        <decimal id="MaxSessions" valueName="MaxSessions" minValue="1" maxValue="200"/>
+        <decimal id="DisconnectedTimeoutMinutes" valueName="DisconnectedTimeoutMinutes" minValue="0" maxValue="10080"/>
+        <decimal id="IdleTimeoutMinutes" valueName="IdleTimeoutMinutes" minValue="0" maxValue="10080"/>
+        <boolean id="AllowIpLogon" valueName="AllowIpLogon">
+          <trueValue><decimal value="1"/></trueValue><falseValue><decimal value="0"/></falseValue>
+        </boolean>
+      </elements>
+    </policy>
+    <policy name="SSH" class="Machine" displayName="$(string.SSH)" explainText="$(string.SSH_Help)"
+            presentation="$(presentation.SSH)" key="Software\Policies\OmarchyEnterprise\SSH" valueName="Enabled">
+      <parentCategory ref="OmarchyEnterprise"/>
+      <supportedOn ref="SUPPORTED_OmarchyEnterprise20"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+      <elements>
+        <list id="Groups" key="Software\Policies\OmarchyEnterprise\SSH\Groups" valuePrefix=""/>
+        <boolean id="Kerberos" valueName="Kerberos">
+          <trueValue><decimal value="1"/></trueValue><falseValue><decimal value="0"/></falseValue>
+        </boolean>
+      </elements>
+    </policy>
+    <policy name="Proxy" class="Machine" displayName="$(string.Proxy)" explainText="$(string.Proxy_Help)"
+            presentation="$(presentation.Proxy)" key="Software\Policies\OmarchyEnterprise\Proxy" valueName="Enabled">
+      <parentCategory ref="OmarchyEnterprise"/>
+      <supportedOn ref="SUPPORTED_OmarchyEnterprise20"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+      <elements>
+        <text id="Host" valueName="Host" required="true" maxLength="253"/>
+        <decimal id="Port" valueName="Port" minValue="1" maxValue="65535" required="true"/>
+        <list id="Exceptions" key="Software\Policies\OmarchyEnterprise\Proxy\Exceptions" valuePrefix=""/>
+      </elements>
+    </policy>
+    <policy name="Firewall" class="Machine" displayName="$(string.Firewall)" explainText="$(string.Firewall_Help)"
+            presentation="$(presentation.Firewall)" key="Software\Policies\OmarchyEnterprise\Firewall" valueName="Enabled">
+      <parentCategory ref="OmarchyEnterprise"/>
+      <supportedOn ref="SUPPORTED_OmarchyEnterprise20"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+      <elements>
+        <list id="RemoteDesktopFrom" key="Software\Policies\OmarchyEnterprise\Firewall\RemoteDesktopFrom" valuePrefix=""/>
+      </elements>
+    </policy>
+    <policy name="Administrators" class="Machine" displayName="$(string.Administrators)" explainText="$(string.Administrators_Help)"
+            presentation="$(presentation.Administrators)" key="Software\Policies\OmarchyEnterprise\Administrators">
+      <parentCategory ref="OmarchyEnterprise"/>
+      <supportedOn ref="SUPPORTED_OmarchyEnterprise20"/>
+      <elements>
+        <list id="Groups" key="Software\Policies\OmarchyEnterprise\Administrators\Groups" valuePrefix=""/>
+      </elements>
+    </policy>
+    <policy name="LoginScreen" class="Machine" displayName="$(string.LoginScreen)" explainText="$(string.LoginScreen_Help)"
+            key="Software\Policies\OmarchyEnterprise\LoginScreen" valueName="Enterprise">
+      <parentCategory ref="OmarchyEnterprise"/>
+      <supportedOn ref="SUPPORTED_OmarchyEnterprise20"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+    </policy>
+  </policies>
+</policyDefinitions>

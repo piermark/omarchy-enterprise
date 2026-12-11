@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 pkgname=omarchy-enterprise
-pkgver=1.0.0
-pkgrel=3
+pkgver=1.2.0
+pkgrel=8
 pkgdesc='Workstation policy and administration tools for Omarchy Linux'
 arch=('any')
 url='https://github.com/piermark/omarchy-enterprise'
@@ -107,13 +107,21 @@ package() {
     install -Dm644 templates/omarchy-enterprise-installer.desktop \
         "$pkgdir/usr/share/applications/omarchy-enterprise-installer.desktop"
     install -Dm755 windows-vm/omarchy-enterprise-windows "$pkgdir/usr/bin/omarchy-enterprise-windows"
+    install -Dm644 windows-vm/winapps-agent.ps1 "$pkgdir/usr/share/$pkgname/winapps-agent.ps1"
     install -Dm644 -t "$pkgdir/usr/lib/systemd/system" \
         windows-vm/omarchy-enterprise-windows-start.service windows-vm/omarchy-enterprise-windows-stop.service
     install -Dm644 windows-vm/50-omarchy-enterprise-windows.rules "$pkgdir/usr/share/polkit-1/rules.d/50-omarchy-enterprise-windows.rules"
     install -Dm644 windows-vm/windows-vm.conf.example "$pkgdir/usr/share/$pkgname/windows-vm.conf.example"
     install -Dm644 windows-vm/omarchy-enterprise-windows.desktop "$pkgdir/usr/share/applications/omarchy-enterprise-windows.desktop"
     install -Dm644 docs/windows-vm.md "$pkgdir/usr/share/doc/$pkgname/windows-vm.md"
-    for guide in domain-administration.md sign-in-and-ssh.md proxy.md; do
+    install -Dm644 -t "$pkgdir/usr/lib/systemd/system" \
+        group-policy/omarchy-enterprise-gpupdate.service group-policy/omarchy-enterprise-gpupdate.timer
+    install -Dm644 group-policy/OmarchyEnterprise.admx "$pkgdir/usr/share/$pkgname/group-policy/OmarchyEnterprise.admx"
+    for language in en-US it-IT; do
+        install -Dm644 "group-policy/$language/OmarchyEnterprise.adml" \
+            "$pkgdir/usr/share/$pkgname/group-policy/$language/OmarchyEnterprise.adml"
+    done
+    for guide in domain-administration.md sign-in-and-ssh.md proxy.md configure-this-pc.md firewall.md group-policy.md laps.md; do
         install -Dm644 "docs/$guide" "$pkgdir/usr/share/doc/$pkgname/$guide"
         install -Dm644 "docs/it/$guide" "$pkgdir/usr/share/doc/$pkgname/it/$guide"
     done
@@ -122,6 +130,7 @@ package() {
     # Omarchy 4.6 login screen (greetd): user name and password, local or domain accounts
     install -Dm755 greeter/greeter "$pkgdir/usr/lib/omarchy-enterprise/greeter/greeter"
     install -Dm644 greeter/greeter.lua "$pkgdir/usr/lib/omarchy-enterprise/greeter/greeter.lua"
+    install -Dm755 greeter/close-remote-session "$pkgdir/usr/lib/omarchy-enterprise/greeter/close-remote-session"
     install -Dm644 greeter/ui/greeter.qml "$pkgdir/usr/lib/omarchy-enterprise/greeter/ui/greeter.qml"
     install -Dm644 -t "$pkgdir/usr/share/$pkgname/greeter" greeter/pam-ad greeter/pam-standard
     # Omarchy rewrites /etc/nsswitch.conf at every update: keep directory (SSSD) users

@@ -17,8 +17,9 @@ from pathlib import Path
 
 from . import enterprise_services as es
 from . import login_screen
-from . import proxy
+from . import firewall, group_policy, proxy
 from . import remote_shell
+from . import workstation_setup as ws
 
 RDP_BINARY = os.environ.get("OE_RDP_BINARY", "/usr/lib/oe-rdp/hypr-rdp")
 MAX_INPUT = 64 * 1024
@@ -76,8 +77,30 @@ def _ok(result):
     return result.returncode == 0
 
 
+def _seat_resolution(host):
+    try:
+        return es.rdp_parse(host.path(es.RDP_CONFIG).read_text(encoding="utf-8"))["seat_resolution"]
+    except Exception:  # noqa: BLE001 - missing or old file: the agent's default
+        return "client"
+
+
+def _restart_seat_agent(host):
+    """The seat agent's launcher reads seat_resolution when it starts: restart it in the user session at seat0."""
+    session = host.run("loginctl", "show-seat", "seat0", "-p", "ActiveSession", "--value").stdout.strip()
+    user = host.run("loginctl", "show-session", session, "-p", "Name", "--value").stdout.strip() if session else ""
+    uid = host.run("id", "-u", "--", user).stdout.strip() if user else ""
+    if not uid.isdigit():
+        return "workstation agent: no user signed in at the screen (applied at the next sign-in)"
+    result = host.run("runuser", "-u", user, "--", "env", f"XDG_RUNTIME_DIR=/run/user/{uid}",
+                      f"DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus",
+                      "systemctl", "--user", "try-restart", "oe-rdp-agent.service")
+    return f"workstation agent restarted for {user}" if _ok(result) else \
+        f"workstation agent of {user} not restarted (applied at the next sign-in)"
+
+
 def apply_rdp(host, document):
     doc = es.rdp_validate(document)
+    previous = _seat_resolution(host)
     _write(host, es.RDP_CONFIG, es.rdp_render(doc), 0o644)
     lines = [f"wrote {es.RDP_CONFIG}"]
     if doc["enabled_at_boot"]:
@@ -89,6 +112,8 @@ def apply_rdp(host, document):
         if not _ok(result):
             raise RuntimeError(f"{' '.join(step)} failed: {result.stderr.strip()}")
         lines.append(" ".join(step))
+    if doc["enabled_at_boot"] and doc["seat_resolution"] != previous:
+        lines.append(_restart_seat_agent(host))
     return lines
 
 
@@ -187,11 +212,29 @@ def add_parser(commands):
     ssh.add_argument("action", choices=("enable", "disable", "status"))
     ssh.add_argument("--group", action="append", default=[], help="AD group as SSSD names it (repeatable)")
     ssh.add_argument("--no-kerberos", action="store_true", help="passwords only, no Kerberos ticket (GSSAPI)")
+    wk = actions.add_parser("workstation", help="join the domain and configure this PC from a workstation profile")
+    wk.add_argument("action", choices=("export", "apply", "status"))
+    wk.add_argument("--profile", help="workstation profile (TOML) to apply")
+    wk.add_argument("--output", help="export: write the profile here (default: standard output)")
+    wk.add_argument("--account", default="", help="apply: account allowed to join computers (password on standard input)")
+    wk.add_argument("--computer", help="apply: NetBIOS name (default: this PC's host name)")
     px = actions.add_parser("proxy", help="HTTP proxy for every account (/etc/environment, kept through sudo)")
     px.add_argument("action", choices=("enable", "disable", "status"))
     px.add_argument("--host")
     px.add_argument("--port", default="3128")
     px.add_argument("--exception", action="append", default=[], help="address that bypasses the proxy (repeatable)")
+    fw = actions.add_parser("firewall", help="firewall (ufw): allow a service or port from an address, delete a rule")
+    fw.add_argument("action", choices=("allow", "delete", "enable", "disable", "status"))
+    fw.add_argument("--service", dest="service_name", choices=tuple(firewall.SERVICES), help="allow: rdp (3389/tcp) or ssh (22/tcp)")
+    fw.add_argument("--port", help="port or range (e.g. 8080 or 6000:6010)")
+    fw.add_argument("--proto", default="tcp", choices=firewall.PROTOCOLS)
+    fw.add_argument("--from", dest="source", default="any", help="address or network allowed (default any)")
+    fw.add_argument("--to", dest="destination", default="any", help="address of this PC (default any)")
+    fw.add_argument("--rule-action", default="allow", choices=firewall.ACTIONS, help="delete: action of the rule")
+    gp = actions.add_parser("group-policy", help="Group Policy: apply the Omarchy Enterprise settings of the domain's GPOs")
+    gp.add_argument("action", choices=("update", "status", "enable", "disable"))
+    gp.add_argument("--dry-run", action="store_true", help="update: show what would change, change nothing")
+    gp.add_argument("--laps-reset", action="store_true", help="update: change the LAPS password now")
     return parser
 
 
@@ -209,6 +252,23 @@ def main(args, host=None, stdin=None):
             return 0
         if args.service == "proxy" and args.action == "status":
             print(json.dumps(proxy.status(host), indent=2))
+            return 0
+        if args.service == "firewall" and args.action == "status":
+            print(json.dumps(firewall.status(host), indent=2))
+            return 0
+        if args.service == "group-policy" and args.action == "status":
+            print(json.dumps(group_policy.status(host), indent=2))
+            return 0
+        if args.service == "workstation" and args.action == "status":
+            wh = ws.Host(host.root)
+            if os.geteuid() == 0:
+                member, realm = ws.joined(wh)
+                trust = "verified" if member else "not verified"
+            else:
+                realm = ws.ini_sections(ws._read(wh, ws.SMB_CONF)).get("global", {}).get("realm", "").lower()
+                trust = "run as root to verify"
+            print(json.dumps({"realm": realm, "trust": trust, "computer": wh.hostname().split(".")[0].upper()},
+                             indent=2))
             return 0
         if os.geteuid() != 0 and host.root == Path("/"):
             print("services-apply must run as root (the Control Center uses pkexec)", file=sys.stderr)
@@ -238,6 +298,55 @@ def main(args, host=None, stdin=None):
                 else:
                     lines = proxy.disable(host, _write, _restore, _ok)
             except ValueError as error:
+                raise es.Invalid(str(error)) from error
+        elif args.service == "firewall":
+            try:
+                if args.action == "allow":
+                    lines = firewall.allow(host, _ok, service=args.service_name, port=args.port, proto=args.proto,
+                                           source=args.source, destination=args.destination)
+                elif args.action == "delete":
+                    lines = firewall.delete(host, _ok, action=args.rule_action, proto=args.proto, port=args.port,
+                                            source=args.source, destination=args.destination)
+                else:
+                    lines = firewall.turn(host, _ok, args.action == "enable")
+            except ValueError as error:
+                raise es.Invalid(str(error)) from error
+        elif args.service == "group-policy":
+            if args.action == "update":
+                try:
+                    lines, _state = group_policy.update(host, _write, _restore, _ok, dry_run=args.dry_run,
+                                                        laps_reset=getattr(args, "laps_reset", False))
+                except group_policy.Unavailable as error:
+                    print(f"Group Policy not applied: {error}", file=sys.stderr)
+                    return 2
+            else:
+                step = (("systemctl", "enable", "--now", group_policy.TIMER) if args.action == "enable"
+                        else ("systemctl", "disable", "--now", group_policy.TIMER))
+                result = host.run(*step)
+                if not _ok(result):
+                    raise RuntimeError(f"{' '.join(step)} failed: {result.stderr.strip()}")
+                lines = [" ".join(step)]
+        elif args.service == "workstation":
+            wh = ws.Host(host.root)
+            try:
+                if args.action == "export":
+                    text = ws.render(ws.export(wh))
+                    if args.output:
+                        target = Path(args.output)
+                        target.write_text(text, encoding="utf-8")
+                        os.chmod(target, 0o644)
+                        lines = [f"workstation profile written to {target}"]
+                    else:
+                        lines = [text.rstrip()]
+                else:
+                    if not args.profile:
+                        raise es.Invalid("--profile")
+                    profile = ws.parse(Path(args.profile).read_text(encoding="utf-8")[:ws.MAX_PROFILE + 1])
+                    password = (stdin or sys.stdin).readline(1024).rstrip("\n") if args.account else ""
+                    lines = ws.apply(wh, _write, _restore, _ok, profile, account=args.account,
+                                     password=password, computer=args.computer)
+                    password = ""
+            except ws.Invalid as error:
                 raise es.Invalid(str(error)) from error
         elif args.service == "thunderbird":
             ldap = _read_document(args.ldap) if args.ldap else None

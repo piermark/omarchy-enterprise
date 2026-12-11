@@ -4,7 +4,7 @@ The native desktop interface uses GTK4, Libadwaita and PyGObject. On an installe
 workstation, open **Omarchy Enterprise** from the desktop menu
 or use `omarchy-enterprise desktop` as a regular user.
 
-Version 1.0.0 was tested on Omarchy 4.6. Start with the overview to identify which
+Version 1.2.0 was tested on Omarchy 4.6.1. Start with the overview to identify which
 configuration needs attention.
 Use the Active Directory, File Servers, Printers and Windows pages to review
 or save drafts. Review Security and Recovery before approving a change.

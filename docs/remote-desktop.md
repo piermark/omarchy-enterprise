@@ -35,7 +35,7 @@ workstation joined to Active Directory, and sign in with a domain account — li
 ## Install and configure
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-1.0.0-1-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.2.0-1-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --mode workstation --sssd-gpo
 ```
 
@@ -49,10 +49,12 @@ rolled back if `sssctl config-check` fails).
 Users get the agent at their next graphical login. Afterwards manage everything from the
 **Omarchy Enterprise Control Center → Remote Desktop** (mode, groups, limits, sessions).
 
-With the Windows VM on this workstation (it publishes `127.0.0.1:3389`), make the service listen
-on the LAN address only: `oe-rdp-setup --bind 192.0.2.10:3389`, or `OE_RDP_BIND` in
-`/etc/oe-rdp/oe-rdp.env` and `systemctl restart oe-rdp`. The default `0.0.0.0:3389` also holds
-`127.0.0.1:3389`: the VM cannot start and the Control Center reports the conflict.
+`oe-rdp-setup` listens on the workstation's LAN address (the one its DNS name resolves to, else
+the one of the default route) and keeps the configured address when run again. To change it:
+`oe-rdp-setup --bind 192.0.2.10:3389`, or `OE_RDP_BIND` in `/etc/oe-rdp/oe-rdp.env` and
+`systemctl restart oe-rdp`. With a DHCP address, run it again if the address changes. Avoid
+`0.0.0.0:3389` with the Windows VM on this workstation: it also holds `127.0.0.1:3389`, the VM
+cannot start and the Control Center reports the conflict.
 
 Open the firewall only towards your client networks, for example:
 
@@ -68,8 +70,11 @@ On the Windows PC (domain-joined, signed in as a domain user):
 mstsc /v:ws01.example.com
 ```
 
-Use the **host name**, not the IP address: by IP Windows cannot use Kerberos and falls back to NTLM,
-which the service refuses. Sign in as `EXAMPLE\user` (or `user@example.com`).
+Sign in as `EXAMPLE\user` (or `user@example.com`). By **host name** Windows uses Kerberos. By **IP
+address** (`mstsc /v:192.0.2.10`) Windows cannot use Kerberos and sends NTLMv2: the service has a
+domain controller verify it through winbind (the computer account's secure channel), as a Windows
+domain member does, and never sees the password. NTLMv1 is never accepted. To allow connections by
+name only, set `allow_ip_logon = false` (Control Center: *Allow connections by IP address*).
 
 ## Settings (`/etc/oe-rdp/oe-rdp.toml`)
 
@@ -82,6 +87,7 @@ which the service refuses. Sign in as `EXAMPLE\user` (or `user@example.com`).
 | `disconnected_timeout_minutes` | `120` | multisession: log off remote desktops without a connection (0 = never) |
 | `idle_timeout_minutes` | `0` | disconnect a connection after this many minutes without keyboard or mouse input; the session stays (0 = never) |
 | `session_memory_max`, `session_tasks_max`, `session_cpu_quota` | `25%`, `4096`, `200%` | per remote session limits |
+| `seat_resolution` | `client` | session open at the screen: `client` = virtual output at the client's resolution, physical monitors off during the connection; `monitor` = the physical monitor's resolution |
 
 The file must belong to root and must not be writable by others. Command-line flags of
 `oe-rdp.service` take precedence.
@@ -95,6 +101,11 @@ sudo oe-rdp-sessions close user@example.com        # log off a remote desktop
 ```
 
 Seat (physical) sessions are never closed by these commands.
+
+Closing mstsc with the X only disconnects: a separate remote desktop keeps running (with its apps) until
+`disconnected_timeout_minutes` (Control Center → Remote Desktop → Disconnected timeout; 1 = closed about a
+minute after the window, 0 = never). If the same user signs in at the screen meanwhile, the remote desktop is
+logged off first, so the local desktop can start (the two cannot run at once for one account).
 
 ## How it works
 
@@ -123,7 +134,8 @@ hand-over. Typical cases:
 | Symptom | Cause |
 |---|---|
 | mstsc: "authentication error … oplock …" | mstsc's text for an NLA failure; read the service log |
-| `no live … TERMSRV` / Kerberos `InvalidToken` by IP | connected by IP address: use the host name |
+| `logons by IP address disabled` at service start | no `workgroup` in `/etc/samba/smb.conf`: connect by name, or start the service with `--netbios-domain` |
+| `the domain refused an NTLM logon` | wrong password, locked or disabled account (reason in the log) |
 | `remote session failed to start … 224 (PAM …)` | SSSD GPO access control refuses `oe-rdp`: run `oe-rdp-setup --sssd-gpo` or grant *Allow log on through Remote Desktop Services* in the GPO |
 | `account is not the owner of the Hyprland session` | workstation mode: only the signed-in user can connect |
 | `no RDP agent is running in the account's session` | the user is not signed in graphically, or the agent is stopped (`systemctl --user status oe-rdp-agent`) |
@@ -153,7 +165,8 @@ the previous system from the boot menu if an update breaks something.
 
 - A user with both a physical and a remote session shares one systemd user manager; with
   *one session per user* (default) this does not happen.
-- Audio, drive, printer and smart-card redirection are not available.
+- Sound plays on the client (*Play on this computer*) and files can be copied and pasted in both
+  directions; drive, printer and smart-card redirection are not available.
 - Remote sessions use a patched libaquamarine (`/usr/lib/oe-rdp/aquamarine`, loaded only by them).
 
 ## Licenses

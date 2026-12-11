@@ -138,8 +138,10 @@ def rdp_status(*, sessions=False):
         return 1
     live = services_apply.status(services_apply.Host())
     print(f"Remote Desktop service (oe-rdp): {live['active']}, start at boot: {live['enabled']}")
-    print("Authentication: Kerberos (NLA) with the domain computer account; NTLM refused")
     document = live.get("document")
+    by_ip = document.get("allow_ip_logon", True) if document else True
+    print("Authentication: Kerberos (NLA) with the domain computer account"
+          + ("; by IP address NTLMv2 verified by the domain" if by_ip else "; connections by IP address refused"))
     if document:
         mode = "multisession (like Windows Server RDS)" if document["session_mode"] == "multisession" \
             else "workstation (like Windows 11 Pro)"
@@ -275,6 +277,26 @@ def parser():
     commands = result.add_subparsers(dest="command", required=True)
     deployment.add_parser(commands)
     services_apply.add_parser(commands)
+    gpupdate = commands.add_parser("gpupdate", help="apply Group Policy now (Omarchy Enterprise settings)")
+    gpupdate.add_argument("--dry-run", action="store_true", help="show what would change, change nothing")
+    gpupdate.add_argument("--laps-reset", action="store_true", help="change the LAPS password of the local administrator now")
+    commands.add_parser("gpresult", help="Group Policy applied to this PC")
+    winapp = commands.add_parser("winapp", help="programs of the Windows VM as Omarchy apps (RemoteApp)")
+    winapp_actions = winapp.add_subparsers(dest="winapp_action", required=True)
+    winapp_actions.add_parser("list", help="the Windows apps in this user's menu")
+    winapp_add = winapp_actions.add_parser("add", help="add a program of the Windows VM to the menu")
+    winapp_add.add_argument("name")
+    winapp_add.add_argument("program", help=r"path in Windows, e.g. C:\Program Files\App\app.exe")
+    winapp_actions.add_parser("remove", help="remove an app from the menu").add_argument("id")
+    winapp_actions.add_parser("run", help="open an app").add_argument("id")
+    winapp_actions.add_parser("presets", help="ready-made programs and the registry lines for the VM")
+    winapp_actions.add_parser("scan", help="list the programs of the VM's Start menu (starts the VM if needed)")
+    work = commands.add_parser("workstation", help="join the domain and configure this PC like a reference workstation")
+    work.add_argument("action", choices=("export", "apply", "status"))
+    work.add_argument("--profile", help="workstation profile (TOML) to apply")
+    work.add_argument("--output", help="export: write the profile here (default: standard output)")
+    work.add_argument("--account", default="", help="apply: account allowed to join computers (password asked, or on standard input)")
+    work.add_argument("--computer", help="apply: NetBIOS name (default: this PC's host name)")
     install = commands.add_parser("install")
     install.add_argument("--profile", choices=profiles.PROFILES)
     install.add_argument("--domain")
@@ -529,6 +551,45 @@ def main():
     args = parser().parse_args()
     if args.command == "services-apply":
         return services_apply.main(args)
+    if args.command == "gpupdate":
+        args.service, args.action = "group-policy", "update"
+        return services_apply.main(args)
+    if args.command == "winapp":
+        from . import windows_apps
+        try:
+            if args.winapp_action == "list":
+                for app in windows_apps.load():
+                    print(f"{app['id']}\t{app['name']}\t{app['program']}")
+            elif args.winapp_action == "add":
+                app = windows_apps.add_vm(args.name, args.program)
+                print(f"added {app['name']} ({app['id']}) to the menu")
+            elif args.winapp_action == "remove":
+                print(f"removed {windows_apps.remove(args.id)['name']}")
+            elif args.winapp_action == "run":
+                windows_apps.run(args.id)
+            elif args.winapp_action == "scan":
+                for app in windows_apps.scan():
+                    print(f"{app['name']}\t{app['program']}")
+            else:
+                for name, program in windows_apps.VM_PRESETS:
+                    print(f"{name}\t{program}")
+                print("\nRun once in the VM (administrator command prompt):\n" + windows_apps.VM_REGISTRY)
+        except (ValueError, RuntimeError, OSError) as error:
+            print(f"omarchy-enterprise winapp: {error}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "gpresult":
+        from . import group_policy
+        print(group_policy.report(group_policy.read_state(services_apply.Host())))
+        return 0
+    if args.command == "workstation":
+        args.service = "workstation"
+        stdin = None
+        if args.action == "apply" and args.account and sys.stdin.isatty():
+            import getpass
+            import io
+            stdin = io.StringIO(getpass.getpass(f"Password of {args.account}: ") + "\n")
+        return services_apply.main(args, stdin=stdin)
     if args.command == "deploy":
         try:
             return deployment.execute(args)

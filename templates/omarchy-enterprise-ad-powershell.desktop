@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=PowerShell
+Name[it]=PowerShell
+Comment=Run PowerShell commands and scripts on Windows servers and PCs of the domain
+Comment[it]=Esegui comandi e script PowerShell sui server e PC Windows del dominio
+TryExec=/usr/bin/omarchy-enterprise-ad
+Exec=/usr/bin/omarchy-enterprise-ad --page powershell
+Icon=utilities-terminal
+Terminal=false
+StartupWMClass=org.omarchy.Enterprise.ADAdmin
+Categories=System;Network;
+Keywords=Active Directory;RSAT;PowerShell;WinRM;

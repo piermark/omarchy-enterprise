@@ -1,7 +1,7 @@
 # Installazione e verifica
 
 Il sistema supportato è Omarchy 4.6 o 4.5 (basato su Arch Linux) su
-x86_64. La versione 1.0.0 è stata provata su Omarchy 4.6 (Hyprland 0.57). Le funzionalità sono state provate durante lo sviluppo su una
+x86_64. La versione 1.2.0 è stata provata su Omarchy 4.6.1 (Hyprland 0.57). Le funzionalità sono state provate durante lo sviluppo su una
 workstation Omarchy fisica di riferimento e il pacchetto firmato è stato
 installato dal repository pacman firmato in un ambiente Arch pulito; il
 collaudo su un'installazione pulita di Omarchy è ancora da completare (vedere

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>Omarchy Enterprise</displayName>
+  <description>Omarchy Enterprise</description>
+  <resources>
+    <stringTable>
+      <string id="OmarchyEnterprise">Omarchy Enterprise</string>
+      <string id="SUPPORTED_OmarchyEnterprise20">Omarchy Enterprise 2.0 or later (Omarchy Linux PCs)</string>
+      <string id="RemoteDesktop">Remote Desktop</string>
+      <string id="RemoteDesktop_Help">Windows Remote Desktop (mstsc) to the Omarchy PC with domain accounts.
+
+Enabled: the oe-rdp service is turned on with these settings. Allowed groups are AD groups (e.g. Domain Users); a name without @ is in the PC's domain. Separate desktops: each user gets a desktop of their own (multisession); otherwise users connect to the desktop open at the PC.
+
+Disabled: Remote Desktop is turned off.
+
+Not configured: the PC keeps its own settings (Control Center).</string>
+      <string id="SSH">SSH for domain accounts</string>
+      <string id="SSH_Help">Enabled: domain accounts in the listed groups may sign in over SSH with their password or a Kerberos ticket. Local accounts are not affected.
+
+Disabled: SSH is for local accounts only.
+
+Not configured: the PC keeps its own settings.</string>
+      <string id="Proxy">Proxy server</string>
+      <string id="Proxy_Help">Enabled: browsers, updates and command-line tools of every account use this HTTP proxy, from the next sign-in. Keep the domain (.example.com) and the internal networks in the exceptions.
+
+Disabled: no proxy.
+
+Not configured: the PC keeps its own settings.</string>
+      <string id="Firewall">Firewall: networks allowed to use Remote Desktop</string>
+      <string id="Firewall_Help">Enabled: the firewall (ufw) of the Omarchy PC lets these addresses or networks (e.g. 192.0.2.0/24) reach Remote Desktop (3389/tcp). Rules created by an earlier version of this policy and no longer listed are removed.
+
+Disabled or Not configured: the rules created by this policy are removed; other rules are not touched.</string>
+      <string id="Administrators">Administrators of the PC</string>
+      <string id="Administrators_Help">Members of these AD groups (e.g. Domain Admins) administer the Omarchy PC: sudo and administrator prompts with their own password. The list replaces the PC's administrator groups; local members of wheel keep their rights.</string>
+      <string id="LoginScreen">Use the Enterprise login screen</string>
+      <string id="LoginScreen_Help">Enabled: the Enterprise login screen (domain and local accounts) is used from the next restart.
+
+Disabled: the PC goes back to SDDM.
+
+Not configured: the PC keeps its own setting.</string>
+      <string id="Groups">AD groups</string>
+      <string id="AllowedGroups">Allowed AD groups</string>
+      <string id="Multisession">A separate desktop for each user (multisession)</string>
+      <string id="MaxSessions">Maximum number of sessions</string>
+      <string id="DisconnectedTimeoutMinutes">End disconnected sessions after (minutes, 0 = never)</string>
+      <string id="IdleTimeoutMinutes">Disconnect idle sessions after (minutes, 0 = never)</string>
+      <string id="AllowIpLogon">Allow connections by IP address (NTLMv2 verified by the domain)</string>
+      <string id="Kerberos">Accept Kerberos tickets</string>
+      <string id="Host">Proxy host</string>
+      <string id="Port">Port</string>
+      <string id="Exceptions">Exceptions (addresses reached directly)</string>
+      <string id="RemoteDesktopFrom">Addresses or networks</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="RemoteDesktop">
+        <listBox refId="AllowedGroups">Allowed AD groups</listBox>
+        <checkBox refId="Multisession" defaultChecked="true">A separate desktop for each user (multisession)</checkBox>
+        <decimalTextBox refId="MaxSessions" defaultValue="10">Maximum number of sessions</decimalTextBox>
+        <decimalTextBox refId="DisconnectedTimeoutMinutes" defaultValue="120">End disconnected sessions after (minutes, 0 = never)</decimalTextBox>
+        <decimalTextBox refId="IdleTimeoutMinutes" defaultValue="0">Disconnect idle sessions after (minutes, 0 = never)</decimalTextBox>
+        <checkBox refId="AllowIpLogon" defaultChecked="true">Allow connections by IP address (NTLMv2 verified by the domain)</checkBox>
+      </presentation>
+      <presentation id="SSH">
+        <listBox refId="Groups">AD groups</listBox>
+        <checkBox refId="Kerberos" defaultChecked="true">Accept Kerberos tickets</checkBox>
+      </presentation>
+      <presentation id="Proxy">
+        <textBox refId="Host"><label>Proxy host</label></textBox>
+        <decimalTextBox refId="Port" defaultValue="3128">Port</decimalTextBox>
+        <listBox refId="Exceptions">Exceptions (addresses reached directly)</listBox>
+      </presentation>
+      <presentation id="Firewall">
+        <listBox refId="RemoteDesktopFrom">Addresses or networks</listBox>
+      </presentation>
+      <presentation id="Administrators">
+        <listBox refId="Groups">AD groups</listBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

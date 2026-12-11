@@ -1902,8 +1902,8 @@ msgstr "Privacy della console"
 msgid "Remote Desktop compatibility"
 msgstr "Compatibilità del Desktop remoto"
 
-msgid "After Omarchy, Hyprland or aquamarine updates, multisession remote desktops need the remote-session patch rebuilt for the new version. Workstation mode is not affected."
-msgstr "Dopo gli aggiornamenti di Omarchy, Hyprland o aquamarine, i desktop remoti della multisessione richiedono la patch ricompilata per la nuova versione. La modalità postazione non ne è influenzata."
+msgid "After Omarchy, Hyprland or aquamarine updates, multisession remote desktops need the remote-session patch rebuilt for the new version. Workstation mode is not affected. After each of these updates a short test remote session is started to check them."
+msgstr "Dopo gli aggiornamenti di Omarchy, Hyprland o aquamarine, i desktop remoti della multisessione richiedono la patch ricompilata per la nuova versione. La modalità postazione non ne è influenzata. Dopo ognuno di questi aggiornamenti viene avviata una breve sessione remota di prova per verificarli."
 
 msgid "Compatible"
 msgstr "Compatibile"
@@ -4341,3 +4341,813 @@ msgstr "Conflitto: il servizio ascolta su tutti gli indirizzi e occupa la porta 
 
 msgid "Conflict: the Remote Desktop service listens on every address and holds this port; set OE_RDP_BIND in /etc/oe-rdp/oe-rdp.env to the LAN address"
 msgstr "Conflitto: il Desktop remoto ascolta su tutti gli indirizzi e occupa questa porta; imposta OE_RDP_BIND in /etc/oe-rdp/oe-rdp.env sull'indirizzo della LAN"
+
+msgid "Remote desktops do not start"
+msgstr "I desktop remoti non si avviano"
+
+msgid "Passed"
+msgstr "Superato"
+
+msgid "Not run yet"
+msgstr "Mai eseguito"
+
+msgid "Remote session self-test"
+msgstr "Autoverifica della sessione remota"
+
+msgid "Test a remote session"
+msgstr "Prova una sessione remota"
+
+msgid "Windows clients connect with mstsc to this workstation's name (Kerberos, NLA) or to its IP address (NTLMv2 verified by the domain, as on Windows). The computer account of the domain authenticates the service."
+msgstr "I client Windows si collegano con mstsc al nome di questa postazione (Kerberos, NLA) o al suo indirizzo IP (NTLMv2 verificato dal dominio, come in Windows). Il servizio è autenticato dall'account computer del dominio."
+
+msgid "Allow connections by IP address"
+msgstr "Consenti connessioni per indirizzo IP"
+
+msgid "mstsc then uses NTLMv2, verified by a domain controller; NTLMv1 is never accepted"
+msgstr "mstsc usa allora NTLMv2, verificato da un controller di dominio; NTLMv1 non è mai accettato"
+
+msgid "A separate desktop for each user (multisession)"
+msgstr "Un desktop separato per ogni utente (multisessione)"
+
+msgid "AD groups (comma-separated)"
+msgstr "Gruppi AD (separati da virgola)"
+
+msgid "AD groups (comma-separated, e.g. domain admins)"
+msgstr "Gruppi AD (separati da virgola, es. domain admins)"
+
+msgid "Account (e.g. admin.user)"
+msgstr "Account (es. admin.utente)"
+
+msgid "Administrators"
+msgstr "Amministratori"
+
+msgid "Administrators of this PC"
+msgstr "Amministratori di questo PC"
+
+msgid "Allow sign-in without the domain (cached credentials)"
+msgstr "Consenti l'accesso senza il dominio (credenziali memorizzate)"
+
+msgid "Already configured for {domain}: the join is skipped if its trust verifies."
+msgstr "Già configurato per {domain}: l'unione viene saltata se la relazione di trust è verificata."
+
+msgid "An account allowed to join computers. The password is used once for a Kerberos ticket and is not saved. Leave it empty if this PC is already in the domain."
+msgstr "Un account autorizzato a unire computer al dominio. La password serve una sola volta per un ticket Kerberos e non viene salvata. Lascia vuoto se questo PC è già nel dominio."
+
+msgid "Back"
+msgstr "Indietro"
+
+msgid "Configure"
+msgstr "Configura"
+
+msgid "Configure this PC"
+msgstr "Configura questo PC"
+
+msgid "Configure this PC?"
+msgstr "Configurare questo PC?"
+
+msgid "Domain"
+msgstr "Dominio"
+
+msgid "Domain (e.g. example.com)"
+msgstr "Dominio (es. example.com)"
+
+msgid "Domain files, administrators and the chosen services are written (each with a backup). Administrator authorization is required."
+msgstr "Vengono scritti i file del dominio, gli amministratori e i servizi scelti (ognuno con una copia di backup). Serve l'autorizzazione di un amministratore."
+
+msgid "Export this workstation's profile…"
+msgstr "Esporta il profilo di questa postazione…"
+
+msgid "Import a workstation profile"
+msgstr "Importa un profilo di postazione"
+
+msgid "Import a workstation profile…"
+msgstr "Importa un profilo di postazione…"
+
+msgid "Join the domain"
+msgstr "Unione al dominio"
+
+msgid "Join the domain and apply the settings of a reference workstation."
+msgstr "Unisci al dominio e applica le impostazioni di una postazione di riferimento."
+
+msgid "Joins this PC to the Active Directory domain and applies the settings of your reference workstation: administrators, login screen, Remote Desktop, SSH and proxy. Start from a file exported on the reference workstation, or fill in the steps."
+msgstr "Unisce questo PC al dominio Active Directory e applica le impostazioni della postazione di riferimento: amministratori, schermata di accesso, Desktop remoto, SSH e proxy. Parti da un file esportato sulla postazione di riferimento, oppure compila i passi."
+
+msgid "Laptops away from the office; off on the reference workstation by default."
+msgstr "Per i portatili fuori ufficio; disattivato per impostazione predefinita."
+
+msgid "Local accounts keep SSH. Domain accounts only from these groups."
+msgstr "Gli account locali mantengono SSH. Gli account di dominio solo se appartengono a questi gruppi."
+
+msgid "Members of these AD groups use sudo and administrator prompts with their own password. Who may sign in is decided by Group Policy in the domain (\"Allow log on locally\")."
+msgstr "I membri di questi gruppi AD usano sudo e le richieste da amministratore con la propria password. Chi può accedere lo decidono i Criteri di gruppo del dominio (\"Consenti accesso locale\")."
+
+msgid "NetBIOS domain name (e.g. EXAMPLE)"
+msgstr "Nome NetBIOS del dominio (es. EXAMPLE)"
+
+msgid "Next"
+msgstr "Avanti"
+
+msgid "Not a valid workstation profile: "
+msgstr "Profilo di postazione non valido: "
+
+msgid "Not completed"
+msgstr "Non completato"
+
+msgid "Not exported"
+msgstr "Non esportato"
+
+msgid "Not in a domain"
+msgstr "Non è in un dominio"
+
+msgid "Optional. Keep the domain and internal networks in the exceptions."
+msgstr "Facoltativo. Lascia il dominio e le reti interne nelle eccezioni."
+
+msgid "Organizational unit for the computer (e.g. Workstations/Omarchy, optional)"
+msgstr "Unità organizzativa del computer (es. Workstations/Omarchy, facoltativa)"
+
+msgid "Preferred domain controllers (comma-separated, optional)"
+msgstr "Controller di dominio preferiti (separati da virgola, facoltativi)"
+
+msgid "Profile exported"
+msgstr "Profilo esportato"
+
+msgid "Read the report: files changed before the failure keep a backup."
+msgstr "Leggi il rapporto: i file modificati prima dell'errore hanno una copia di backup."
+
+msgid "Restart the PC to use the login screen."
+msgstr "Riavvia il PC per usare la schermata di accesso."
+
+msgid "Saved in {path}. Copy it to the new PC and import it in Configure this PC."
+msgstr "Salvato in {path}. Copialo sul nuovo PC e importalo in Configura questo PC."
+
+msgid "Step {current} of {total}"
+msgstr "Passo {current} di {total}"
+
+msgid "Summary"
+msgstr "Riepilogo"
+
+msgid "The Enterprise login screen signs in domain and local accounts, with Omarchy's look. It takes effect at the next restart."
+msgstr "La schermata di accesso Enterprise fa entrare account di dominio e locali, con la grafica di Omarchy. Si attiva al prossimo riavvio."
+
+msgid "The domain controllers are found in DNS; list them only to prefer some of them."
+msgstr "I controller di dominio vengono trovati nel DNS; elencali solo se vuoi preferirne alcuni."
+
+msgid "This PC"
+msgstr "Questo PC"
+
+msgid "This PC is configured"
+msgstr "Questo PC è configurato"
+
+msgid "This PC must be in a domain."
+msgstr "Questo PC deve essere in un dominio."
+
+msgid "Turn on Remote Desktop"
+msgstr "Attiva Desktop remoto"
+
+msgid "Turn on SSH for domain accounts"
+msgstr "Attiva SSH per gli account di dominio"
+
+msgid "Use a proxy server"
+msgstr "Usa un server proxy"
+
+msgid "Windows Remote Desktop (mstsc) to this PC with domain accounts."
+msgstr "Desktop remoto di Windows (mstsc) verso questo PC con account di dominio."
+
+msgid "Workstation profile (*.toml)"
+msgstr "Profilo di postazione (*.toml)"
+
+msgid "off"
+msgstr "disattivato"
+
+msgid "on"
+msgstr "attivo"
+
+msgid "Add this rule?"
+msgstr "Aggiungere questa regola?"
+
+msgid "Administrator authorization is required."
+msgstr "Serve l'autorizzazione di un amministratore."
+
+msgid "Allow access"
+msgstr "Consenti l'accesso"
+
+msgid "Delete the rule"
+msgstr "Elimina la regola"
+
+msgid "Delete this rule?"
+msgstr "Eliminare questa regola?"
+
+msgid "Every computer that can reach this PC is allowed."
+msgstr "Viene consentito a ogni computer che raggiunge questo PC."
+
+msgid "Every service of this PC becomes reachable from the network."
+msgstr "Tutti i servizi di questo PC diventano raggiungibili dalla rete."
+
+msgid "Firewall"
+msgstr "Firewall"
+
+msgid "Firewall (ufw)"
+msgstr "Firewall (ufw)"
+
+msgid "From: address or network (e.g. 192.0.2.0/24; empty = any)"
+msgstr "Da: indirizzo o rete (es. 192.0.2.0/24; vuoto = qualsiasi)"
+
+msgid "If you are connected through this service you may be cut off."
+msgstr "Se sei collegato tramite questo servizio la connessione può cadere."
+
+msgid "Incoming connections that do not match a rule are blocked."
+msgstr "Le connessioni in entrata che non corrispondono a una regola vengono bloccate."
+
+msgid "Lets one computer or network reach a service of this PC. Leave \"To\" empty for every address of this PC."
+msgstr "Permette a un computer o a una rete di raggiungere un servizio di questo PC. Lascia vuoto \"A\" per tutti gli indirizzi di questo PC."
+
+msgid "Not editable here"
+msgstr "Non modificabile da qui"
+
+msgid "Only the rules above stay reachable: check that SSH or Remote Desktop are listed if you use them."
+msgstr "Restano raggiungibili solo le regole qui sopra: controlla che ci siano SSH o Desktop remoto se li usi."
+
+msgid "Other incoming connections"
+msgstr "Altre connessioni in entrata"
+
+msgid "Other port"
+msgstr "Altra porta"
+
+msgid "Port or range (e.g. 8080 or 6000:6010)"
+msgstr "Porta o intervallo (es. 8080 o 6000:6010)"
+
+msgid "Protocol"
+msgstr "Protocollo"
+
+msgid "Remote Desktop (3389/tcp)"
+msgstr "Desktop remoto (3389/tcp)"
+
+msgid "Rules"
+msgstr "Regole"
+
+msgid "SSH (22/tcp)"
+msgstr "SSH (22/tcp)"
+
+msgid "Service"
+msgstr "Servizio"
+
+msgid "To: address of this PC (optional)"
+msgstr "A: indirizzo di questo PC (facoltativo)"
+
+msgid "Turn off the firewall"
+msgstr "Disattiva il firewall"
+
+msgid "Turn off the firewall?"
+msgstr "Disattivare il firewall?"
+
+msgid "Turn on"
+msgstr "Attiva"
+
+msgid "Turn on the firewall"
+msgstr "Attiva il firewall"
+
+msgid "Turn on the firewall?"
+msgstr "Attivare il firewall?"
+
+msgid "Which computers may reach Remote Desktop, SSH and other services of this PC."
+msgstr "Quali computer possono raggiungere Desktop remoto, SSH e gli altri servizi di questo PC."
+
+msgid "Allowed"
+msgstr "Consentite"
+
+msgid "any"
+msgstr "qualsiasi"
+
+msgid "from {source} to {destination}"
+msgstr "da {source} a {destination}"
+
+msgid "Refused"
+msgstr "Rifiutate"
+
+msgid "Blocked without reply"
+msgstr "Bloccate senza risposta"
+
+msgid "ufw is not installed: install it with `sudo pacman -S ufw`."
+msgstr "ufw non è installato: installalo con `sudo pacman -S ufw`."
+
+msgid "Administrative template"
+msgstr "Modello amministrativo"
+
+msgid "Applied Group Policy Objects"
+msgstr "Oggetti Criteri di gruppo applicati"
+
+msgid "Areas not listed keep the settings made on this PC."
+msgstr "Le aree non elencate mantengono le impostazioni fatte su questo PC."
+
+msgid "Automatic refresh (every 90 minutes)"
+msgstr "Aggiornamento automatico (ogni 90 minuti)"
+
+msgid "Central Store"
+msgstr "Archivio centrale"
+
+msgid "Configured areas"
+msgstr "Aree configurate"
+
+msgid "Copy OmarchyEnterprise.admx to the domain's Central Store and the .adml files to its en-US and it-IT folders; the settings appear in the Group Policy editor under Computer Configuration > Administrative Templates > Omarchy Enterprise."
+msgstr "Copia OmarchyEnterprise.admx nell'archivio centrale del dominio e i file .adml nelle sue cartelle en-US e it-IT; le impostazioni compaiono nell'editor Criteri di gruppo in Configurazione computer > Modelli amministrativi > Omarchy Enterprise."
+
+msgid "Group Policy Objects"
+msgstr "Oggetti Criteri di gruppo"
+
+msgid "Group Policy applied"
+msgstr "Criteri di gruppo applicati"
+
+msgid "Last refresh"
+msgstr "Ultimo aggiornamento"
+
+msgid "Never"
+msgstr "Mai"
+
+msgid "None yet"
+msgstr "Ancora nessuno"
+
+msgid "Press Refresh now."
+msgstr "Premi Aggiorna ora."
+
+msgid "Refresh now (gpupdate)"
+msgstr "Aggiorna ora (gpupdate)"
+
+msgid "Settings from Group Policy"
+msgstr "Impostazioni dai Criteri di gruppo"
+
+msgid "Settings of this PC from the domain's Group Policy Objects (gpupdate, gpresult)."
+msgstr "Impostazioni di questo PC dagli oggetti Criteri di gruppo del dominio (gpupdate, gpresult)."
+
+msgid "Simulate"
+msgstr "Simula"
+
+msgid "Templates on this PC"
+msgstr "Modelli su questo PC"
+
+msgid "The GPOs linked to this computer's site, domain and OUs, in order of application: a later one wins."
+msgstr "Gli oggetti Criteri di gruppo collegati al sito, al dominio e alle UO di questo computer, in ordine di applicazione: vince l'ultimo."
+
+msgid "Turn off automatic refresh"
+msgstr "Disattiva l'aggiornamento automatico"
+
+msgid "Turn on automatic refresh"
+msgstr "Attiva l'aggiornamento automatico"
+
+msgid "What would change"
+msgstr "Cosa cambierebbe"
+
+msgid "{count} Omarchy Enterprise settings"
+msgstr "{count} impostazioni Omarchy Enterprise"
+
+msgid "A new password is stored in Active Directory, then set on this PC. Administrator authorization is required."
+msgstr "Una nuova password viene salvata in Active Directory e poi impostata su questo PC. Serve l'autorizzazione di un amministratore."
+
+msgid "Account"
+msgstr "Account"
+
+msgid "Change the LAPS password now?"
+msgstr "Cambiare ora la password LAPS?"
+
+msgid "Change the password now"
+msgstr "Cambia la password ora"
+
+msgid "LAPS"
+msgstr "LAPS"
+
+msgid "LAPS: local administrator password in Active Directory"
+msgstr "LAPS: password dell'amministratore locale in Active Directory"
+
+msgid "Not enabled by Group Policy"
+msgstr "Non attivato dai Criteri di gruppo"
+
+msgid "The domain's LAPS policy rotates the password of the local administrator account and keeps it in Active Directory (ms-Mcs-AdmPwd), readable with the usual LAPS tools by whoever the domain allows."
+msgstr "Il criterio LAPS del dominio cambia periodicamente la password dell'account amministratore locale e la conserva in Active Directory (ms-Mcs-AdmPwd), leggibile con i soliti strumenti LAPS da chi è autorizzato dal dominio."
+
+msgid "Valid until"
+msgstr "Valida fino al"
+
+msgid "Waiting for the domain's permission"
+msgstr "In attesa del permesso del dominio"
+
+msgid "This computer may not write its LAPS password yet: move it to an OU where Set-AdmPwdComputerSelfPermission was run. The password was not changed."
+msgstr "Questo computer non può ancora scrivere la propria password LAPS: spostalo in un'UO dove è stato eseguito Set-AdmPwdComputerSelfPermission. La password non è stata cambiata."
+
+msgid "%(n)d users will be created in %(where)s."
+msgstr "%(n)d utenti verranno creati in %(where)s."
+
+msgid "%(ok)d done, %(failed)d failed"
+msgstr "%(ok)d eseguiti, %(failed)d non riusciti"
+
+msgid "%d objects"
+msgstr "%d oggetti"
+
+msgid "%d objects selected"
+msgstr "%d oggetti selezionati"
+
+msgid "%s appears twice"
+msgstr "%s compare due volte"
+
+msgid "1 object"
+msgstr "1 oggetto"
+
+msgid "1 object selected"
+msgstr "1 oggetto selezionato"
+
+msgid "Account: %s"
+msgstr "Account: %s"
+
+msgid "Actions on the selection"
+msgstr "Azioni sulla selezione"
+
+msgid "Add %s to a group"
+msgstr "Aggiungi %s a un gruppo"
+
+msgid "Add to group…"
+msgstr "Aggiungi a un gruppo…"
+
+msgid "Apply to %s?"
+msgstr "Applicare a %s?"
+
+msgid "Ask the computer for a new password at its next refresh"
+msgstr "Chiedi al computer una nuova password al prossimo aggiornamento"
+
+msgid "At most %d users per file"
+msgstr "Al massimo %d utenti per file"
+
+msgid "Changes made from this console by this account (no values, no passwords): %s"
+msgstr "Modifiche fatte da questa console con questo account (nessun valore, nessuna password): %s"
+
+msgid "Expires: %s"
+msgstr "Scade: %s"
+
+msgid "Export the list to CSV"
+msgstr "Esporta l'elenco in CSV"
+
+msgid "Export the list to CSV…"
+msgstr "Esporta l'elenco in CSV…"
+
+msgid "Exported %d objects"
+msgstr "Esportati %d oggetti"
+
+msgid "Import users"
+msgstr "Importa utenti"
+
+msgid "Import users from CSV"
+msgstr "Importa utenti da CSV"
+
+msgid "Import users from CSV…"
+msgstr "Importa utenti da CSV…"
+
+msgid "LAPS exists for computers only"
+msgstr "LAPS esiste solo per i computer"
+
+msgid "LAPS password of %s"
+msgstr "Password LAPS di %s"
+
+msgid "LAPS password…"
+msgstr "Password LAPS…"
+
+msgid "More"
+msgstr "Altro"
+
+msgid "No LAPS password for this computer: LAPS is not enabled for it, or it has not stored a password yet."
+msgstr "Nessuna password LAPS per questo computer: LAPS non è attivo per lui, oppure non ha ancora salvato una password."
+
+msgid "No changes made from this console yet"
+msgstr "Nessuna modifica fatta finora da questa console"
+
+msgid "No users in the file"
+msgstr "Nessun utente nel file"
+
+msgid "Operations log"
+msgstr "Registro delle operazioni"
+
+msgid "Remove %s from a group"
+msgstr "Togli %s da un gruppo"
+
+msgid "Remove from group…"
+msgstr "Togli da un gruppo…"
+
+msgid "Save a CSV template"
+msgstr "Salva un modello CSV"
+
+msgid "Save a CSV template…"
+msgstr "Salva un modello CSV…"
+
+msgid "Select all"
+msgstr "Seleziona tutti"
+
+msgid "Select at least one object"
+msgstr "Seleziona almeno un oggetto"
+
+msgid "Select several objects"
+msgstr "Seleziona più oggetti"
+
+msgid "Skipped:"
+msgstr "Saltati:"
+
+msgid "Template saved"
+msgstr "Modello salvato"
+
+msgid "The CSV file needs an “account” column (see the template)"
+msgstr "Il file CSV deve avere una colonna “account” (vedi il modello)"
+
+msgid "The computer will change its password at the next refresh"
+msgstr "Il computer cambierà la password al prossimo aggiornamento"
+
+msgid "The list is empty"
+msgstr "L'elenco è vuoto"
+
+msgid "The password is encrypted (Windows LAPS): read it with Get-LapsADPassword on Windows."
+msgstr "La password è cifrata (Windows LAPS): leggila con Get-LapsADPassword da Windows."
+
+msgid "The password is shown in the field below; it is not written anywhere."
+msgstr "La password è nel campo qui sotto; non viene scritta da nessuna parte."
+
+msgid "These objects will be deleted from Active Directory: %s. This cannot be undone from here."
+msgstr "Questi oggetti verranno eliminati da Active Directory: %s. Da qui non si può annullare."
+
+msgid "This account may not read the password (it is protected by the domain's permissions)."
+msgstr "Questo account non può leggere la password (è protetta dai permessi del dominio)."
+
+msgid "Unknown operation"
+msgstr "Operazione sconosciuta"
+
+msgid "done"
+msgstr "eseguito"
+
+msgid "groups not found: %s"
+msgstr "gruppi non trovati: %s"
+
+msgid "ignored columns: %s"
+msgstr "colonne ignorate: %s"
+
+msgid "line"
+msgstr "riga"
+
+msgid "no password in the file: created disabled, reset the password to enable it"
+msgstr "nessuna password nel file: creato disattivato, reimposta la password per attivarlo"
+
+msgid "no password: created disabled"
+msgstr "senza password: creato disattivato"
+
+msgid "not possible for this kind of object"
+msgstr "non possibile per questo tipo di oggetto"
+
+msgid "the account is empty"
+msgstr "l'account è vuoto"
+
+msgid "a group cannot be a member of itself"
+msgstr "un gruppo non può essere membro di sé stesso"
+
+msgid "Accounts inactive for 90 days"
+msgstr "Account inattivi da 90 giorni"
+
+msgid "Choose the computer to run on"
+msgstr "Scegli il computer su cui eseguire"
+
+msgid "Clear the output"
+msgstr "Pulisci l'output"
+
+msgid "Computers by operating system"
+msgstr "Computer per sistema operativo"
+
+msgid "DHCP scopes"
+msgstr "Ambiti DHCP"
+
+msgid "Domain controller health (dcdiag)"
+msgstr "Stato dei domain controller (dcdiag)"
+
+msgid "Domain controllers"
+msgstr "Domain controller"
+
+msgid "FSMO role holders"
+msgstr "Detentori dei ruoli FSMO"
+
+msgid "Files"
+msgstr "File"
+
+msgid "Free disk space"
+msgstr "Spazio libero su disco"
+
+msgid "Group Policy objects"
+msgstr "Oggetti Criteri di gruppo"
+
+msgid "Last restart"
+msgstr "Ultimo riavvio"
+
+msgid "Locked-out accounts"
+msgstr "Account bloccati"
+
+msgid "No Windows computer found in Active Directory"
+msgstr "Nessun computer Windows trovato in Active Directory"
+
+msgid "Open a script (.ps1)"
+msgstr "Apri uno script (.ps1)"
+
+msgid "Open a script (.ps1)…"
+msgstr "Apri uno script (.ps1)…"
+
+msgid "Passwords expiring in 14 days"
+msgstr "Password in scadenza entro 14 giorni"
+
+msgid "PowerShell"
+msgstr "PowerShell"
+
+msgid "Ready-made commands"
+msgstr "Comandi pronti"
+
+msgid "Replication failures"
+msgstr "Errori di replica"
+
+msgid "Replication summary"
+msgstr "Riepilogo replica"
+
+msgid "Run"
+msgstr "Esegui"
+
+msgid "Run on"
+msgstr "Esegui su"
+
+msgid "Run on the selected computer (Ctrl+Enter)"
+msgstr "Esegui sul computer scelto (Ctrl+Invio)"
+
+msgid "Runs on the chosen Windows computer with your Kerberos ticket (WinRM must be enabled there). Each run is a new session: variables do not carry over, a multi-line script runs as a whole. What you type is not saved."
+msgstr "Gira sul computer Windows scelto con il tuo ticket Kerberos (lì deve essere attivo WinRM). Ogni esecuzione è una sessione nuova: le variabili non restano, uno script di più righe gira tutto insieme. Quello che scrivi non viene salvato."
+
+msgid "Save the output"
+msgstr "Salva l'output"
+
+msgid "Save the output…"
+msgstr "Salva l'output…"
+
+msgid "Save the script"
+msgstr "Salva lo script"
+
+msgid "Save the script…"
+msgstr "Salva lo script…"
+
+msgid "Services that are stopped but automatic"
+msgstr "Servizi automatici fermi"
+
+msgid "The script is too long (at most 64 KiB)"
+msgstr "Lo script è troppo lungo (al massimo 64 KiB)"
+
+msgid "Type a command"
+msgstr "Scrivi un comando"
+
+msgid "the script reported errors"
+msgstr "lo script ha segnalato errori"
+
+msgid "Workstation fleet"
+msgstr "Parco postazioni"
+
+msgid "All workstations"
+msgstr "Tutte le postazioni"
+
+msgid "Omarchy"
+msgstr "Omarchy"
+
+msgid "Windows"
+msgstr "Windows"
+
+msgid "Needing attention"
+msgstr "Da controllare"
+
+msgid "Find a computer…"
+msgstr "Cerca un computer…"
+
+msgid "workstations"
+msgstr "postazioni"
+
+msgid "reachable now"
+msgstr "raggiungibili ora"
+
+msgid "not seen for 30 days"
+msgstr "non viste da 30 giorni"
+
+msgid "without a valid LAPS password"
+msgstr "senza password LAPS valida"
+
+msgid "Omarchy to update"
+msgstr "Omarchy da aggiornare"
+
+msgid "never"
+msgstr "mai"
+
+msgid "unknown system"
+msgstr "sistema sconosciuto"
+
+msgid "last logon %s"
+msgstr "ultimo accesso %s"
+
+msgid "To update"
+msgstr "Da aggiornare"
+
+msgid "LAPS %s"
+msgstr "LAPS %s"
+
+msgid "Copy the host name"
+msgstr "Copia il nome host"
+
+msgid "Copied"
+msgstr "Copiato"
+
+msgid "No workstation matches"
+msgstr "Nessuna postazione corrisponde"
+
+msgid "valid"
+msgstr "valida"
+
+msgid "expired"
+msgstr "scaduta"
+
+msgid "missing"
+msgstr "mancante"
+
+msgid "newest %s"
+msgstr "ultima %s"
+
+msgid "Windows apps on Omarchy"
+msgstr "App Windows su Omarchy"
+
+msgid "Programs installed in the Windows VM (for example Office) open as their own windows on Omarchy, with an icon in the menu: the Windows desktop is not shown and nothing is installed on Omarchy. The VM starts by itself when needed."
+msgstr "I programmi installati nella VM Windows (per esempio Office) si aprono come finestre proprie su Omarchy, con un'icona nel menu: il desktop di Windows non si vede e su Omarchy non si installa nulla. La VM parte da sola quando serve."
+
+msgid "Configure the Windows VM launcher first (section above)."
+msgstr "Configura prima il lanciatore della VM Windows (sezione sopra)."
+
+msgid "Remove from the menu"
+msgstr "Togli dal menu"
+
+msgid "No Windows app in the menu yet"
+msgstr "Ancora nessuna app Windows nel menu"
+
+msgid "Add a Windows app to the menu"
+msgstr "Aggiungi un'app Windows al menu"
+
+msgid "Other program…"
+msgstr "Altro programma…"
+
+msgid "Program"
+msgstr "Programma"
+
+msgid "Name in the menu"
+msgstr "Nome nel menu"
+
+msgid "Path in Windows (e.g. C:\\Program Files\\App\\app.exe)"
+msgstr "Percorso in Windows (es. C:\\Program Files\\App\\app.exe)"
+
+msgid "Add to the menu"
+msgstr "Aggiungi al menu"
+
+msgid "Once, in the VM: open a Command Prompt as administrator and run these two lines (Windows 10/11 Pro or Enterprise). Office paths are those of Microsoft 365 / Office 2016-2024; if a program does not open, check its path in Windows (right click on its icon → Open file location)."
+msgstr "Una volta sola, nella VM: apri il Prompt dei comandi come amministratore ed esegui queste due righe (Windows 10/11 Pro o Enterprise). I percorsi di Office sono quelli di Microsoft 365 / Office 2016-2024; se un programma non si apre, controlla il percorso in Windows (clic destro sull'icona → Apri percorso file)."
+
+msgid "A program opens only when no full Windows desktop session of the same account is open: close the Windows window first."
+msgstr "Un programma si apre solo se non c'è un desktop Windows completo aperto con lo stesso account: chiudi prima la finestra di Windows."
+
+msgid "Prepare the VM for Windows apps (once)"
+msgstr "Prepara la VM per le app Windows (una volta sola)"
+
+msgid "Choose a program found in the VM (\"Find the apps installed in the VM\") or a common one, or type the path of any program installed in Windows."
+msgstr "Scegli un programma trovato nella VM (\"Trova le app installate nella VM\") o uno comune, oppure scrivi il percorso di qualsiasi programma installato in Windows."
+
+msgid "Asking the VM for its programs… (it starts if it is off; this can take a few minutes). Open Windows apps stay open."
+msgstr "Chiedo alla VM i suoi programmi… (se è spenta parte; può volerci qualche minuto). Le app Windows aperte restano aperte."
+
+msgid "%d programs found in the VM"
+msgstr "%d programmi trovati nella VM"
+
+msgid "Not found: "
+msgstr "Non trovati: "
+
+msgid "Find the apps installed in the VM"
+msgstr "Trova le app installate nella VM"
+
+msgid "the Windows VM launcher is not configured"
+msgstr "il lanciatore della VM Windows non è configurato"
+
+msgid "PowerShell in the VM could not list the programs"
+msgstr "PowerShell nella VM non è riuscito a elencare i programmi"
+
+msgid "the VM did not open the Windows apps connection (is RemoteApp allowed in the VM? Close an open Windows desktop session first)"
+msgstr "la VM non ha aperto la connessione delle app Windows (RemoteApp è consentito nella VM? Chiudi prima un desktop Windows aperto)"
+
+msgid "the VM did not answer in time"
+msgstr "la VM non ha risposto in tempo"
+
+msgid "the list returned by the VM is not readable"
+msgstr "l'elenco restituito dalla VM non è leggibile"
+
+msgid "Workstation session resolution"
+msgstr "Risoluzione della sessione di postazione"
+
+msgid "Connecting to the session open at the screen"
+msgstr "Collegamento alla sessione aperta sullo schermo"
+
+msgid "Client's resolution (physical monitors off)"
+msgstr "Risoluzione del client (monitor fisici spenti)"
+
+msgid "Physical monitor's resolution"
+msgstr "Risoluzione del monitor fisico"

@@ -406,6 +406,51 @@ class Directory:
         self._modify(message)
         return True
 
+    # LAPS (Microsoft LAPS legacy attributes; Windows LAPS clear-text msLAPS-Password if present)
+    def laps(self, dn):
+        """The local administrator password AD keeps for a computer, if this account may read it.
+
+        Returned to the caller only to be shown on request; never logged or stored.
+        """
+        import json
+        found = self._search(dn, "base", "(objectClass=computer)",
+                             ["ms-Mcs-AdmPwd", "ms-Mcs-AdmPwdExpirationTime", "msLAPS-Password",
+                              "msLAPS-PasswordExpirationTime", "msLAPS-EncryptedPassword"])
+        if not found:
+            raise AdminError(_("LAPS exists for computers only"))
+        message = found[0]
+        out = {"password": "", "account": "", "expires": "", "kind": "", "encrypted": "msLAPS-EncryptedPassword" in message}
+        if "msLAPS-Password" in message:
+            try:
+                data = json.loads(first(message, "msLAPS-Password"))
+                out.update(password=data.get("p", ""), account=data.get("n", ""), kind="Windows LAPS")
+            except ValueError:
+                pass
+            expires = filetime(first(message, "msLAPS-PasswordExpirationTime", "0"))
+        else:
+            out.update(password=first(message, "ms-Mcs-AdmPwd"), kind="LAPS" if "ms-Mcs-AdmPwd" in message else "")
+            expires = filetime(first(message, "ms-Mcs-AdmPwdExpirationTime", "0"))
+        if expires:
+            out["expires"] = expires.astimezone().strftime("%Y-%m-%d %H:%M")
+        if not out["kind"]:
+            expiration = first(message, "ms-Mcs-AdmPwdExpirationTime") or first(message, "msLAPS-PasswordExpirationTime")
+            out["kind"] = "LAPS" if expiration else ""
+        return out
+
+    def laps_reset(self, dn):
+        """Asks the computer for a new password at its next refresh: expiration set to now (as LAPS UI does)."""
+        import ldb
+        found = self._search(dn, "base", "(objectClass=computer)", ["ms-Mcs-AdmPwdExpirationTime",
+                                                                     "msLAPS-PasswordExpirationTime"])
+        if not found:
+            raise AdminError(_("LAPS exists for computers only"))
+        attribute = ("msLAPS-PasswordExpirationTime" if "msLAPS-PasswordExpirationTime" in found[0]
+                     else "ms-Mcs-AdmPwdExpirationTime")
+        now = int(datetime.now(timezone.utc).timestamp() * 10_000_000) + 116444736000000000
+        message = ldb.Message(ldb.Dn(self.db, dn))
+        message[attribute] = ldb.MessageElement(str(now), ldb.FLAG_MOD_REPLACE, attribute)
+        self._modify(message)
+
     def domain_suffixes(self):
         """UPN suffixes: the domain's DNS name plus the forest's extra suffixes."""
         found = self._search(f"CN=Partitions,{self.db.get_config_basedn()}", "base", "(objectClass=*)", ["uPNSuffixes"])

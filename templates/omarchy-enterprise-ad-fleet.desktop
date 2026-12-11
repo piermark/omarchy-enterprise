@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Workstation fleet
+Name[it]=Parco postazioni
+Comment=All the workstations of the domain at a glance: system, version, last logon, LAPS, reachability
+Comment[it]=Tutte le postazioni del dominio a colpo d'occhio: sistema, versione, ultimo accesso, LAPS, raggiungibilità
+TryExec=/usr/bin/omarchy-enterprise-ad
+Exec=/usr/bin/omarchy-enterprise-ad --page fleet
+Icon=computer
+Terminal=false
+StartupWMClass=org.omarchy.Enterprise.ADAdmin
+Categories=System;Network;
+Keywords=Active Directory;RSAT;inventory;fleet;LAPS;

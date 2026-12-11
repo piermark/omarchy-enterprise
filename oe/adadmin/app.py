@@ -9,7 +9,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from ..control_center.localization import _  # noqa: E402
 from . import AdminError, session  # noqa: E402
@@ -32,7 +32,9 @@ LABELS = {
 }
 
 
-PAGE_NAMES = ("users", "dns", "dhcp", "gpo", "sites", "trusts", "admincenter", "adsi", "pki", "dfs", "shares")
+
+PAGE_NAMES = ("users", "fleet", "dns", "dhcp", "gpo", "sites", "trusts", "admincenter", "adsi", "pki", "dfs", "shares",
+              "powershell")
 
 
 class Worker:
@@ -115,7 +117,7 @@ def form(parent, heading, fields, on_ok, *, ok=_("OK"), destructive=False, body=
     widgets = {}
     for key, label, value, kind in fields:
         if kind == "password":
-            widget = Adw.PasswordEntryRow(title=label)
+            widget = Adw.PasswordEntryRow(title=label, text=value or "")
         elif kind == "check":
             widget = Adw.SwitchRow(title=label, active=bool(value))
         elif kind == "lines":
@@ -389,8 +391,33 @@ class UsersPage(Page):
         self.search.connect("stop-search", lambda *_a: self.browse_here())
         new = menu_button(((_("User"), self.new_user), (_("Group"), self.new_group), (_("Computer"), self.new_computer),
                            (_("Organizational unit"), self.new_ou)), icon="list-add-symbolic", tooltip=_("New"))
-        for widget in (self.up, self.where, self.search, new, icon_button("view-refresh-symbolic", _("Refresh"), self.refresh)):
+        self.entries, self.selected = [], {}
+        self.select_button = Gtk.ToggleButton(icon_name="selection-mode-symbolic", tooltip_text=_("Select several objects"),
+                                              valign=Gtk.Align.CENTER)
+        self.select_button.add_css_class("flat")
+        self.select_button.connect("toggled", lambda *_a: self.selection_changed(reset=True))
+        more = menu_button(((_("Export the list to CSV…"), self.export_csv), (_("Import users from CSV…"), self.import_csv),
+                            (_("Save a CSV template…"), self.save_template), (_("Operations log"), self.operations_log)),
+                           tooltip=_("More"))
+        for widget in (self.up, self.where, self.search, new, self.select_button, more,
+                       icon_button("view-refresh-symbolic", _("Refresh"), self.refresh)):
             self.toolbar.append(widget)
+        # Bar shown while several objects are selected
+        self.selection_bar = Gtk.ActionBar(revealed=False)
+        self.selection_label = Gtk.Label()
+        self.selection_bar.pack_start(self.selection_label)
+        self.selection_bar.pack_end(menu_button(
+            ((_("Enable"), lambda: self.many("enable")), (_("Disable"), lambda: self.many("disable")),
+             (_("Unlock"), lambda: self.many("unlock")),
+             (_("User must change password at next logon"), lambda: self.many("must_change")),
+             (_("Add to group…"), lambda: self.many("add_to_group")),
+             (_("Remove from group…"), lambda: self.many("remove_from_group")),
+             (_("Move…"), lambda: self.many("move")), (_("Delete…"), lambda: self.many("delete"))),
+            icon="view-more-symbolic", label=_("Actions on the selection")))
+        all_button = Gtk.Button(label=_("Select all"))
+        all_button.connect("clicked", lambda *_a: self.select_all())
+        self.selection_bar.pack_end(all_button)
+        self.append(self.selection_bar)
 
 
     @property
@@ -433,6 +460,9 @@ class UsersPage(Page):
 
     def show(self, entries):
         self.clear()
+        self.entries = entries or []
+        self.selected = {}
+        self.selection_changed()
         if not entries:
             return self.placeholder(_("Empty"))
         for entry in entries:
@@ -450,6 +480,11 @@ class UsersPage(Page):
             if entry["kind"] == "group" and entry.get("scope"):
                 item.add_suffix(pill(f"{_(entry['scope'])}{'' if entry.get('security') else ' · ' + _('distribution')}", "dim-label"))
             item.add_suffix(self.actions(entry))
+            if self.select_button.get_active() and not container:
+                check = Gtk.CheckButton(valign=Gtk.Align.CENTER)
+                check.connect("toggled", lambda b, e=entry: self.toggle_selected(e, b.get_active()))
+                item.add_prefix(check)
+                entry["_check"] = check
             item.connect("activated", lambda _r, e=entry, c=container: self.open(e) if c else self.properties(e))
             self.list.append(item)
 
@@ -467,11 +502,185 @@ class UsersPage(Page):
             items.append((_("Members…"), lambda: self.members(entry)))
         if entry["kind"] in ("user", "computer"):
             items.append((_("Account options…"), lambda: self.account_options(entry)))
+        if entry["kind"] == "computer":
+            items.append((_("LAPS password…"), lambda: self.laps(entry)))
         items += [(_("Move…"), lambda: self.move(entry)), (_("Rename…"), lambda: self.rename(entry)),
                   (_("Attribute editor…"), lambda: attribute_editor(self.window, entry["dn"], entry["name"])),
                   (_("Security…"), lambda: security_dialog(self.window, entry["dn"], entry["name"])),
                   (_("Delete…"), lambda: self.delete(entry))]
         return menu_button(items)
+
+    # Several objects at once
+    def selection_changed(self, reset=False):
+        if reset:
+            if not self.window.ready:
+                return self.selection_bar.set_revealed(self.select_button.get_active())
+            return self.browse_here() if self.mode == "browse" else self.find()
+        count = len(self.selected)
+        self.selection_label.set_text(count_text(count, _("1 object selected"), _("%d objects selected")))
+        self.selection_bar.set_revealed(self.select_button.get_active())
+
+    def toggle_selected(self, entry, on):
+        if on:
+            self.selected[entry["dn"]] = entry
+        else:
+            self.selected.pop(entry["dn"], None)
+        self.selection_changed()
+
+    def select_all(self):
+        for entry in self.entries:
+            if "_check" in entry:
+                entry["_check"].set_active(True)
+
+    def many(self, operation):
+        entries = list(self.selected.values())
+        if not entries:
+            return self.window.toast(_("Select at least one object"))
+        names = ", ".join(e["name"] for e in entries[:8]) + (" …" if len(entries) > 8 else "")
+        count = count_text(len(entries), _("1 object"), _("%d objects"))
+
+        def run(target=None):
+            from . import bulk
+            self.busy(lambda: bulk.apply_many(self.window.directory, entries, operation, target),
+                      lambda results: self.results(_("Actions on the selection"), results))
+
+        if operation in ("add_to_group", "remove_from_group"):
+            def chosen(v):
+                def work():
+                    from . import bulk
+                    group = bulk._find_group(self.window.directory, v["group"].strip())
+                    if group is None:
+                        raise AdminError(_("No single group matches “%s”") % v["group"])
+                    return bulk.apply_many(self.window.directory, entries, operation, group)
+                self.busy(work, lambda results: self.results(_("Actions on the selection"), results))
+            return form(self.window, _("Add %s to a group") % count if operation == "add_to_group"
+                        else _("Remove %s from a group") % count,
+                        [("group", _("Group name"), "", "text")], chosen, ok=_("Apply"), body=names)
+        if operation == "move":
+            def show(ous):
+                choices = [(self.window.directory.base, self.window.domain.dns_name)] + [(o["dn"], o["dn"]) for o in ous]
+                form(self.window, _("Move %s") % count, [("target", _("Destination"), self.current, choices)],
+                     lambda v: run(v["target"]), ok=_("Move"), body=names)
+            return self.busy(self.window.directory_ous, show)
+        if operation == "delete":
+            return confirm(self.window, _("Delete %s?") % count,
+                           _("These objects will be deleted from Active Directory: %s. This cannot be undone from here.") % names,
+                           run, _("Delete"))
+        confirm(self.window, _("Apply to %s?") % count, names, run, _("Apply"))
+
+    def results(self, title, results):
+        failed = [r for r in results if not r[1]]
+        lines = [f"{'✓' if ok else '✗'} {name}: {message}" for name, ok, message in results]
+        body = (_("%(ok)d done, %(failed)d failed") % {"ok": len(results) - len(failed), "failed": len(failed)}
+                + "\n\n" + "\n".join(lines[:40]) + ("\n…" if len(lines) > 40 else ""))
+        form(self.window, title, [], lambda _v: None, body=body)
+        self.refresh()
+
+    # CSV
+    def _file(self, title, save, done, name=""):
+        dialog = Gtk.FileDialog(title=title, initial_name=name or None)
+        csv_filter = Gtk.FileFilter(name="CSV")
+        csv_filter.add_pattern("*.csv")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(csv_filter)
+        dialog.set_filters(filters)
+
+        def finished(d, result):
+            try:
+                file = d.save_finish(result) if save else d.open_finish(result)
+            except GLib.Error:
+                return  # cancelled
+            if file is not None and file.get_path():
+                done(file.get_path())
+        (dialog.save if save else dialog.open)(self.window, None, finished)
+
+    def export_csv(self):
+        from . import bulk
+        if not self.entries:
+            return self.window.toast(_("The list is empty"))
+        text = bulk.export_csv(self.entries)
+        def write(path):
+            try:
+                with open(path, "w", encoding="utf-8-sig", newline="") as handle:
+                    handle.write(text)
+            except OSError as error:
+                return self.window.toast(str(error))
+            self.window.toast(_("Exported %d objects") % len(self.entries))
+        self._file(_("Export the list to CSV"), True, write, "active-directory.csv")
+
+    def save_template(self):
+        from . import bulk
+        def write(path):
+            try:
+                with open(path, "w", encoding="utf-8", newline="") as handle:
+                    handle.write(bulk.import_template())
+            except OSError as error:
+                return self.window.toast(str(error))
+            self.window.toast(_("Template saved"))
+        self._file(_("Save a CSV template"), True, write, "new-users.csv")
+
+    def import_csv(self):
+        from . import bulk
+        parent, where = self.current, self.path[-1][1]
+
+        def read(path):
+            try:
+                with open(path, encoding="utf-8-sig") as handle:
+                    rows, problems = bulk.parse_users(handle.read(1_000_000))
+            except (OSError, UnicodeDecodeError, AdminError) as error:
+                return self.window.toast(str(error))
+            if not rows:
+                return self.window.toast(_("No users in the file"))
+            preview = [f"{r['account']}  {r['given']} {r['surname']}".rstrip()
+                       + ("" if r["password"] else "  (" + _("no password: created disabled") + ")") for r in rows[:30]]
+            body = (_("%(n)d users will be created in %(where)s.") % {"n": len(rows), "where": where} + "\n\n"
+                    + "\n".join(preview) + ("\n…" if len(rows) > 30 else "")
+                    + ("\n\n" + _("Skipped:") + "\n" + "\n".join(f"{_('line')} {n}: {m}" for n, m in problems[:20])
+                       if problems else ""))
+            form(self.window, _("Import users"), [], lambda _v: self.busy(
+                lambda: bulk.create_users(self.window.directory, parent, rows),
+                lambda results: self.results(_("Import users"), results)), ok=_("Create"), body=body)
+        self._file(_("Import users from CSV"), False, read)
+
+    def operations_log(self):
+        log = self.window.operations
+        def render(entry, _dialog):
+            import time as _time
+            item = row(f"{entry.get('operation', '')} · {entry.get('target', '')}",
+                       f"{_time.strftime('%d/%m/%Y %H:%M:%S', _time.localtime(entry.get('time', 0)))} · "
+                       f"{entry.get('principal', '')} · {entry.get('dc', '')}"
+                       + ("" if entry.get("ok") else " · " + entry.get("error", "")),
+                       "emblem-ok-symbolic" if entry.get("ok") else "dialog-error-symbolic")
+            return item
+        ListDialog(self.window, _("Operations log"), lambda: log.entries() if log else [], render,
+                   empty=_("No changes made from this console yet"), width=900,
+                   note=_("Changes made from this console by this account (no values, no passwords): %s") %
+                        (log.path if log else ""))
+
+    # LAPS
+    def laps(self, entry):
+        def show(info):
+            if not info["kind"]:
+                return form(self.window, _("LAPS password of %s") % entry["name"], [], lambda _v: None,
+                            body=_("No LAPS password for this computer: LAPS is not enabled for it, or it has not "
+                                   "stored a password yet."))
+            if not info["password"]:
+                body = (_("This account may not read the password (it is protected by the domain's permissions).")
+                        if not info["encrypted"] else
+                        _("The password is encrypted (Windows LAPS): read it with Get-LapsADPassword on Windows."))
+            else:
+                body = _("The password is shown in the field below; it is not written anywhere.")
+            if info["expires"]:
+                body += "\n" + _("Expires: %s") % info["expires"]
+            if info["account"]:
+                body += "\n" + _("Account: %s") % info["account"]
+            fields = [("password", _("Password"), info["password"], "password")] if info["password"] else []
+            fields.append(("reset", _("Ask the computer for a new password at its next refresh"), False, "check"))
+            form(self.window, _("LAPS password of %s") % entry["name"], fields,
+                 lambda v: v["reset"] and self.act(lambda: self.window.directory.laps_reset(entry["dn"]),
+                                                   _("The computer will change its password at the next refresh")),
+                 ok=_("Close"), body=body)
+        self.busy(lambda: self.window.directory.laps(entry["dn"]), show)
 
     def account_options(self, entry):
         def show(o):
@@ -1870,12 +2079,285 @@ class SharesPage(ViewPage):
                    buttons=((_("Add…"), add),))
 
 
+
+class FleetPage(Page):
+    title = _("Workstation fleet")
+    icon = "computer-symbolic"
+    FILTERS = (("all", _("All workstations")), ("omarchy", _("Omarchy")), ("windows", _("Windows")),
+               ("problems", _("Needing attention")))
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.computers, self.reach, self.stats = [], {}, {}
+        self.filter_box = Gtk.DropDown(model=Gtk.StringList.new([t for _k, t in self.FILTERS]))
+        self.filter_box.connect("notify::selected", lambda *_a: self.render())
+        self.search = Gtk.SearchEntry(placeholder_text=_("Find a computer…"), width_chars=22)
+        self.search.connect("search-changed", lambda *_a: self.render())
+        for widget in (self.filter_box, self.search, Gtk.Box(hexpand=True),
+                       icon_button("view-refresh-symbolic", _("Refresh"), self.refresh)):
+            self.toolbar.append(widget)
+        self.tiles = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.NONE, max_children_per_line=7, min_children_per_line=2,
+                                 column_spacing=8, row_spacing=8, homogeneous=True)
+        self.insert_child_after(self.tiles, self.toolbar_scroll)
+
+    def tile(self, value, label, style=None, key=None):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_top=10, margin_bottom=10,
+                      margin_start=12, margin_end=12)
+        number = Gtk.Label(label=str(value), xalign=0)
+        number.add_css_class("title-1")
+        if style:
+            number.add_css_class(style)
+        text = Gtk.Label(label=label, xalign=0, wrap=True)
+        text.add_css_class("dim-label")
+        box.append(number)
+        box.append(text)
+        frame = Gtk.Frame(child=box)
+        frame.add_css_class("card")
+        if key:
+            click = Gtk.GestureClick()
+            click.connect("released", lambda *_a: self.filter_box.set_selected([k for k, _t in self.FILTERS].index(key)))
+            frame.add_controller(click)
+        return frame
+
+    def refresh(self):
+        from . import fleet
+
+        def loaded(computers):
+            self.computers, self.reach = computers, {}
+            self.stats = fleet.summary(computers)
+            self.render()
+            self.window.worker.run(lambda: fleet.probe(computers), self.probed, lambda _m: None)
+        self.busy(lambda: fleet.inventory(self.window.directory), loaded)
+
+    def probed(self, reach):
+        self.reach = reach
+        self.render()
+
+    def render(self):
+        while (child := self.tiles.get_first_child()) is not None:
+            self.tiles.remove(child)
+        st = self.stats
+        if not st:
+            return
+        online = sum(1 for r in self.reach.values() if any(r.values()))
+        for value, label, style, key in (
+                (st["total"], _("workstations"), None, "all"),
+                (st["omarchy"], _("Omarchy"), "accent", "omarchy"),
+                (st["windows"], _("Windows"), None, "windows"),
+                (online if self.reach else "…", _("reachable now"), "success", None),
+                (st["inactive"], _("not seen for 30 days"), "warning" if st["inactive"] else None, "problems"),
+                (st["laps_missing"], _("without a valid LAPS password"), "warning" if st["laps_missing"] else None, "problems"),
+                (st["outdated"], _("Omarchy to update") + (" · " + _("newest %s") % st["newest"].split(" ")[0] if st["newest"] else ""),
+                 "warning" if st["outdated"] else None, "problems")):
+            self.tiles.append(self.tile(value, label, style, key))
+        self.clear()
+        what = self.FILTERS[self.filter_box.get_selected()][0]
+        text = self.search.get_text().strip().lower()
+        shown = 0
+        for c in self.computers:
+            problem = (c["inactive"] or c["laps"] != "ok" or c.get("outdated")) and not c["disabled"]
+            if (what in ("omarchy", "windows") and c["family"] != what) or (what == "problems" and not problem):
+                continue
+            if text and text not in c["name"].lower() and text not in c["os"].lower():
+                continue
+            shown += 1
+            seen = c["last_logon"].astimezone().strftime("%d/%m/%Y") if c["last_logon"] else _("never")
+            subtitle = " · ".join(p for p in (" ".join(p for p in (c["os"] or _("unknown system"), c["version"]) if p),
+                                              c["ou"], _("last logon %s") % seen) if p)
+            item = row(c["name"], subtitle, "computer-symbolic")
+            reach = self.reach.get(c["host"])
+            if c["disabled"]:
+                item.add_suffix(pill(_("Disabled"), "dim-label"))
+            elif reach is not None:
+                ports = [k.upper() for k, ok in reach.items() if ok]
+                item.add_suffix(pill(" + ".join(ports) if ports else _("Offline"), "success" if ports else "dim-label"))
+            if c.get("outdated"):
+                item.add_suffix(pill(_("To update"), "warning"))
+            if c["inactive"] and not c["disabled"]:
+                item.add_suffix(pill(_("Inactive"), "warning"))
+            if c["laps"] != "ok" and not c["disabled"]:
+                item.add_suffix(pill(_("LAPS %s") % {"expired": _("expired"), "missing": _("missing")}[c["laps"]], "warning"))
+            users = self.window.pages[0]
+            entry = {"dn": c["dn"], "name": c["name"], "kind": "computer"}
+            item.add_suffix(menu_button(((_("LAPS password…"), lambda e=entry: users.laps(e)),
+                                         (_("Properties"), lambda e=entry: users.properties(e)),
+                                         (_("Copy the host name"), lambda h=c["host"] or c["name"]: (
+                                             self.get_clipboard().set(h), self.window.toast(_("Copied")))))))
+            self.list.append(item)
+        if not shown:
+            self.placeholder(_("No workstation matches"))
+
+
+class PowerShellPage(Page):
+    title = _("PowerShell")
+    icon = "utilities-terminal-symbolic"
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.remove(self.get_last_child())  # no list on this page
+        self.targets = []
+        self.target_box = Gtk.DropDown(model=Gtk.StringList(), enable_search=True, tooltip_text=_("Run on"))
+        self.target_box.set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
+        from . import powershell
+        snippets = menu_button([(label, lambda t=text: self.script.get_buffer().set_text(t))
+                                for label, text in powershell.SNIPPETS], icon="view-list-bullet-symbolic",
+                               tooltip=_("Ready-made commands"))
+        files = menu_button(((_("Open a script (.ps1)…"), self.open_script), (_("Save the script…"), self.save_script),
+                             (_("Save the output…"), self.save_output), (_("Clear the output"), self.clear_output)),
+                            icon="document-open-symbolic", tooltip=_("Files"))
+        self.run_button = Gtk.Button(label=_("Run"), tooltip_text=_("Run on the selected computer (Ctrl+Enter)"))
+        self.run_button.add_css_class("suggested-action")
+        self.run_button.connect("clicked", lambda *_a: self.run())
+        for widget in (Gtk.Label(label=_("Run on")), self.target_box, Gtk.Box(hexpand=True), snippets, files, self.run_button):
+            self.toolbar.append(widget)
+        self.script = Gtk.TextView(monospace=True, wrap_mode=Gtk.WrapMode.NONE, top_margin=8, bottom_margin=8,
+                                   left_margin=8, right_margin=8)
+        shortcut = Gtk.ShortcutController()
+        shortcut.add_shortcut(Gtk.Shortcut(trigger=Gtk.ShortcutTrigger.parse_string("<Control>Return"),
+                                           action=Gtk.CallbackAction.new(lambda *_a: (self.run(), True)[1])))
+        self.script.add_controller(shortcut)
+        self.output = Gtk.TextView(monospace=True, editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.NONE,
+                                   top_margin=8, bottom_margin=8, left_margin=8, right_margin=8)
+        buffer = self.output.get_buffer()
+        buffer.create_tag("error", foreground="#e01b24")
+        buffer.create_tag("prompt", foreground="#1c71d8", weight=700)
+        paned = Gtk.Paned(orientation=Gtk.Orientation.VERTICAL, vexpand=True, position=180,
+                          start_child=Gtk.Frame(child=Gtk.ScrolledWindow(child=self.script)),
+                          end_child=Gtk.Frame(child=Gtk.ScrolledWindow(child=self.output)))
+        self.append(paned)
+        note = Gtk.Label(wrap=True, xalign=0, label=_(
+            "Runs on the chosen Windows computer with your Kerberos ticket (WinRM must be enabled there). Each run is a "
+            "new session: variables do not carry over, a multi-line script runs as a whole. What you type is not saved."))
+        note.add_css_class("dim-label")
+        self.append(note)
+
+    @property
+    def target(self):
+        index = self.target_box.get_selected()
+        return self.targets[index] if 0 <= index < len(self.targets) else None
+
+    def refresh(self):
+        if self.targets:
+            return
+        from . import powershell
+
+        def show(targets):
+            self.targets = targets
+            self.target_box.set_model(Gtk.StringList.new(targets))
+            if not targets:
+                self.window.toast(_("No Windows computer found in Active Directory"))
+        self.busy(lambda: powershell.computers(self.window.directory), show)
+
+    def write(self, text, tag=None):
+        buffer = self.output.get_buffer()
+        end = buffer.get_end_iter()
+        if tag:
+            buffer.insert_with_tags_by_name(end, text, tag)
+        else:
+            buffer.insert(end, text)
+        GLib.idle_add(lambda: (self.output.scroll_to_iter(buffer.get_end_iter(), 0, False, 0, 1), False)[1])
+
+    def run(self):
+        target = self.target
+        buffer = self.script.get_buffer()
+        text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
+        if not target:
+            return self.window.toast(_("Choose the computer to run on"))
+        if not text.strip():
+            return self.window.toast(_("Type a command"))
+        from . import powershell
+        first_line = text.strip().splitlines()[0]
+        self.write(f"PS {target}> {first_line}{' …' if len(text.strip().splitlines()) > 1 else ''}\n", "prompt")
+        self.run_button.set_sensitive(False)
+        log = self.window.operations
+
+        def work():
+            return powershell.Console(target).run(text)
+
+        def done(result):
+            self.run_button.set_sensitive(True)
+            if log:
+                log.record("powershell", target, result["ok"], "" if result["ok"] else _("the script reported errors"))
+            if result["output"]:
+                self.write(result["output"] + "\n")
+            if result["errors"]:
+                self.write(result["errors"] + "\n", "error")
+            self.write("\n")
+
+        def failed(message):
+            self.run_button.set_sensitive(True)
+            if log:
+                log.record("powershell", target, False, message)
+            self.write(message + "\n\n", "error")
+        self.window.worker.run(work, done, failed)
+
+    def clear_output(self):
+        self.output.get_buffer().set_text("")
+
+    def _file(self, title, save, pattern, done, name=""):
+        dialog = Gtk.FileDialog(title=title, initial_name=name or None)
+        file_filter = Gtk.FileFilter(name=pattern)
+        file_filter.add_pattern(pattern)
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        filters.append(file_filter)
+        dialog.set_filters(filters)
+
+        def finished(d, result):
+            try:
+                file = d.save_finish(result) if save else d.open_finish(result)
+            except GLib.Error:
+                return
+            if file is not None and file.get_path():
+                done(file.get_path())
+        (dialog.save if save else dialog.open)(self.window, None, finished)
+
+    def open_script(self):
+        from . import powershell
+
+        def read(path):
+            try:
+                with open(path, "rb") as handle:
+                    raw = handle.read(powershell.MAX_FILE + 1)
+            except OSError as error:
+                return self.window.toast(str(error))
+            if len(raw) > powershell.MAX_FILE:
+                return self.window.toast(_("The script is too long (at most 64 KiB)"))
+            for encoding in ("utf-8-sig", "utf-16", "cp1252"):
+                try:
+                    text = raw.decode(encoding)
+                    break
+                except UnicodeDecodeError:
+                    continue
+            self.script.get_buffer().set_text(text)
+        self._file(_("Open a script (.ps1)"), False, "*.ps1", read)
+
+    def _save(self, view, title, pattern, name):
+        buffer = view.get_buffer()
+        text = buffer.get_text(buffer.get_start_iter(), buffer.get_end_iter(), False)
+
+        def write(path):
+            try:
+                with open(path, "w", encoding="utf-8-sig" if path.endswith(".ps1") else "utf-8") as handle:
+                    handle.write(text)
+            except OSError as error:
+                return self.window.toast(str(error))
+            self.window.toast(_("Saved"))
+        self._file(title, True, pattern, write, name)
+
+    def save_script(self):
+        self._save(self.script, _("Save the script"), "*.ps1", "script.ps1")
+
+    def save_output(self):
+        self._save(self.output, _("Save the output"), "*.txt", "powershell-output.txt")
+
+
 class Window(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title=_("Active Directory administration"), default_width=1100, default_height=760)
         self.worker = Worker()
         self.credentials = session.Credentials()
         self.domain = self.directory = None
+        self.operations = None
         self._reset()
         self.ready = False
         self.lp = None
@@ -1893,8 +2375,9 @@ class Window(Adw.ApplicationWindow):
         self.account_button = Gtk.MenuButton(icon_name="avatar-default-symbolic", popover=account,
                                              tooltip_text=_("Account and domain controller"))
 
-        self.pages = [UsersPage(self), DnsPage(self), DhcpPage(self), GpoPage(self), SitesPage(self), TrustsPage(self),
-                      AdminCenterPage(self), AdsiPage(self), PkiPage(self), DfsPage(self), SharesPage(self)]
+        self.pages = [UsersPage(self), FleetPage(self), DnsPage(self), DhcpPage(self), GpoPage(self), SitesPage(self), TrustsPage(self),
+                      AdminCenterPage(self), AdsiPage(self), PkiPage(self), DfsPage(self), SharesPage(self),
+                      PowerShellPage(self)]
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE)
         self.sidebar = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE)
         self.sidebar.add_css_class("navigation-sidebar")
@@ -1973,7 +2456,10 @@ class Window(Adw.ApplicationWindow):
         return principal, domain, directory, creds
 
     def connected(self, result):
+        from .bulk import OperationsLog, attach_log
         principal, self.domain, self.directory, self.creds = result
+        self.operations = OperationsLog(principal=principal, dc=self.domain.dc)
+        attach_log(self.directory, self.operations)
         self._reset()
         self.ready = True
         self.who.set_text(_("Signed in as %(principal)s\nDomain controller: %(dc)s") % {"principal": principal, "dc": self.domain.dc})
@@ -2022,7 +2508,8 @@ class Window(Adw.ApplicationWindow):
 
     def adsi(self):
         from .adsi import Adsi
-        return self._tool("adsi", lambda: Adsi(self.directory))
+        from .bulk import attach_log
+        return self._tool("adsi", lambda: attach_log(Adsi(self.directory), self.operations))
 
     def admincenter(self):
         from .admincenter import AdminCenter
@@ -2092,7 +2579,7 @@ class Application(Adw.Application):
 
 
 def main(argv=None):
-    """argv: [program] [--page users|dns|dhcp|gpo|sites|trusts|admincenter|adsi|pki|dfs|shares]"""
+    """argv: [program] [--page users|fleet|dns|dhcp|gpo|sites|trusts|admincenter|adsi|pki|dfs|shares|powershell]"""
     argv = list(argv if argv is not None else sys.argv)
     app = Application()
     if "--page" in argv:

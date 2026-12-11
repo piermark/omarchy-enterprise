@@ -1,0 +1,11 @@
+[Unit]
+Description=Omarchy Enterprise: apply Group Policy (gpupdate)
+Documentation=file:///usr/share/doc/omarchy-enterprise/group-policy.md
+After=network-online.target sssd.service winbind.service
+Wants=network-online.target
+ConditionPathExists=/var/lib/samba/private/secrets.tdb
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/omarchy-enterprise gpupdate
+TimeoutStartSec=600
