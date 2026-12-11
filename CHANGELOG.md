@@ -1,5 +1,96 @@
 # Changelog
 
+## Omarchy Enterprise 1.2.0
+
+Packages `omarchy-enterprise 1.2.0-8` and `omarchy-enterprise-rdp 1.2.0-1`. Live-tested on Omarchy 4.6.1
+(Hyprland 0.57, aquamarine 0.16) on a workstation joined to a real Active Directory domain, with Windows
+Remote Desktop Connection (mstsc) as the client. An independent security review is still recommended
+before wide production use (see the availability matrix).
+
+### Windows apps on Omarchy
+
+- Programs installed in the Windows VM (Office, Edge, Notepad…) open as their own Omarchy windows with a menu
+  icon (RemoteApp): Omarchy title bar and buttons, every window mode (tiling, scrolling, floating, full
+  screen, workspaces). The Windows desktop is never shown and nothing is installed on Omarchy.
+- *Find the apps installed in the VM* lists the Start menu programs with their own icons, also while apps
+  are open; `omarchy-enterprise winapp list | add | remove | run | presets | scan`.
+- All apps of a user share one connection and one Windows session: a hidden PowerShell in the VM (run through
+  `conhost --headless`, no console window) starts each program from a private queue. Windows that Windows
+  maximizes (Edge) are restored so they follow the Omarchy size; the RemoteApp desktop spans the Omarchy
+  monitors, so tiled or large apps are drawn whole. The session stays ready 2 minutes after the last app
+  closes, then it is logged off.
+- `1.2.0-2`: the in-VM starter is loaded by a small bootstrap. In `1.2.0-1` it no longer fitted in the RemoteApp
+  arguments (16000 bytes of UTF-16), so Windows never ran it: apps and the search waited without an answer.
+  A connection opened by a search is also reused by the apps opened next.
+- `1.2.0-3`: after a search the common programs (Notepad, Office, Edge…) stay in the list after the ones found:
+  Windows 11 Store programs such as Notepad have no program path in the Start menu and were no longer offered.
+  The first window of a newly opened app joins Omarchy's tiling (RemoteApp windows arrived floating and large);
+  its dialogs keep floating, and Super+T floats the app again (also when two apps are opened a moment apart).
+- `1.2.0-5`: after leaving Omarchy with Windows apps open, the next app opened nothing (the connection went back to
+  the old Windows session, which showed no window): that session is now logged off and the app opens in a new one.
+- `1.2.0-6`: Windows apps follow the size Omarchy gives their window (tiled, floating, resized): FreeRDP did not
+  pass it to Windows, so Edge kept its own size and looked cut. With every monitor at scale 1.
+- `1.2.0-7`: a floating Windows app no longer drifts to the right (invisible Windows border); when the apps
+  connection goes back to a Windows session still open, the starter left there hands over to the new one.
+- Known issue: Edge is drawn whole when it opens, but after the window is moved (swapped tiles, dragged) part of
+  it can look cut; closing and reopening Edge shows it whole again. Notepad and the other programs tried are not
+  affected.
+
+### Active Directory and Group Policy
+
+- **Configure this PC**: a Control Center wizard (and `omarchy-enterprise workstation`) joins the domain and
+  applies the settings of a reference workstation from an exported profile (no passwords): Samba member with
+  TERMSRV service names, SSSD, AD PAM, administrators (sudo, polkit), login screen, Remote Desktop, SSH, proxy.
+  A PC already in the domain keeps its trust.
+- **Group Policy**: OmarchyEnterprise.admx/.adml (en-US, it-IT) for the domain's Central Store;
+  `omarchy-enterprise gpupdate` (also `--dry-run`) reads the GPOs that apply to the computer and their
+  Registry.pol from SYSVOL with the machine account, and applies Remote Desktop, SSH, proxy, firewall
+  networks, administrators and login screen, only where they differ; `gpresult`; refresh every 90 minutes;
+  Control Center page.
+- **LAPS**: the domain's Microsoft LAPS GPO rotates the root password at each Group Policy refresh and stores
+  it in Active Directory (ms-Mcs-AdmPwd: AD first, then chpasswd), readable with the usual LAPS tools;
+  "Change the password now" in the Control Center (`gpupdate --laps-reset`).
+- AD console: **Workstation fleet** dashboard (Omarchy and Windows workstations with system, version, last
+  logon, LAPS state, RDP/SSH reachability, tiles for what needs attention); Omarchy PCs publish
+  "Omarchy Enterprise <version>" in operatingSystem/operatingSystemVersion.
+- AD console: **PowerShell** on any Windows computer of the domain via WinRM with Kerberos (commands and .ps1
+  scripts, ready-made read-only commands, nothing typed is stored).
+- AD console: select several objects (enable, disable, unlock, must change password, membership, move,
+  delete); CSV export; user import from CSV with preview (no password → created disabled); LAPS password of a
+  computer on request; operations log of every change (no values, no passwords).
+
+### Remote Desktop
+
+- The session open at the screen now uses the **client's resolution**: a virtual output at the size of the
+  mstsc window is created when the connection starts, the physical monitors are switched off inside Hyprland
+  (their workspaces move to it) and come back, with the same layout, when it ends. Control Center → Remote
+  Desktop → *Workstation session resolution* (`seat_resolution = "client"`, the default, or `"monitor"`).
+- **Connections by IP address**: mstsc sends NTLMv2, which a domain controller verifies through winbind
+  (`ntlm_auth`, the computer account's secure channel), as a Windows domain member does; the service never
+  sees the password, NTLMv1 is never accepted, connections by name still use Kerberos only
+  (`allow_ip_logon`, Control Center *Allow connections by IP address*, on by default).
+- **Sound and files**: sound plays on the client; files can be copied and pasted in both directions.
+  Remote desktops can use sudo, polkit prompts and mounts.
+- Remote desktops after Omarchy 4.6.1: Hyprland of a new remote session starts through
+  `/usr/lib/oe-rdp/hyprland-remote` (the user's configuration without `misc.startup_hold_layer`, which made it
+  abort); remote sessions no longer ask for an administrator password for network or drive control (polkit,
+  as Windows does).
+- **Update self-test**: after Omarchy, Hyprland, aquamarine, mesa and related updates, `oe-rdp-compat` starts
+  a short real remote session and reports "remote desktops do not start" if it fails (Updates & Recovery,
+  "Test a remote session").
+- mstsc shows Windows status codes for failed logons (wrong credentials, clock difference); the machine
+  Kerberos ticket is requested in the background at start; `oe-rdp-setup` listens on the LAN address by
+  default (`0.0.0.0` only as a last resort).
+- Login screen: a user who signs in at the screen while a separate remote desktop of the same account is still
+  open gets the desktop: that remote session is logged off first and the environment it left in the user's
+  systemd manager is cleared (the local Hyprland crashed with it).
+
+### Control Center and system
+
+- **Firewall** page: ufw rules read without a password; allow Remote Desktop, SSH or a port from an address
+  or network, delete a rule, turn the firewall on and off (`services-apply firewall`).
+- Windows VM guide: how to let domain users who are not administrators in (Remote Desktop Users).
+
 ## Omarchy Enterprise 1.0.0
 
 Packages `omarchy-enterprise 1.0.0-3` and `omarchy-enterprise-rdp 1.0.0-1`. First stable

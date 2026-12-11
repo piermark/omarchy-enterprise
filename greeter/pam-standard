@@ -2,12 +2,14 @@
 # Omarchy Enterprise login screen (greetd service omarchy-enterprise-login), local and directory accounts through the standard stack.
 # Written by `omarchy-enterprise services-apply login-screen enable`. Same session setup as Omarchy's
 # omarchy-login service: the session type and desktop for pam_systemd, and the GNOME keyring unlocked on a
-# password login when the user already has a login keyring.
+# password login when the user already has a login keyring. A separate remote desktop of the same account is
+# logged off first (close-remote-session), or the desktop would not start.
 auth      include                     system-local-login
 auth      [success=ignore ignore=ignore default=1]  pam_exec.so quiet quiet_log /bin/sh -c [PATH=/usr/bin; test -n "$PAM_USER" && home=$(getent passwd "$PAM_USER" | cut -d: -f6) && test -n "$home" && test -f "$home/.local/share/keyrings/login.keyring"]
 -auth     optional                    pam_gnome_keyring.so
 account   include                     system-local-login
 password  include                     system-local-login
 session   required                    pam_env.so conffile=/usr/share/omarchy/default/splash/login-session.env readenv=0
+session   optional                    pam_exec.so quiet /usr/lib/omarchy-enterprise/greeter/close-remote-session
 session   include                     system-local-login
 -session  optional                    pam_gnome_keyring.so auto_start

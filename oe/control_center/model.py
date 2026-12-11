@@ -16,9 +16,12 @@ from .localization import _
 
 PAGES = {
     "overview": (_("Overview"), "view-grid-symbolic", _("Installation, services and workstation readiness.")),
+    "setup": (_("Configure this PC"), "emblem-system-symbolic", _("Join the domain and apply the settings of a reference workstation.")),
     "directory": (_("Active Directory"), "system-users-symbolic", _("Configuration, services and login evidence.")),
     "domain": (_("Domain Administration"), "preferences-system-network-symbolic", _("Active Directory tools: users, DNS, DHCP, Group Policy and more.")),
     "access": (_("Sign-in & SSH"), "system-lock-screen-symbolic", _("Login screen for domain and local accounts, SSH for domain groups.")),
+    "grouppolicy": (_("Group Policy"), "document-properties-symbolic", _("Settings of this PC from the domain's Group Policy Objects (gpupdate, gpresult).")),
+    "firewall": (_("Firewall"), "security-high-symbolic", _("Which computers may reach Remote Desktop, SSH and other services of this PC.")),
     "proxy": (_("Proxy"), "network-server-symbolic", _("Proxy server for browsers, updates and command-line tools.")),
     "files": (_("File Servers"), "folder-remote-symbolic", _("Authorized resources and managed Nautilus bookmarks.")),
     "printers": (_("Printers"), "printer-symbolic", _("CUPS configuration and queue availability.")),
@@ -32,6 +35,7 @@ PAGES = {
 }
 
 STATES = {
+    "WAITING PERMISSION": _("Waiting for the domain's permission"),
     "ACTIVE": _("Active"), "AVAILABLE": _("Available"), "PASS": _("Current verified result"),
     "RECORDED": _("Previously recorded result"), "CONFIGURED": _("Configured"),
     "ACCESS RESTRICTED": _("Access restricted"), "NOT CONFIGURED": _("Not configured"),
@@ -173,6 +177,7 @@ def live_remote_rows():
              else _("Workstation (like Windows 11 Pro)")),
             (_("Allowed AD groups"), ", ".join(document["allowed_groups"])),
             (_("One session per user"), _("Yes") if document["single_session_per_user"] else _("No")),
+            (_("Allow connections by IP address"), _("Yes") if document.get("allow_ip_logon", True) else _("No")),
             (_("Maximum sessions"), str(document["max_sessions"])),
             (_("Disconnected timeout (minutes, 0 = never)"), str(document["disconnected_timeout_minutes"])),
             (_("Idle timeout (minutes, 0 = never)"), str(document.get("idle_timeout_minutes", 0))),
@@ -567,6 +572,36 @@ class Backend:
                      (_("Proxy server"), server),
                      (_("Kept through sudo (pacman)"), state("ACTIVE" if current["sudo"] else "OFF"))),
                     advanced={"proxy": current})
+
+    def grouppolicy(self, token):
+        import time as _time
+        from .. import group_policy, services_apply
+        current = group_policy.status(services_apply.Host())
+        last = current["last"]
+        when = _time.strftime("%d/%m/%Y %H:%M", _time.localtime(last["time"])) if last.get("time") else _("Never")
+        code = "NOT CONFIGURED" if not last else ("FAILED" if last.get("errors") else "ACTIVE")
+        return View(((_("Group Policy"), state(code)),
+                     (_("Last refresh"), when),
+                     (_("Group Policy Objects"), str(len(last.get("gpos") or []))),
+                     (_("Configured areas"), ", ".join(sorted(last.get("settings") or {})) or _("None")),
+                     (_("Automatic refresh (every 90 minutes)"), state("ACTIVE" if current["automatic"] else "OFF")),
+                     (_("LAPS: local administrator password in Active Directory"),
+                      state("WAITING PERMISSION" if (last.get("laps") or {}).get("waiting") else
+                            "FAILED" if (last.get("laps") or {}).get("error") else
+                            "ACTIVE" if (last.get("laps") or {}).get("enabled") else "NOT CONFIGURED"))),
+                    advanced={"grouppolicy": current})
+
+    def firewall(self, token):
+        from .. import firewall, services_apply
+        current = firewall.status(services_apply.Host())
+        if not current["installed"]:
+            return View(((_("Firewall (ufw)"), state("UNAVAILABLE")),), advanced={"firewall": current})
+        policy = {"drop": _("Blocked without reply"), "reject": _("Refused"), "allow": _("Allowed")}.get(current["default_input"],
+                                                                                         current["default_input"])
+        return View(((_("Firewall (ufw)"), state("ACTIVE" if current["enabled"] else "OFF")),
+                     (_("Other incoming connections"), policy),
+                     (_("Rules"), str(len(current["rules"])))),
+                    advanced={"firewall": current})
 
     def save_remote(self, token, document):
         values = remote_desktop.validate(document)

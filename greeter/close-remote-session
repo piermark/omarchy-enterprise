@@ -1,0 +1,35 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# PAM session hook of the login screen (omarchy-enterprise-login), run as root before the desktop starts.
+# A user who signs in at the screen while a separate remote desktop of the same account is still open
+# (disconnected, or connected from another PC) got no desktop: both share one systemd user manager and
+# Omarchy's session start failed. Like a Windows sign-in that ends the other session, that remote session is
+# logged off first (its unsaved work is lost). Optional in the PAM stack: it never blocks a login.
+[ "${PAM_TYPE:-}" = open_session ] || exit 0
+[ -x /usr/bin/oe-rdp-sessions ] || exit 0
+uid=$(/usr/bin/id -u -- "${PAM_USER:-}" 2>/dev/null) || exit 0
+if /usr/bin/oe-rdp-sessions list 2>/dev/null | awk -v u="$uid" '$1 == u && $3 == "remote" { found = 1 } END { exit !found }'; then
+  /usr/bin/logger -t omarchy-enterprise-login "closing the remote desktop session of uid $uid before the sign-in at the screen"
+  /usr/bin/oe-rdp-sessions close "$uid" >/dev/null 2>&1
+  i=0
+  while [ $i -lt 60 ] && /usr/bin/systemctl is-active --quiet "oe-rdp-session@$uid.service"; do
+    /usr/bin/sleep 0.25; i=$((i + 1))
+  done
+fi
+# A remote desktop (open now or closed earlier) leaves its environment in the user's systemd manager: Omarchy's
+# autostart exports everything (dbus-update-activation-environment --systemd --all), including the remote
+# compositor's patched aquamarine (LD_LIBRARY_PATH, AQ_HEADLESS_RENDER_NODE) and its Wayland display. The local
+# desktop inherits them and Hyprland crashes. The local session sets its own values again when it starts.
+[ -S "/run/user/$uid/bus" ] || exit 0
+env=$(/usr/bin/runuser -u "$PAM_USER" -- /usr/bin/env XDG_RUNTIME_DIR="/run/user/$uid" \
+  DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" /usr/bin/systemctl --user show-environment 2>/dev/null) || exit 0
+stale=""
+for name in AQ_HEADLESS_RENDER_NODE WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE HYPRLAND_CMD XDG_SESSION_ID; do
+  printf '%s\n' "$env" | /usr/bin/grep -q "^$name=" && stale="$stale $name"
+done
+printf '%s\n' "$env" | /usr/bin/grep -q '^LD_LIBRARY_PATH=.*oe-rdp' && stale="$stale LD_LIBRARY_PATH"
+[ -n "$stale" ] || exit 0
+/usr/bin/logger -t omarchy-enterprise-login "clearing the remote desktop environment of uid $uid:$stale"
+/usr/bin/runuser -u "$PAM_USER" -- /usr/bin/env XDG_RUNTIME_DIR="/run/user/$uid" \
+  DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$uid/bus" /usr/bin/systemctl --user unset-environment $stale >/dev/null 2>&1
+exit 0

@@ -638,7 +638,7 @@ class Catalog(unittest.TestCase):
 
     def test_desktop_entries(self):
         import configparser
-        for page in ("", "-dns", "-dhcp", "-gpo"):
+        for page in ("", "-dns", "-dhcp", "-gpo", "-powershell", "-fleet"):
             parsed = configparser.ConfigParser(interpolation=None)
             parsed.optionxform = str
             parsed.read(ROOT / "templates" / f"omarchy-enterprise-ad{page}.desktop")
@@ -665,3 +665,163 @@ class WinrmKerberosCheck(unittest.TestCase):
             for k, v in saved.items():
                 if v is None: sys.modules.pop(k, None)
                 else: sys.modules[k] = v
+
+
+class BulkOnLdb(DirectoryOnLdb):
+    """Phase 5: CSV, operations on many objects, operations log, LAPS read/reset."""
+
+    def test_export_csv_neutralises_formulas(self):
+        from oe.adadmin import bulk
+        text = bulk.export_csv([{"name": "=cmd", "kind": "user", "account": "x", "description": "+1", "dn": "CN=a"}])
+        self.assertIn("'=cmd", text)
+        self.assertIn("'+1", text)
+        self.assertTrue(text.startswith("name,type,account"))
+
+    def test_parse_users(self):
+        from oe.adadmin import bulk
+        rows, problems = bulk.parse_users("﻿account;given_name;surname;password;groups;extra\n"
+                                          "jdoe;John;Doe;;Team; VPN\n;x;y;;;\njdoe;J;D;;;\nann2;Ann;B;Pw-1234567;;\n")
+        self.assertEqual([r["account"] for r in rows], ["jdoe", "ann2"])
+        self.assertEqual(rows[0]["groups"], ["Team"])
+        self.assertTrue(rows[0]["must_change"])
+        self.assertEqual(len(problems), 3)  # empty account, duplicate, ignored column
+        with self.assertRaises(AdminError):
+            bulk.parse_users("name,surname\na,b\n")
+        rows, _p = bulk.parse_users(bulk.import_template())
+        self.assertEqual(rows[0]["groups"], ["Sales Team", "VPN Users"])
+
+    def test_create_users_without_password_are_disabled(self):
+        from oe.adadmin import bulk
+        made = []
+
+        class FakeDirectory:
+            def create_user(self, parent, account, password, **kw):
+                if account == "bad":
+                    raise AdminError("exists")
+                made.append((account, len(password), kw["disabled"]))
+                return f"CN={account},{parent}"
+
+            def modify(self, dn, changes):
+                pass
+
+            def search(self, text):
+                return [{"kind": "group", "name": "Team", "dn": "CN=Team," + BASE}]
+
+            def set_membership(self, group, dn, add):
+                made.append(("member", group, dn))
+
+        rows, _p = bulk.parse_users("account,password,groups\nnew1,,Team\nbad,Pw-1,\nnew2,Pw-2,Missing\n")
+        results = bulk.create_users(FakeDirectory(), "OU=Staff," + BASE, rows)
+        self.assertEqual(made[0], ("new1", 24, True))
+        self.assertEqual(made[1], ("member", "CN=Team," + BASE, "CN=new1,OU=Staff," + BASE))
+        self.assertEqual([r[1] for r in results], [True, False, True])
+        self.assertNotIn("Pw-2", repr(results))
+
+    def test_apply_many_and_log(self):
+        from oe.adadmin import bulk
+        log = bulk.OperationsLog(path=os.path.join(self.tmp, "log", "ad.log"), principal="admin@EXAMPLE.COM", dc="dc1")
+        bulk.attach_log(self.dir, log)
+        entries = self.dir.children("OU=Staff," + BASE)
+        results = bulk.apply_many(self.dir, entries, "add_to_group", "CN=Team,OU=Staff," + BASE)
+        self.assertEqual([r[1] for r in results], [True, False, True])  # a group cannot join itself here
+        self.assertEqual([m["name"] for m in self.dir.members("CN=Team,OU=Staff," + BASE)], ["Ann", "WS01"])
+        results = bulk.apply_many(self.dir, entries, "unlock")
+        self.assertEqual([r[1] for r in results], [True, False, False])
+        self.dir.reset_password("CN=Ann,OU=Staff," + BASE, "Secret-Pass-1", unlock=False)
+        recorded = (Path(self.tmp) / "log/ad.log").read_text()
+        self.assertNotIn("Secret-Pass-1", recorded)
+        self.assertEqual(oct(os.stat(Path(self.tmp) / "log/ad.log").st_mode & 0o777), "0o600")
+        latest = log.entries()
+        self.assertEqual(latest[0]["operation"], "reset_password")
+        with self.assertRaises(AdminError):
+            self.dir.delete("CN=Nobody,OU=Staff," + BASE)
+        self.assertEqual((log.entries()[0]["operation"], log.entries()[0]["ok"]), ("delete", False))
+        with self.assertRaises(AdminError):
+            bulk.apply_many(self.dir, entries, "format_disk")
+
+    def test_laps_read_and_reset(self):
+        import json
+        ws = "CN=WS01,OU=Staff," + BASE
+        self.assertEqual(self.dir.laps(ws)["kind"], "")
+        self.db.modify(ldb.Message.from_dict(self.db, {"dn": ws, "ms-Mcs-AdmPwd": "Example-1",
+                                                       "ms-Mcs-AdmPwdExpirationTime": "134000000000000000"},
+                                             ldb.FLAG_MOD_ADD))
+        info = self.dir.laps(ws)
+        self.assertEqual((info["kind"], info["password"]), ("LAPS", "Example-1"))
+        self.assertTrue(info["expires"].startswith("2025"))
+        self.dir.laps_reset(ws)
+        self.assertLess(int(self.db.search(ws, scope=ldb.SCOPE_BASE)[0]["ms-Mcs-AdmPwdExpirationTime"][0]),
+                        134000000000000000 + 10**16)
+        self.db.modify(ldb.Message.from_dict(self.db, {"dn": ws, "msLAPS-Password": json.dumps({"n": "Administrator", "p": "Win-2"})},
+                                             ldb.FLAG_MOD_ADD))
+        self.assertEqual(self.dir.laps(ws)["account"], "Administrator")
+        with self.assertRaises(AdminError):
+            self.dir.laps("CN=Ann,OU=Staff," + BASE)
+
+
+class PowerShellTests(unittest.TestCase):
+    def test_script_travels_base64_and_cannot_break_the_wrapper(self):
+        from oe.adadmin import powershell
+        text = "Write-Output '}' ; \"x\" }  # ' \"\nGet-ADUser -Filter *"
+        wrapped = powershell.wrap(text)
+        self.assertNotIn("Get-ADUser", wrapped)
+        encoded = re.search(r"FromBase64String\('([A-Za-z0-9+/=]+)'\)", wrapped).group(1)
+        self.assertEqual(base64.b64decode(encoded).decode("utf-8"), text)
+        with self.assertRaises(AdminError):
+            powershell.wrap("   ")
+        with self.assertRaises(AdminError):
+            powershell.wrap("x" * (65 * 1024))
+
+    def test_results_and_clixml_errors(self):
+        from oe.adadmin import powershell
+        err = ('#< CLIXML\r\n<Objs Version="1.1.0.1" xmlns="http://schemas.microsoft.com/powershell/2004/04">'
+               '<S S="Error">Get-ADUser : Cannot find an object_x000D__x000A_</S><S S="Error">At line:1 &lt;x&gt;</S></Objs>')
+        seen = []
+        console = powershell.Console("dc01.example.com", runner=lambda s: (seen.append(s), (1, b"partial\r\n", err.encode()))[1])
+        result = console.run("Get-ADUser nobody")
+        self.assertEqual(result, {"output": "partial", "ok": False,
+                                  "errors": "Get-ADUser : Cannot find an object\nAt line:1 <x>"})
+        ok = powershell.Console("pc01.example.com", runner=lambda s: (0, "Città\n".encode(), b"")).run("hostname")
+        self.assertEqual((ok["ok"], ok["output"]), (True, "Città"))
+        with self.assertRaises(AdminError):
+            powershell.Console("bad host;rm")
+
+    def test_snippets_are_plain_read_only_commands(self):
+        from oe.adadmin import powershell
+        for label, text in powershell.SNIPPETS:
+            self.assertFalse(re.search(r"\b(Remove|Set|New|Disable|Enable|Restart|Stop)-", text), label)
+
+
+class FleetOnLdb(DirectoryOnLdb):
+    def test_inventory_summary_and_probe(self):
+        from datetime import datetime, timezone
+        from oe.adadmin import fleet
+        now = datetime(2026, 12, 11, tzinfo=timezone.utc)
+        recent = str(int((now.timestamp() - 86400) * 10_000_000) + 116444736000000000)
+        future = str(int((now.timestamp() + 86400 * 20) * 10_000_000) + 116444736000000000)
+        add = self.db.add
+        add({"dn": "CN=OE01,OU=Staff," + BASE, "objectClass": ["top", "user", "computer"], "name": "OE01",
+             "dNSHostName": "oe01.example.com", "operatingSystem": "Omarchy Enterprise",
+             "operatingSystemVersion": "1.0.0-14 (Omarchy 4.6.1)", "userAccountControl": "4096",
+             "lastLogonTimestamp": recent, "ms-Mcs-AdmPwdExpirationTime": future})
+        add({"dn": "CN=OE02,OU=Staff," + BASE, "objectClass": ["top", "user", "computer"], "name": "OE02",
+             "dNSHostName": "oe02.example.com", "operatingSystem": "Omarchy Enterprise",
+             "operatingSystemVersion": "1.0.0-9 (Omarchy 4.6)", "userAccountControl": "4096", "lastLogonTimestamp": recent})
+        add({"dn": "CN=PC01,CN=Users," + BASE, "objectClass": ["top", "user", "computer"], "name": "PC01",
+             "dNSHostName": "pc01.example.com", "operatingSystem": "Windows 11 Pro", "userAccountControl": "4098"})
+        add({"dn": "CN=SRV1,CN=Users," + BASE, "objectClass": ["top", "user", "computer"], "name": "SRV1",
+             "operatingSystem": "Windows Server 2022 Standard", "userAccountControl": "4096"})
+        computers = fleet.inventory(self.dir, now=now)
+        self.assertEqual([c["name"] for c in computers], ["OE01", "OE02", "PC01", "WS01"])  # no server
+        by = {c["name"]: c for c in computers}
+        self.assertEqual((by["OE01"]["laps"], by["OE01"]["inactive"], by["OE02"]["laps"]), ("ok", False, "missing"))
+        self.assertTrue(by["PC01"]["disabled"])
+        self.assertEqual(by["OE01"]["ou"], "Staff")
+        st = fleet.summary(computers)
+        self.assertEqual((st["omarchy"], st["windows"], st["outdated"], st["newest"]), (3, 1, 1, "1.0.0-14 (Omarchy 4.6.1)"))
+        self.assertTrue(by["OE02"]["outdated"])
+        calls = []
+        reach = fleet.probe(computers, connect=lambda h, p, t: calls.append((h, p)) or (p == 22 and h == "oe01.example.com"))
+        self.assertEqual(reach["oe01.example.com"], {"rdp": False, "ssh": True})
+        self.assertNotIn("pc01.example.com", reach)  # disabled: not probed
+        self.assertEqual(len(calls), 4)

@@ -30,6 +30,61 @@ decides what each account may change: a domain user can read, an administrator c
 | DFS Management | Domain-based namespaces: folders, folder targets, online/offline; replication groups (view) | WinRM |
 | Shared Folders | Shares, share permissions, sessions, open files | WinRM |
 
+## Many objects, CSV, LAPS, operations log
+
+- **Select several objects** (toolbar check button): tick objects, then *Actions on the selection*: enable,
+  disable, unlock, must change password, add to / remove from a group, move, delete. One failure does
+  not stop the others; a summary lists each result.
+- **Export the list to CSV** (*More* menu): the objects shown (folder or search) with name, type,
+  account, description, state and DN. Cells starting with `= + - @` are prefixed with `'` so a
+  spreadsheet does not run them as formulas.
+- **Import users from CSV**: *Save a CSV template* gives the columns (`account, given_name, surname,
+  display_name, password, upn_suffix, description, must_change, disabled, groups` — groups separated by
+  `;`, comma or semicolon files). A preview shows what will be created in the current folder. A row
+  without a password gets a random one and is created **disabled**: reset its password, then enable it.
+  Keep CSV files with passwords out of shared folders and delete them afterwards.
+- **LAPS password** (computer menu): shows the password the domain keeps for the computer
+  (Microsoft LAPS `ms-Mcs-AdmPwd`, or Windows LAPS clear-text `msLAPS-Password`), hidden until you press
+  the eye, if your account may read it; and *Ask the computer for a new password at its next refresh*
+  (expiration set to now, as LAPS UI does). Encrypted Windows LAPS passwords are read on Windows.
+- **Operations log** (*More* menu): every change made from this console — time, account, domain
+  controller, operation, object, result — in `~/.local/state/omarchy-enterprise/ad-operations.log`
+  (mode 0600). It never records values or passwords.
+
+## Workstation fleet
+
+**Workstation fleet** shows every workstation of the domain (Omarchy and Windows; servers and domain
+controllers are left out) from Active Directory: operating system and version, OU, last logon
+(`lastLogonTimestamp`, updated by AD every 9-14 days), LAPS password state and whether it answers on
+RDP (3389) or SSH (22) now — a one-second connection from your PC, nothing is sent. The tiles count
+Omarchy and Windows PCs, reachable ones, PCs not seen for 30 days, without a valid LAPS password and
+Omarchy PCs older than the newest version in the fleet; a click filters the list. From each row:
+LAPS password, properties, copy the host name.
+
+Omarchy Enterprise PCs publish their version: the join writes `operatingSystem` = "Omarchy Enterprise"
+and `operatingSystemVersion` = "<version> (Omarchy <version>)", and each Group Policy refresh updates it
+when it changes, if the computer may write those attributes on its own object (otherwise nothing
+happens and the line in gpupdate says so).
+
+## PowerShell
+
+The **PowerShell** tool runs commands and scripts on a Windows computer of the domain (domain
+controller, server or PC, chosen in *Run on*) through WinRM with your Kerberos ticket — no password.
+On a domain controller the ActiveDirectory, GroupPolicy, DnsServer and DHCP modules are there, so the
+usual domain scripts work (`Get-ADUser`, `New-ADUser`, `Set-ADAccountPassword`, `Get-GPO`, …).
+
+- Type a command or a whole script, or open a `.ps1` file; **Run** (Ctrl+Enter). Output in the lower
+  pane, errors in red; save the script or the output.
+- *Ready-made commands*: domain controllers, replication, dcdiag, FSMO, locked-out and inactive
+  accounts, expiring passwords, computers by OS, GPOs, DHCP scopes, stopped services, disk space, last
+  restart (all read-only).
+- Each run is a new session: variables do not carry over between runs; put related lines in one script.
+- Rights are those of your account on that computer. WinRM must be enabled there (`Enable-PSRemoting`;
+  on by default on Windows Server). To act on a third computer from a server
+  (`Invoke-Command -ComputerName`) Kerberos needs delegation: choose that computer directly in *Run on*.
+- What you type is not saved; the operations log records only "powershell", the computer and the result.
+- Omarchy PCs are not PowerShell targets: they are managed with Group Policy, this console and SSH.
+
 ## Windows servers over WinRM
 
 DHCP, DNS server settings, the certification authority, DFS and file shares are managed with

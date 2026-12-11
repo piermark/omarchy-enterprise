@@ -6,7 +6,15 @@
 #    (libsecret) and is never passed on a command line
 #  - reports problems with desktop notifications
 # Configuration: /etc/omarchy-enterprise/windows-vm.conf (see windows-vm.conf.example).
-# Usage: omarchy-enterprise-windows [--stop | --forget-password]
+# Usage: omarchy-enterprise-windows [--stop | --forget-password | --app 'C:\path\app.exe' [NAME] [ID] | --scan]
+#   --app opens only that program's window on Omarchy (RemoteApp), not the Windows desktop; the VM needs
+#   RemoteApp allowed (TSAppAllowList fDisabledAllowList=1, see the Windows apps guide). All apps of a user share
+#   ONE connection: Windows has one session per account, and a second connection would take it over (the
+#   windows of the first one turned black). The first --app opens the connection with a small hidden PowerShell
+#   in the VM (windows-vm/winapps-agent.ps1) that starts the programs asked for through a private folder; later
+#   --app calls only ask it. --scan asks it for the programs of the Start menu (with their icons), written to
+#   $XDG_RUNTIME_DIR/omarchy-enterprise-winapps/queue/apps.json: it works while apps are open, and a scan
+#   leaves the session ready, so the first app opens faster.
 set -uo pipefail
 
 SYS_CONF=/etc/omarchy-enterprise/windows-vm.conf
@@ -40,9 +48,143 @@ case "${1:-}" in
     [[ -n $WIN_USER ]] && secret-tool clear "${SECRET[@]}" "$WIN_USER"
     rm -f "$USER_CONF"; note "Windows account and password forgotten"
     exit ;;
+  --app)
+    APP_PATH=${2:-}; APP_NAME=${3:-Windows app}; APP_ID=${4:-app}
+    # A Windows program path only (no quotes, no control characters, ends in .exe); the id is a plain slug.
+    if [[ ! $APP_PATH =~ ^[A-Za-z]:\\[^\"\<\>\|\*\?[:cntrl:]]+\.[Ee][Xx][Ee]$ || ! $APP_ID =~ ^[a-z0-9][a-z0-9-]{0,39}$ ]]; then
+      echo "usage: omarchy-enterprise-windows --app 'C:\\path\\app.exe' [NAME] [ID]" >&2; exit 2
+    fi
+    APP_NAME=${APP_NAME//[^[:alnum:] ._()-]/} ;;
+  --scan)
+    # The starter in the VM lists the Start menu programs (request "#scan", answered in the private queue).
+    (( $# == 1 )) || { echo "usage: omarchy-enterprise-windows --scan" >&2; exit 2; }
+    APP_PATH='#scan' APP_NAME="Windows apps" APP_ID=scan ;;
   "") ;;
-  *) echo "usage: omarchy-enterprise-windows [--stop | --forget-password]" >&2; exit 2 ;;
+  *) echo "usage: omarchy-enterprise-windows [--stop | --forget-password | --app PATH [NAME] [ID] | --scan]" >&2; exit 2 ;;
 esac
+APP_PATH=${APP_PATH:-}
+# In-VM app starter (windows-vm/winapps-agent.ps1, installed as $WINAPP_AGENT): reads requests from
+# \\tsclient\oelaunch (this user's private queue, one *.req file each: a valid .exe path, or "#scan"),
+# starts each program, logs to agent.log, writes agent.alive every 0.5 s, and once no app window has been open
+# for 2 minutes (or none ever, for 3 minutes) writes agent.ended and logs the empty session off. The 2 minutes
+# keep the Windows session ready: an app opened again soon after does not wait for a new Windows logon.
+# A starter that finds a previous one still running in its Windows session (named mutex) logs that session off
+# and writes agent.stale: after Omarchy was left with apps open, the next connection went back to that session
+# and Windows never showed any app window again. The queued requests are then opened once in a new session.
+# It also restores app windows that Windows maximized (Edge opens maximized): FreeRDP does not pass Hyprland's
+# size to a window that is maximized on the Windows side, which then stayed cut; Omarchy decides the size.
+# RemoteApp arguments are limited to 16000 bytes of UTF-16 (8000 characters): the full starter did not fit
+# (1.2.0-1: Windows never ran it, so apps and the search waited). The connection therefore runs only this small
+# bootstrap (windows-vm/winapps-bootstrap.ps1 as UTF-16LE base64; a test keeps both equal), which loads the
+# starter copied into the private queue as agent.ps1 when the connection opens.
+WINAPP_AGENT=${OMARCHY_ENTERPRISE_WINAPP_AGENT:-/usr/share/omarchy-enterprise/winapps-agent.ps1}
+AGENT_SCRIPT=JABxAD0AJwBcAFwAdABzAGMAbABpAGUAbgB0AFwAbwBlAGwAYQB1AG4AYwBoACcACgBmAG8AcgAoACQAaQA9ADAAOwAkAGkAIAAtAGwAdAAgADIANAAwACAALQBhAG4AZAAgAC0AbgBvAHQAIAAoAFQAZQBzAHQALQBQAGEAdABoACAAIgAkAHEAXABhAGcAZQBuAHQALgBwAHMAMQAiACkAOwAkAGkAKwArACkAewBTAHQAYQByAHQALQBTAGwAZQBlAHAAIAAtAE0AaQBsAGwAaQBzAGUAYwBvAG4AZABzACAAMgA1ADAAfQAKAHQAcgB5AHsALgAgACgAWwBTAGMAcgBpAHAAdABCAGwAbwBjAGsAXQA6ADoAQwByAGUAYQB0AGUAKABbAEkATwAuAEYAaQBsAGUAXQA6ADoAUgBlAGEAZABBAGwAbABUAGUAeAB0ACgAIgAkAHEAXABhAGcAZQBuAHQALgBwAHMAMQAiACkAKQApAH0AYwBhAHQAYwBoAHsAdAByAHkAewBbAEkATwAuAEYAaQBsAGUAXQA6ADoAQQBwAHAAZQBuAGQAQQBsAGwAVABlAHgAdAAoACIAJABxAFwAYQBnAGUAbgB0AC4AbABvAGcAIgAsACIAYgBvAG8AdABzAHQAcgBhAHAAIABmAGEAaQBsAGUAZAAgACQAKAAkAF8ALgBFAHgAYwBlAHAAdABpAG8AbgAuAE0AZQBzAHMAYQBnAGUAKQBgAHIAYABuACIAKQB9AGMAYQB0AGMAaAB7AH0AOwBsAG8AZwBvAGYAZgB9AAoA
+WINAPP_RUN=${XDG_RUNTIME_DIR:-}/omarchy-enterprise-winapps
+QUEUE=$WINAPP_RUN/queue
+connection_alive() {
+  local pid
+  pid=$(cat "$WINAPP_RUN/connection.pid" 2>/dev/null) || return 1
+  [[ $pid =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null \
+    && tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -Eq 'omarchy-enterprise-windows --(app|scan)'
+}
+enqueue() {
+  local tmp req
+  tmp=$(mktemp "$QUEUE/.req.XXXXXX") || return 1
+  req=$QUEUE/$(date +%s%N).req
+  printf '%s' "$1" > "$tmp" && mv -f "$tmp" "$req" && echo "$req"
+}
+# The starter in the VM has ended (or stopped answering) while the connection is still open: requests would
+# wait until Windows closes the session. While the VM is still starting there is no heartbeat yet: wait.
+agent_gone() {
+  [[ -e $QUEUE/agent.ended ]] && return 0
+  [[ -e $QUEUE/agent.alive ]] && (( $(date +%s) - $(stat -c %Y "$QUEUE/agent.alive" 2>/dev/null || echo 0) > 10 ))
+}
+# The first window of a newly opened app joins Omarchy's tiling like any other window: FreeRDP's RemoteApp
+# windows arrive floating (1.2.0-2: every app opened as a large floating window). A window that is already tiled
+# is floated and re-tiled once instead: Hyprland sends the tile geometry again and FreeRDP passes it to Windows
+# (a fresh session can lay an app out at its own size: Edge was cut). Later windows of the app (dialogs) keep
+# floating; Super+T floats a tiled app again. 2 minutes max. The watcher must not keep the launcher's lock
+# (fd 9): the next app would wait until this window appeared.
+# FreeRDP does not pass to Windows the size Hyprland gives a RemoteApp window, so the app kept its Windows size and
+# looked cut. While the connection runs, write the rectangle of each app window (desktop coordinates: the
+# RemoteApp desktop starts at the top-left corner of the monitors) and its title to the private shared folder;
+# the starter in the VM moves the matching Windows window there. Only with every monitor at scale 1.
+sync_geometry() {
+  (
+    exec 9>&-
+    prev=
+    while sleep 0.5; do
+      mon=$(hyprctl monitors -j 2>/dev/null) || continue
+      jq -e 'all(.[]; .scale == 1)' >/dev/null 2>&1 <<<"$mon" || continue
+      ox=$(jq '[.[] | select((.name | startswith("hypr-rdp")) | not) | .x] | min // 0' <<<"$mon")
+      oy=$(jq '[.[] | select((.name | startswith("hypr-rdp")) | not) | .y] | min // 0' <<<"$mon")
+      cur=$(hyprctl clients -j 2>/dev/null | jq -r --argjson ox "$ox" --argjson oy "$oy" '.[]
+        | select((.class | startswith("oe-winapp")) and .mapped and (.hidden | not) and (.title != ""))
+        | "\(.at[0] - $ox)\t\(.at[1] - $oy)\t\(.size[0])\t\(.size[1])\t\(.title | gsub("[\t\r\n]"; " "))"') || continue
+      [[ $cur == "$prev" ]] && continue
+      printf '%s\n' "$cur" > "$QUEUE/geometry.tmp" && mv -f "$QUEUE/geometry.tmp" "$QUEUE/geometry.txt" && prev=$cur
+    done
+  ) </dev/null >/dev/null 2>&1 &
+  GEOMETRY_PID=$!
+}
+
+settle_new_window() {
+  (
+    exec 9>&-
+    before=" $(hyprctl clients -j 2>/dev/null | jq -r '[.[] | select(.class | startswith("oe-winapp")) | .address] | join(" ")') "
+    # Each new window is claimed by one watcher only (mkdir is atomic): two apps opened a moment apart both took
+    # the first new window, and the second stayed floating. Claims of closed windows are removed.
+    claims=$WINAPP_RUN/settled
+    mkdir -p -m 700 "$claims"
+    open=" $(hyprctl clients -j 2>/dev/null | jq -r '[.[] | .address] | join(" ")') "
+    for c in "$claims"/0x*; do [[ -d $c && $open != *" ${c##*/} "* ]] && rmdir "$c" 2>/dev/null; done
+    addr=
+    for ((i = 0; i < 120; i++)); do
+      sleep 1
+      for a in $(hyprctl clients -j 2>/dev/null | jq -r --arg b "$before" \
+        '.[] | .address as $a | select((.class | startswith("oe-winapp")) and ($b | contains(" " + $a + " ") | not)) | $a'); do
+        [[ $a =~ ^0x[0-9a-f]+$ ]] && mkdir "$claims/$a" 2>/dev/null && { addr=$a; break 2; }
+      done
+    done
+    [[ -n $addr ]] || exit 0
+    sleep 3
+    floating=$(hyprctl clients -j 2>/dev/null | jq -r --arg a "$addr" '.[] | select(.address == $a) | .floating')
+    if [[ $floating == false ]]; then
+      hyprctl eval "hl.dispatch(hl.dsp.window.float({ action = \"on\", window = \"address:$addr\" }))" >/dev/null 2>&1
+      sleep 0.3
+    fi
+    [[ $floating == true || $floating == false ]] \
+      && hyprctl eval "hl.dispatch(hl.dsp.window.float({ action = \"off\", window = \"address:$addr\" }))" >/dev/null 2>&1
+  ) </dev/null >/dev/null 2>&1 &
+}
+if [[ -n $APP_PATH ]]; then
+  [[ -n ${XDG_RUNTIME_DIR:-} && -d $XDG_RUNTIME_DIR ]] || { note "No user runtime directory: log in to the desktop"; exit 1; }
+  mkdir -p -m 700 "$WINAPP_RUN" "$QUEUE" || exit 1
+  exec 9>"$WINAPP_RUN/lock"
+  flock 9
+  if connection_alive && ! agent_gone; then
+    # The connection is open (or the VM is starting for it): ask its starter for one more program.
+    enqueue "$APP_PATH" >/dev/null || { note "$APP_NAME could not be requested"; exit 1; }
+    [[ $APP_PATH == '#scan' ]] || settle_new_window
+    exit 0
+  fi
+  if connection_alive; then
+    # Open connection without a starter: close it (its launcher sees it is no longer the owner) and open a new one.
+    old=$(cat "$WINAPP_RUN/connection.pid")
+    pkill -TERM -P "$old" xfreerdp3 2>/dev/null
+    for ((i = 0; i < 20; i++)); do kill -0 "$old" 2>/dev/null || break; sleep 0.25; done
+  fi
+  rm -f "$QUEUE"/*.req "$QUEUE"/.req.* "$QUEUE"/agent.alive "$QUEUE"/agent.ended "$QUEUE"/agent.stale "$QUEUE"/geometry.txt "$QUEUE"/geometry.tmp "$QUEUE"/apps.tmp
+  [[ -e $QUEUE/agent.log ]] && mv -f "$QUEUE/agent.log" "$QUEUE/agent.log.1"
+  install -m 600 "$WINAPP_AGENT" "$QUEUE/agent.ps1" || { note "Windows apps starter missing: $WINAPP_AGENT"; exit 1; }
+  # New id for each connection: a starter left running in a session this connection goes back to hands over to the
+  # starter just copied (Windows does not run the program again when it reconnects to a session).
+  ( umask 077; od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > "$QUEUE/connection.id" )
+  enqueue "$APP_PATH" >/dev/null || { note "$APP_NAME could not be requested"; exit 1; }
+  echo $$ > "$WINAPP_RUN/connection.pid"
+  exec 9>&-
+  trap '[[ $(cat "$WINAPP_RUN/connection.pid" 2>/dev/null) == $$ ]] && rm -f "$WINAPP_RUN/connection.pid"' EXIT
+fi
 
 # 0. Which Windows account to use. A domain user (user@domain, as SSSD names them) signs in to the VM with
 #    the same account, like on a domain-joined Windows PC (the VM must be joined to that domain). The account
@@ -99,17 +241,81 @@ fi
 HYPR_SCALE=$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused == true) | .scale' 2>/dev/null)
 SCALE_PERCENT=$(awk -v s="${HYPR_SCALE:-1}" 'BEGIN { print int(s * 100) }')
 
-RDP_ARGS=("/u:$WIN_USER" "/p:$WIN_PASS" "/v:$HOST:$PORT" -grab-keyboard /sound /microphone /clipboard
-  "/title:$TITLE" /dynamic-resolution /gfx:AVC444 /floatbar:sticky:off,default:visible,show:fullscreen)
+# The hidden PowerShell runs through conhost --headless (Windows 10 1809 or later): in RemoteApp even a hidden
+# console showed as a black window.
+CONHOST='C:\Windows\System32\conhost.exe'
+HEADLESS_PS='--headless C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand'
+if [[ -n $APP_PATH ]]; then
+  # RemoteApp windows in Hyprland (named rules: applying them again only replaces them). They are ordinary
+  # Omarchy windows (borders, title bar where Omarchy shows one, tiling, workspaces); menus and pop-ups are
+  # separate windows, so focus must not jump to whatever the mouse crosses. The 1.0.0-17 rule that hid the
+  # Omarchy title bar is switched off.
+  hyprctl eval 'hl.window_rule({ name = "oe-winapp-focus", match = { class = "^oe-winapp.*$" }, no_follow_mouse = true })' >/dev/null 2>&1 || true
+  hyprctl eval 'hl.window_rule({ name = "oe-winapp-frame", enabled = false })' >/dev/null 2>&1 || true
+  # RemoteApp: only the program's windows, as Omarchy windows (one class per app for the dock and rules)
+  RDP_ARGS=("/u:$WIN_USER" "/p:$WIN_PASS" "/v:$HOST:$PORT" /sound /clipboard "/drive:oelaunch,$QUEUE"
+    "/app:program:$CONHOST,cmd:$HEADLESS_PS $AGENT_SCRIPT,name:Windows apps"
+    "/wm-class:oe-winapp")
+  # Windows draws RemoteApp windows only inside the session's desktop (1024x768 unless told otherwise): a
+  # maximized or tiled app bigger than that is cut. The desktop spans the Omarchy monitors (pixels; the
+  # hypr-rdp virtual output is ignored), so every window size Hyprland gives is drawn whole.
+  APP_SIZE=$(hyprctl monitors -j 2>/dev/null | jq -r '[.[] | select((.name | startswith("hypr-rdp")) | not)]
+    | if length == 0 then empty else
+      "\(([map(.x + .width) | max] | first) - ([map(.x) | min] | first))x\(([map(.y + .height) | max] | first) - ([map(.y) | min] | first))"
+      end' 2>/dev/null)
+  if [[ $APP_SIZE =~ ^([0-9]+)x([0-9]+)$ ]] && ((BASH_REMATCH[1] >= 640 && BASH_REMATCH[2] >= 480)); then
+    W=$(( BASH_REMATCH[1] > 8192 ? 8192 : BASH_REMATCH[1] )) H=$(( BASH_REMATCH[2] > 8192 ? 8192 : BASH_REMATCH[2] ))
+    RDP_ARGS+=("/size:$(( W / 2 * 2 ))x$(( H / 2 * 2 ))")
+  fi
+  # For diagnosis: the RemoteApp desktop size asked for (FreeRDP's default is 1024x768)
+  echo "$(date +%H:%M:%S) ${APP_SIZE:-none} -> $(printf '%s\n' "${RDP_ARGS[@]}" | sed -n 's|^/size:||p' | grep . || echo default)" \
+    > "$WINAPP_RUN/connection.size" 2>/dev/null || true
+else
+  RDP_ARGS=("/u:$WIN_USER" "/p:$WIN_PASS" "/v:$HOST:$PORT" -grab-keyboard /sound /microphone /clipboard
+    "/title:$TITLE" /dynamic-resolution /gfx:AVC444 /floatbar:sticky:off,default:visible,show:fullscreen)
+fi
 if [[ -n $CERT_FINGERPRINT ]]; then RDP_ARGS+=("/cert:fingerprint:sha256:$CERT_FINGERPRINT"); else RDP_ARGS+=(/cert:tofu); fi
 if ((SCALE_PERCENT >= 170)); then RDP_ARGS+=("/scale:180")
 elif ((SCALE_PERCENT >= 130)); then RDP_ARGS+=("/scale:140"); fi
 
+[[ -n $APP_PATH && $APP_PATH != '#scan' ]] && settle_new_window
+[[ -n $APP_PATH ]] && sync_geometry
 printf '%s\n' "${RDP_ARGS[@]}" | xfreerdp3 /args-from:stdin
 rc=$?
+[[ -n ${GEOMETRY_PID:-} ]] && kill "$GEOMETRY_PID" 2>/dev/null
 unset WIN_PASS
-# 0 = closed normally; 12 = logged off from Windows
-if ((rc != 0 && rc != 12)); then
+# A program asked for while the starter in the VM was already ending (no window left) is still in the queue:
+# open a new connection for it.
+if [[ -n $APP_PATH ]]; then
+  exec 9>"$WINAPP_RUN/lock"
+  flock 9
+  if [[ $(cat "$WINAPP_RUN/connection.pid" 2>/dev/null) == "$$" ]]; then
+    left=$(command ls "$QUEUE"/*.req 2>/dev/null | head -1)
+    next=; [[ -n $left ]] && next=$(cat "$left" 2>/dev/null)
+    # Session left from before (see agent.stale): open the requests once more in a new session, only once.
+    if [[ -e $QUEUE/agent.stale ]]; then
+      if [[ -n ${OE_WINAPP_RELAUNCHED:-} ]]; then
+        note "The Windows apps session could not be renewed: shut down the VM from the Control Center and try again"
+        next=
+      fi
+      export OE_WINAPP_RELAUNCHED=1
+    fi
+    rm -f "$WINAPP_RUN/connection.pid" "$QUEUE"/*.req; trap - EXIT
+    exec 9>&-
+    [[ $next == '#scan' ]] && exec "$0" --scan
+    [[ -n $next ]] && exec "$0" --app "$next"
+  else
+    rc=0   # replaced by a newer connection (see above): not an error
+  fi
+  exec 9>&-
+fi
+# 0 = closed normally; 12 = logged off from Windows; 5 = another app of the same account opened: Windows moved
+# this connection's windows to the new one (one Windows session per account), so nothing was lost
+if [[ $APP_PATH == '#scan' ]] && ((rc != 0 && rc != 12 && rc != 5)); then
+  echo "the connection to the VM ended with error $rc" >&2
+elif [[ -n $APP_PATH ]] && ((rc != 0 && rc != 12 && rc != 5)); then
+  note "$APP_NAME did not open (error $rc). Is RemoteApp allowed in the VM and is $APP_PATH installed there? Close an open Windows desktop session first."
+elif ((rc != 0 && rc != 12)); then
   note "Connection ended with error $rc. If the Windows password changed: omarchy-enterprise-windows --forget-password"
 fi
 exit $rc

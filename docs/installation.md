@@ -1,7 +1,7 @@
 # Installation and evaluation
 
 The supported target is an x86_64 workstation running Omarchy 4.6 or 4.5,
-which is based on Arch Linux. Version 1.0.0 was tested on Omarchy 4.6 (Hyprland
+which is based on Arch Linux. Version 1.2.0 was tested on Omarchy 4.6.1 (Hyprland
 0.57) on a real reference workstation joined to a real Active Directory domain;
 earlier versions were exercised on Omarchy 4.5, and the signed package was
 installed from the signed pacman repository in a clean Arch environment.
@@ -93,7 +93,7 @@ Install `omarchy-enterprise-rdp` on a workstation joined to Active Directory, th
 configure it once:
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-1.0.0-1-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.2.0-1-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
 ```
 

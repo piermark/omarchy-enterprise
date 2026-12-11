@@ -30,6 +30,63 @@ a decidere cosa può modificare ogni account: un utente di dominio legge, un amm
 | Gestione DFS | Spazi dei nomi di dominio: cartelle, destinazioni, online/offline; gruppi di replica (vista) | WinRM |
 | Cartelle condivise | Condivisioni, autorizzazioni di condivisione, sessioni, file aperti | WinRM |
 
+## Più oggetti, CSV, LAPS, registro delle operazioni
+
+- **Seleziona più oggetti** (pulsante con la spunta): spunta gli oggetti, poi *Azioni sulla selezione*:
+  abilita, disabilita, sblocca, cambio password al prossimo accesso, aggiungi a / togli da un gruppo,
+  sposta, elimina. Un errore non ferma gli altri; un riepilogo mostra l'esito di ciascuno.
+- **Esporta l'elenco in CSV** (menu *Altro*): gli oggetti mostrati (cartella o ricerca) con nome, tipo,
+  account, descrizione, stato e DN. Le celle che iniziano con `= + - @` ricevono un `'` davanti, così un
+  foglio di calcolo non le esegue come formule.
+- **Importa utenti da CSV**: *Salva un modello CSV* dà le colonne (`account, given_name, surname,
+  display_name, password, upn_suffix, description, must_change, disabled, groups` — gruppi separati da
+  `;`, file con virgola o punto e virgola). Un'anteprima mostra cosa verrà creato nella cartella corrente.
+  Una riga senza password riceve una password casuale e l'utente viene creato **disattivato**: reimposta
+  la password, poi attivalo. Non lasciare i CSV con password in cartelle condivise ed eliminali dopo l'uso.
+- **Password LAPS** (menu del computer): mostra la password che il dominio conserva per il computer
+  (Microsoft LAPS `ms-Mcs-AdmPwd`, o Windows LAPS in chiaro `msLAPS-Password`), nascosta finché non premi
+  l'occhio, se il tuo account può leggerla; e *Chiedi al computer una nuova password al prossimo
+  aggiornamento* (scadenza messa ad adesso, come fa LAPS UI). Le password Windows LAPS cifrate si leggono
+  da Windows.
+- **Registro delle operazioni** (menu *Altro*): ogni modifica fatta da questa console — ora, account,
+  domain controller, operazione, oggetto, esito — in `~/.local/state/omarchy-enterprise/ad-operations.log`
+  (permessi 0600). Non registra mai valori né password.
+
+## Parco postazioni
+
+**Parco postazioni** mostra tutte le postazioni del dominio (Omarchy e Windows; server e domain controller
+esclusi) da Active Directory: sistema operativo e versione, UO, ultimo accesso (`lastLogonTimestamp`,
+aggiornato da AD ogni 9-14 giorni), stato della password LAPS e se risponde ora su RDP (3389) o SSH (22) —
+una connessione di un secondo dal tuo PC, senza inviare nulla. I riquadri contano PC Omarchy e Windows,
+quelli raggiungibili, quelli non visti da 30 giorni, senza password LAPS valida e i PC Omarchy più vecchi
+dell'ultima versione presente; un clic filtra l'elenco. Da ogni riga: password LAPS, proprietà, copia il
+nome host.
+
+I PC Omarchy Enterprise pubblicano la propria versione: l'unione al dominio scrive `operatingSystem` =
+"Omarchy Enterprise" e `operatingSystemVersion` = "<versione> (Omarchy <versione>)", e ogni aggiornamento
+dei Criteri di gruppo la aggiorna quando cambia, se il computer può scrivere quegli attributi sul proprio
+oggetto (altrimenti non succede nulla e la riga di gpupdate lo dice).
+
+## PowerShell
+
+Lo strumento **PowerShell** esegue comandi e script su un computer Windows del dominio (domain
+controller, server o PC, scelto in *Esegui su*) via WinRM con il tuo ticket Kerberos, senza password.
+Sui domain controller ci sono i moduli ActiveDirectory, GroupPolicy, DnsServer e DHCP, quindi funzionano
+i soliti script di dominio (`Get-ADUser`, `New-ADUser`, `Set-ADAccountPassword`, `Get-GPO`, …).
+
+- Scrivi un comando o uno script intero, oppure apri un file `.ps1`; **Esegui** (Ctrl+Invio). L'output è
+  nel riquadro in basso, gli errori in rosso; puoi salvare lo script o l'output.
+- *Comandi pronti*: domain controller, replica, dcdiag, FSMO, account bloccati e inattivi, password in
+  scadenza, computer per sistema operativo, GPO, ambiti DHCP, servizi fermi, spazio disco, ultimo riavvio
+  (tutti in sola lettura).
+- Ogni esecuzione è una sessione nuova: le variabili non restano tra un'esecuzione e l'altra; metti le
+  righe collegate in un unico script.
+- I permessi sono quelli del tuo account su quel computer. WinRM deve essere attivo (`Enable-PSRemoting`;
+  già attivo di default su Windows Server). Per agire su un terzo computer partendo da un server
+  (`Invoke-Command -ComputerName`) Kerberos richiede la delega: scegli direttamente quel computer in *Esegui su*.
+- Quello che scrivi non viene salvato; il registro delle operazioni annota solo "powershell", il computer e l'esito.
+- I PC Omarchy non sono destinazioni PowerShell: si gestiscono con i Criteri di gruppo, questa console e SSH.
+
 ## Server Windows via WinRM
 
 DHCP, impostazioni del server DNS, autorità di certificazione, DFS e condivisioni si gestiscono con

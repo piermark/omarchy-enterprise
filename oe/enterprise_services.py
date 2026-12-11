@@ -60,9 +60,11 @@ RDP_DEFAULTS = {
     "single_session_per_user": True,
     "disconnected_timeout_minutes": 120,
     "idle_timeout_minutes": 0,
+    "allow_ip_logon": True,
     "session_memory_max": "25%",
     "session_tasks_max": 4096,
     "session_cpu_quota": "200%",
+    "seat_resolution": "client",
 }
 
 
@@ -82,10 +84,12 @@ def rdp_validate(document):
     _require(isinstance(minutes, int) and 0 <= minutes <= 10080, "disconnected_timeout_minutes")
     idle = doc["idle_timeout_minutes"]
     _require(isinstance(idle, int) and 0 <= idle <= 10080, "idle_timeout_minutes")
+    _require(isinstance(doc["allow_ip_logon"], bool), "allow_ip_logon")
     _require(isinstance(doc["session_memory_max"], str) and _MEMORY.match(doc["session_memory_max"]), "session_memory_max")
     tasks = doc["session_tasks_max"]
     _require(isinstance(tasks, int) and 64 <= tasks <= 1_000_000, "session_tasks_max")
     _require(isinstance(doc["session_cpu_quota"], str) and _QUOTA.match(doc["session_cpu_quota"]), "session_cpu_quota")
+    _require(doc["seat_resolution"] in ("client", "monitor"), "seat_resolution")
     return doc
 
 
@@ -106,9 +110,11 @@ def rdp_render(document):
         f"single_session_per_user = {'true' if doc['single_session_per_user'] else 'false'}",
         f"disconnected_timeout_minutes = {doc['disconnected_timeout_minutes']}",
         f"idle_timeout_minutes = {doc['idle_timeout_minutes']}",
+        f"allow_ip_logon = {'true' if doc['allow_ip_logon'] else 'false'}",
         f"session_memory_max = {_toml_string(doc['session_memory_max'])}",
         f"session_tasks_max = {doc['session_tasks_max']}",
         f"session_cpu_quota = {_toml_string(doc['session_cpu_quota'])}",
+        f"seat_resolution = {_toml_string(doc['seat_resolution'])}",
     ]
     return "\n".join(lines) + "\n"
 

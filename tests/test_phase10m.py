@@ -85,7 +85,7 @@ class Phase10M(unittest.TestCase):
         self.assertEqual(rows["SDDM login acceptance"].code, "NOT TESTED")
 
     def test_routes_administrative_boundaries_and_rdp(self):
-        for route in model.PAGES.keys() - {"installer", "files"}:
+        for route in model.PAGES.keys() - {"installer", "files", "setup"}:
             self.assertTrue(callable(getattr(self.backend, route)), route)
         runtime = diagnostics.windows_runtime(root=self.root)
         with patch.object(diagnostics, "services", return_value={}), patch.object(

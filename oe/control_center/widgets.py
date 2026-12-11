@@ -14,6 +14,7 @@ SYMBOLS = {
     "OFF": "action-unavailable-symbolic", "UNAVAILABLE": "dialog-warning-symbolic",
     "NOT TESTED": "dialog-question-symbolic", "RECORDED": "document-open-recent-symbolic",
     "RUNNING": "media-playback-start-symbolic", "STOPPED": "media-playback-stop-symbolic",
+    "WAITING PERMISSION": "changes-prevent-symbolic",
 }
 
 
@@ -22,7 +23,7 @@ TONES = {
     **dict.fromkeys(("ACTIVE", "AVAILABLE", "PASS", "CONFIGURED", "READY", "RUNNING", "RECORDED", "ON DEMAND"), "ok"),
     **dict.fromkeys(("NOT TESTED", "NOT_TESTED", "NOT CONFIGURED", "NOT_CONFIGURED", "UNKNOWN", "ACCESS RESTRICTED",
                      "EXPERIMENTAL", "INACTIVE", "ACTIVATING", "DEACTIVATING", "RELOADING", "RENEWAL_DUE",
-                     "UNVERIFIED", "MISSING", "MISSING_STORE", "MANUAL START ONLY"), "warning"),
+                     "UNVERIFIED", "MISSING", "MISSING_STORE", "MANUAL START ONLY", "WAITING PERMISSION"), "warning"),
     **dict.fromkeys(("FAILED", "BLOCKED", "UNAVAILABLE", "INVALID", "EXPIRED", "UNSAFE", "NOT_YET_VALID"), "error"),
 }
 

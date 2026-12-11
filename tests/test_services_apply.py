@@ -59,6 +59,16 @@ class ServicesApply(unittest.TestCase):
         self.assertEqual(len(list((self.root / "etc/oe-rdp").glob("oe-rdp.toml.bak-*"))), 1)
         self.assertEqual(host.calls[-1], "systemctl disable --now oe-rdp")
 
+    def test_changing_the_seat_resolution_restarts_the_workstation_agent(self):
+        host = FakeHost(self.root)
+        doc = document(self.tmp.name, {"allowed_groups": ["g"]})
+        self.assertEqual(sa.main(self.args(service="rdp", document=doc), host), 0)
+        self.assertNotIn("loginctl show-seat seat0 -p ActiveSession --value", host.calls)  # default unchanged
+        self.assertIn('seat_resolution = "client"', (self.root / "etc/oe-rdp/oe-rdp.toml").read_text())
+        doc = document(self.tmp.name, {"allowed_groups": ["g"], "seat_resolution": "monitor"})
+        self.assertEqual(sa.main(self.args(service="rdp", document=doc), host), 0)
+        self.assertEqual(host.calls[-1], "loginctl show-seat seat0 -p ActiveSession --value")
+
     def test_invalid_documents_change_nothing(self):
         host = FakeHost(self.root)
         doc = document(self.tmp.name, {"allowed_groups": []})

@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<policyDefinitionResources xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <displayName>Omarchy Enterprise</displayName>
+  <description>Omarchy Enterprise</description>
+  <resources>
+    <stringTable>
+      <string id="OmarchyEnterprise">Omarchy Enterprise</string>
+      <string id="SUPPORTED_OmarchyEnterprise20">Omarchy Enterprise 2.0 o successivo (PC Omarchy Linux)</string>
+      <string id="RemoteDesktop">Desktop remoto</string>
+      <string id="RemoteDesktop_Help">Desktop remoto di Windows (mstsc) verso il PC Omarchy con account di dominio.
+
+Attivato: il servizio oe-rdp viene attivato con queste impostazioni. I gruppi consentiti sono gruppi AD (es. Domain Users); un nome senza @ è del dominio del PC. Desktop separati: ogni utente ha un proprio desktop (multisessione); altrimenti gli utenti si collegano al desktop aperto sul PC.
+
+Disattivato: il Desktop remoto viene disattivato.
+
+Non configurato: il PC mantiene le proprie impostazioni (Centro di controllo).</string>
+      <string id="SSH">SSH per gli account di dominio</string>
+      <string id="SSH_Help">Attivato: gli account di dominio dei gruppi elencati possono accedere via SSH con la password o un ticket Kerberos. Gli account locali non cambiano.
+
+Disattivato: SSH solo per gli account locali.
+
+Non configurato: il PC mantiene le proprie impostazioni.</string>
+      <string id="Proxy">Server proxy</string>
+      <string id="Proxy_Help">Attivato: browser, aggiornamenti e strumenti da riga di comando di tutti gli account usano questo proxy HTTP, dal prossimo accesso. Lascia il dominio (.example.com) e le reti interne nelle eccezioni.
+
+Disattivato: nessun proxy.
+
+Non configurato: il PC mantiene le proprie impostazioni.</string>
+      <string id="Firewall">Firewall: reti autorizzate al Desktop remoto</string>
+      <string id="Firewall_Help">Attivato: il firewall (ufw) del PC Omarchy permette a questi indirizzi o reti (es. 192.0.2.0/24) di raggiungere il Desktop remoto (3389/tcp). Le regole create da una versione precedente di questo criterio e non più elencate vengono rimosse.
+
+Disattivato o Non configurato: le regole create da questo criterio vengono rimosse; le altre regole non vengono toccate.</string>
+      <string id="Administrators">Amministratori del PC</string>
+      <string id="Administrators_Help">I membri di questi gruppi AD (es. Domain Admins) amministrano il PC Omarchy: sudo e richieste da amministratore con la propria password. L'elenco sostituisce i gruppi amministratori del PC; i membri locali di wheel mantengono i loro diritti.</string>
+      <string id="LoginScreen">Usa la schermata di accesso Enterprise</string>
+      <string id="LoginScreen_Help">Attivato: dal prossimo riavvio si usa la schermata di accesso Enterprise (account di dominio e locali).
+
+Disattivato: il PC torna a SDDM.
+
+Non configurato: il PC mantiene la propria impostazione.</string>
+      <string id="Groups">Gruppi AD</string>
+      <string id="AllowedGroups">Gruppi AD consentiti</string>
+      <string id="Multisession">Un desktop separato per ogni utente (multisessione)</string>
+      <string id="MaxSessions">Numero massimo di sessioni</string>
+      <string id="DisconnectedTimeoutMinutes">Termina le sessioni disconnesse dopo (minuti, 0 = mai)</string>
+      <string id="IdleTimeoutMinutes">Disconnetti le sessioni inattive dopo (minuti, 0 = mai)</string>
+      <string id="AllowIpLogon">Consenti connessioni per indirizzo IP (NTLMv2 verificato dal dominio)</string>
+      <string id="Kerberos">Accetta i ticket Kerberos</string>
+      <string id="Host">Host del proxy</string>
+      <string id="Port">Porta</string>
+      <string id="Exceptions">Eccezioni (indirizzi raggiunti direttamente)</string>
+      <string id="RemoteDesktopFrom">Indirizzi o reti</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="RemoteDesktop">
+        <listBox refId="AllowedGroups">Gruppi AD consentiti</listBox>
+        <checkBox refId="Multisession" defaultChecked="true">Un desktop separato per ogni utente (multisessione)</checkBox>
+        <decimalTextBox refId="MaxSessions" defaultValue="10">Numero massimo di sessioni</decimalTextBox>
+        <decimalTextBox refId="DisconnectedTimeoutMinutes" defaultValue="120">Termina le sessioni disconnesse dopo (minuti, 0 = mai)</decimalTextBox>
+        <decimalTextBox refId="IdleTimeoutMinutes" defaultValue="0">Disconnetti le sessioni inattive dopo (minuti, 0 = mai)</decimalTextBox>
+        <checkBox refId="AllowIpLogon" defaultChecked="true">Consenti connessioni per indirizzo IP (NTLMv2 verificato dal dominio)</checkBox>
+      </presentation>
+      <presentation id="SSH">
+        <listBox refId="Groups">Gruppi AD</listBox>
+        <checkBox refId="Kerberos" defaultChecked="true">Accetta i ticket Kerberos</checkBox>
+      </presentation>
+      <presentation id="Proxy">
+        <textBox refId="Host"><label>Host del proxy</label></textBox>
+        <decimalTextBox refId="Port" defaultValue="3128">Porta</decimalTextBox>
+        <listBox refId="Exceptions">Eccezioni (indirizzi raggiunti direttamente)</listBox>
+      </presentation>
+      <presentation id="Firewall">
+        <listBox refId="RemoteDesktopFrom">Indirizzi o reti</listBox>
+      </presentation>
+      <presentation id="Administrators">
+        <listBox refId="Groups">Gruppi AD</listBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

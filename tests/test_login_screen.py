@@ -146,3 +146,50 @@ class GreeterFilesTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CloseRemoteSessionTests(unittest.TestCase):
+    """The login screen logs off a separate remote desktop of the same account before the desktop starts."""
+
+    def run_hook(self, listing, pam_type="open_session", manager_env=None):
+        import socket
+        import subprocess
+        import tempfile
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1]
+        with tempfile.TemporaryDirectory() as fake:
+            calls = Path(fake, "calls")
+            runtime = Path(fake, "run")
+            bus = None
+            if manager_env is not None:
+                runtime.joinpath("1500").mkdir(parents=True)
+                bus = socket.socket(socket.AF_UNIX)
+                bus.bind(str(runtime / "1500" / "bus"))
+                Path(fake, "manager-env").write_text(manager_env)
+            runuser = (f'case "$*" in *show-environment*) cat {fake}/manager-env ;; '
+                       f'*unset-environment*) a="$*"; echo "unset ${{a##*unset-environment }}" >> {calls} ;; esac\n')
+            for name, body in (("oe-rdp-sessions", f'echo "$*" >> {calls}\n[ "$1" = list ] && printf "%b\\n" "{listing}"\n'),
+                               ("id", "echo 1500\n"), ("logger", "true\n"), ("systemctl", "exit 3\n"), ("sleep", "true\n"),
+                               ("runuser", runuser), ("env", 'exec "$@"\n'), ("grep", 'exec /usr/bin/grep "$@"\n')):
+                Path(fake, name).write_text("#!/bin/sh\n" + body)
+                Path(fake, name).chmod(0o755)
+            script = (root.joinpath("greeter/close-remote-session").read_text()
+                      .replace("/usr/bin/", fake + "/").replace("/run/user/", f"{runtime}/"))
+            subprocess.run(["sh", "-c", script], env={"PAM_TYPE": pam_type, "PAM_USER": "user1@example.com", "PATH": "/usr/bin"},
+                           check=True, timeout=10)
+            return calls.read_text().split("\n")[:-1] if calls.exists() else []
+
+    def test_remote_session_of_the_user_is_closed(self):
+        listing = "UID USER KIND\\n1500 user1@example.com remote 42 - - 0h01m"
+        self.assertEqual(self.run_hook(listing), ["list", "close 1500"])
+
+    def test_remote_environment_left_in_the_user_manager_is_cleared(self):
+        manager = ("HOME=/home/user1\nLD_LIBRARY_PATH=/var/lib/oe-rdp/aquamarine:/usr/lib/oe-rdp/aquamarine\n"
+                   "AQ_HEADLESS_RENDER_NODE=/dev/dri/renderD128\nWAYLAND_DISPLAY=wayland-1\nLANG=it_IT.UTF-8\n")
+        calls = self.run_hook("", manager_env=manager)
+        self.assertEqual(calls, ["list", "unset AQ_HEADLESS_RENDER_NODE WAYLAND_DISPLAY LD_LIBRARY_PATH"])
+        self.assertEqual(self.run_hook("", manager_env="HOME=/home/user1\nLD_LIBRARY_PATH=/opt/x\n"), ["list"])
+
+    def test_seat_session_or_other_users_are_left_alone(self):
+        self.assertEqual(self.run_hook("1500 user1@example.com seat 42\\n1600 user2 remote 43"), ["list"])
+        self.assertEqual(self.run_hook("1500 user1@example.com remote 42", pam_type="close_session"), [])

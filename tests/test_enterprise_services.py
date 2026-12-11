@@ -17,6 +17,8 @@ class RemoteDesktopService(unittest.TestCase):
         back = es.rdp_parse(text, enabled_at_boot=False)
         self.assertEqual(back["session_mode"], "multisession")
         self.assertFalse(back["enabled_at_boot"])
+        self.assertIs(data["allow_ip_logon"], True, "connections by IP address are allowed by default")
+        self.assertIs(es.rdp_parse(es.rdp_render(doc | {"allow_ip_logon": False}))["allow_ip_logon"], False)
 
     def test_invalid_documents_name_the_field(self):
         base = {"allowed_groups": ["g"]}
@@ -24,7 +26,7 @@ class RemoteDesktopService(unittest.TestCase):
                               ({"allowed_groups": ["a,b"]}, "allowed_groups"), ({"allowed_groups": ["G", "g"]}, "allowed_groups"),
                               ({"max_sessions": 0}, "max_sessions"), ({"session_memory_max": "4 GB"}, "session_memory_max"),
                               ({"session_cpu_quota": "2"}, "session_cpu_quota"), ({"session_tasks_max": 1}, "session_tasks_max"),
-                              ({"extra": 1}, "extra")]:
+                              ({"allow_ip_logon": "yes"}, "allow_ip_logon"), ({"extra": 1}, "extra")]:
             with self.subTest(change=change):
                 with self.assertRaises(es.Invalid) as raised:
                     es.rdp_validate(base | change)

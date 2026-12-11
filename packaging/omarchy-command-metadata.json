@@ -69,6 +69,6 @@
   },
   "omarchy-enterprise-ad": {
     "summary": "Active Directory administration: users and computers, DNS, DHCP, Group Policy",
-    "args": "[--page users|dns|dhcp|gpo]"
+    "args": "[--page users|fleet|dns|dhcp|gpo|powershell]"
   }
 }
