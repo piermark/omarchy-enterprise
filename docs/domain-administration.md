@@ -112,3 +112,6 @@ other server roles.
 - ADSI Edit writes without the checks of the other tools.
 - Try changes on test objects first; every change is made with your own account and is
   recorded by the domain controllers like a change from Windows.
+
+Migration of a user from an old Windows PC (files, bookmarks, drives, printers, programs): see
+[Migration from Windows](migration-from-windows.md).

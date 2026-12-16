@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
 pkgname=omarchy-enterprise
-pkgver=1.2.1
-pkgrel=7
+pkgver=1.2.2
+pkgrel=19
 pkgdesc='Workstation policy and administration tools for Omarchy Linux'
 arch=('any')
 url='https://github.com/piermark/omarchy-enterprise'
 license=('MIT')
-depends=('bash' 'python')
+depends=('bash' 'python' 'python-cryptography')
 makedepends=('gettext')
 optdepends=('python-gobject: native Control Center and installer bindings'
             'gtk4>=4.8: native graphical interface'
@@ -19,6 +19,7 @@ optdepends=('python-gobject: native Control Center and installer bindings'
             'glib2: SMB resource launcher'
             'gvfs-smb: SMB file manager integration'
             'cups: printing'
+            'smbclient: migration from Windows and printers of Windows print servers (oe-smb)'
             'openssl: certificate inspection and Remote Desktop TLS provisioning'
             'omarchy-enterprise-rdp: Remote Desktop service (mstsc with Active Directory login)'
             'thunderbird: contacts, calendars and the LDAP address book'
@@ -126,6 +127,13 @@ package() {
     install -Dm644 windows-vm/50-omarchy-enterprise-windows.rules "$pkgdir/usr/share/polkit-1/rules.d/50-omarchy-enterprise-windows.rules"
     install -Dm644 windows-vm/windows-vm.conf.example "$pkgdir/usr/share/$pkgname/windows-vm.conf.example"
     install -Dm644 windows-vm/omarchy-enterprise-windows.desktop "$pkgdir/usr/share/applications/omarchy-enterprise-windows.desktop"
+    # "Open with Windows": in Folio's right-click menu (plugin) and in "Open with" of other file managers
+    install -Dm644 windows-vm/omarchy-enterprise-open-with-windows.desktop \
+        "$pkgdir/usr/share/applications/omarchy-enterprise-open-with-windows.desktop"
+    install -Dm644 -t "$pkgdir/usr/share/folio/plugins/omarchy-enterprise-windows" folio/omarchy-enterprise-windows/manifest.json
+    install -Dm644 -t "$pkgdir/usr/share/folio/plugins/omarchy-enterprise-windows/i18n" folio/omarchy-enterprise-windows/i18n/*.json
+    # CUPS backend for printers of Windows print servers (Kerberos of whoever prints); 0700: CUPS runs it as root
+    install -Dm700 cups/oe-smb "$pkgdir/usr/lib/cups/backend/oe-smb"
     install -Dm644 docs/windows-vm.md "$pkgdir/usr/share/doc/$pkgname/windows-vm.md"
     install -Dm644 -t "$pkgdir/usr/lib/systemd/system" \
         group-policy/omarchy-enterprise-gpupdate.service group-policy/omarchy-enterprise-gpupdate.timer
@@ -134,7 +142,8 @@ package() {
         install -Dm644 "group-policy/$language/OmarchyEnterprise.adml" \
             "$pkgdir/usr/share/$pkgname/group-policy/$language/OmarchyEnterprise.adml"
     done
-    for guide in domain-administration.md sign-in-and-ssh.md proxy.md configure-this-pc.md firewall.md group-policy.md laps.md; do
+    for guide in domain-administration.md sign-in-and-ssh.md proxy.md configure-this-pc.md firewall.md group-policy.md laps.md \
+                 migration-from-windows.md vmware.md; do
         install -Dm644 "docs/$guide" "$pkgdir/usr/share/doc/$pkgname/$guide"
         install -Dm644 "docs/it/$guide" "$pkgdir/usr/share/doc/$pkgname/it/$guide"
     done

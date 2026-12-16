@@ -50,6 +50,7 @@ class Center(Adw.Application):
         self.window = Adw.ApplicationWindow(application=self, default_width=1050, default_height=730,
                                             title=_("Enterprise Control Center"))
         self.window.set_size_request(360, 430)
+        services_page.admin_auth.set_asker(services_page.admin_auth.password_asker(lambda: self.window))
         self.window.connect("realize", self.identify_window)
         self.window.connect("close-request", self.close_window)
         scroll = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
@@ -165,7 +166,7 @@ class Center(Adw.Application):
             self.body.append(services_page.windows_launcher(self))
             self.body.append(services_page.windows_apps_section(self))
         self.body.append(group(rows))
-        if view.advanced is not None and self.route not in ("access", "proxy", "firewall", "grouppolicy"):
+        if view.advanced is not None and self.route not in ("access", "proxy", "firewall", "grouppolicy", "vmware"):
             self.body.append(button(_("Advanced diagnostics"), lambda: dialog(
                 self.window, _("Advanced diagnostics"), _("Categorical backend diagnostics."),
                 child=scrolled_text(json.dumps(view.advanced, indent=2)))))
@@ -179,6 +180,8 @@ class Center(Adw.Application):
             self.body.append(services_page.firewall_page(self, (view.advanced or {}).get("firewall") or {}))
         elif self.route == "proxy":
             self.body.append(services_page.proxy_page(self, (view.advanced or {}).get("proxy") or {}))
+        elif self.route == "vmware":
+            self.body.append(services_page.vmware_page(self, (view.advanced or {}).get("vmware") or {}))
         if self.route == "directory":
             self.body.append(label(_("Machine trust and SSSD validation require an administrator. Service activity and login acceptance are independent.")))
             self.body.append(label("omarchy-enterprise-admin diagnose", "monospace"))

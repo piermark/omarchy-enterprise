@@ -26,6 +26,7 @@ PAGES = {
     "files": (_("File Servers"), "folder-remote-symbolic", _("Authorized resources and managed Nautilus bookmarks.")),
     "printers": (_("Printers"), "printer-symbolic", _("CUPS configuration and queue availability.")),
     "windows": (_("Windows VM"), "computer-symbolic", _("Start and open the Windows virtual machine.")),
+    "vmware": (_("VMware"), "network-server-symbolic", _("Omnissa Horizon virtual desktops and vSphere (vCenter, VMware Remote Console).")),
     "remote": (_("Remote Desktop"), "network-workgroup-symbolic", _("Remote Desktop service, access and sessions.")),
     "contacts": (_("Contacts & Calendars"), "x-office-address-book-symbolic", _("Thunderbird with CardDAV, CalDAV and the LDAP address book.")),
     "security": (_("Security"), "security-high-symbolic", _("Integrity, audit, compliance and certificates.")),
@@ -563,6 +564,17 @@ class Backend:
                      (_("SSH for domain accounts"), state("ACTIVE" if shell["domain_ssh"] else "OFF")),
                      (_("SSH with a Kerberos ticket"), state("ACTIVE" if shell["kerberos"] else "OFF"))),
                     advanced={"login_screen": login, "ssh": shell})
+
+    def vmware(self, token):
+        from .. import services_apply, vmware_clients
+        current = vmware_clients.status(services_apply.Host())
+        horizon = (_("Installed") + f" ({current['horizon_version']})" if current["horizon_version"] else _("Installed")) \
+            if current["horizon_installed"] else _("Not installed")
+        return View(((_("Horizon client"), horizon),
+                     (_("Horizon servers"), str(len(current["horizon"]))),
+                     (_("vCenter servers"), str(len(current["vsphere"]))),
+                     (_("VMware Remote Console"), _("Installed") if current["vmrc_installed"] else _("Not installed"))),
+                    advanced={"vmware": current})
 
     def proxy(self, token):
         from .. import proxy, services_apply

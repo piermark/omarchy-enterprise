@@ -7,7 +7,9 @@
   The unit stays active while Windows runs: when the workstation shuts down or reboots, Windows receives an
   orderly shutdown and has up to 120 s to close before Docker stops.
   A polkit rule lets **any user seated at the workstation** (local or domain account) start or shut down
-  that VM; it grants nothing else (no Docker group, no other units).
+  that VM; it grants nothing else (no Docker group, no other units). In a Remote Desktop session the user is not
+  seated: starting, resuming or shutting down the VM asks for an administrator password, in a window of that
+  session.
 - **Domain users** sign in to the VM with the **same account** they use on Omarchy (`user@domain`, for any
   domain; `DOMAIN_NETBIOS` switches to `NETBIOS\user`), as on a domain-joined Windows PC; the VM must be joined
   to the domain (`DOMAIN_LOGIN=yes`, the default).
@@ -90,7 +92,7 @@ whole again.
 
 - **Suspension instead of shutdown**: after `SUSPEND_AFTER_MINUTES` (default 15) without any connection to the VM
   from this PC (no Windows app and no Windows desktop open, all users), the VM is suspended (`docker pause`: memory
-  and open programs are kept, the VM uses no CPU). Opening an app resumes it instead of starting Windows again (not yet measured live).
+  and open programs are kept, the VM uses no CPU). Opening an app resumes it in under a second.
   `SUSPEND_AFTER_MINUTES=0` turns this off. Checked every minute by `omarchy-enterprise-windows-idle.timer`.
   A real hibernation to disk (libvirt *managedsave*) is not possible: the VM runs in a Docker container.
 - **Start at login**: `PRESTART=apps` (default) starts the VM in the background when a user who has Windows apps of
@@ -141,9 +143,20 @@ Wine runtime (Group Policy, *Wine runtime for new apps*):
    `sudo pacman -S umu-launcher`, multilib; choose the 32-bit Vulkan driver of the PC's GPU when asked).
 2. **Control Center → Windows VM → Add a Windows app with Wine**: choose a profile (7-Zip, PuTTY, WinSCP,
    Notepad++, older .NET Framework 4.x program) or *Other program…*, then the installer: a file, or **From the
-   shared folder** when Group Policy names one (read with your Kerberos ticket). Nothing is downloaded from the
-   internet. **Install and add to the menu**.
+   shared folder** when Group Policy names one (read with your Kerberos ticket). **Install and add to the menu**.
+   **One click** for the catalog (7-Zip, PuTTY, Notepad++, WinMerge, Sumatra PDF): choose the profile and press
+   **Install and add to the menu** without choosing a file. The installer comes from the shared folder when it
+   holds it, otherwise from the maker's official site over HTTPS, through the proxy of the session; its version,
+   size and SHA-256 are fixed in Omarchy Enterprise and a file that differs is deleted unused. Verified installers
+   are kept in `~/.cache/omarchy-enterprise/installers`. Group Policy can forbid downloads (*Programs of the catalog
+   may be downloaded from their official sites*).
 3. The app is in the Omarchy menu with the RemoteApps; each app has **Open with: Automatic / Wine / Windows VM**.
+
+**When Wine fails** (apps of the catalog, Windows VM set up): if Wine cannot install the program, or the program
+closes with an error within 30 seconds at its first start, the app moves to the Windows VM and stays there
+(remembered, shown on the page). At its next start its installer opens in Windows: install it there once, then
+open the app again from the menu. A Group Policy rule that imposes Wine is never overridden. Programs outside the
+catalog only report the error.
 
 Honest compatibility: profiles say what works with Wine; programs that need the VM are never opened with Wine by
 a user's choice. A program without a profile can be tried, without promises. The page also names the Linux program
@@ -154,7 +167,15 @@ doing the same job.
 | 7-Zip, PuTTY | tested on Omarchy Enterprise | 7zip / File Roller, putty / ssh |
 | WinSCP, Notepad++, KeePass 2, IrfanView, WinMerge, Sumatra PDF | reported working by the Wine community: to be tried | FileZilla, Omarchy editors, KeePassXC, image viewer, Meld, PDF viewer |
 | Older .NET Framework 4.x programs | installs .NET 4.8 first (about 10 minutes); WinForms mostly works, WPF often not | |
-| Microsoft 365 / Office, Teams, Adobe Acrobat, anti-cheat / DRM / kernel drivers, USB license keys, smart card signing, device drivers | **needs the Windows VM** | |
+| Microsoft Teams | does not work: use the **web app** (*Add to the menu* in the list) | Teams in the browser: calls with microphone, camera and screen sharing |
+| Microsoft 365 / Office, Adobe Acrobat, anti-cheat / DRM / kernel drivers, USB license keys, smart card signing, device drivers | **needs the Windows VM** | |
+
+**Microsoft Teams** is the web app on Omarchy (Microsoft makes no Teams app for Linux, and calls in the VM would carry
+the audio twice over RDP). *Add to the menu* in the list (or `winapp add-web teams`) runs `omarchy-webapp-install`
+for `https://teams.cloud.microsoft/`; the first call asks for the microphone in the browser: allow it. Calls prefer
+UDP 3478–3481 to Microsoft; when the firewall or the proxy blocks them, Teams falls back to TCP 443 with lower
+quality. In a Remote Desktop session to Omarchy, Teams uses the client's microphone when mstsc records from it
+(*Remote audio → Record from this computer*).
 
 **Program without installation (.exe)**: a program that runs by itself (no installer) is copied into the app's own
 prefix (`C:\Programs\<app>`), with its whole folder if it needs the files next to it; the original can then stay on
@@ -166,4 +187,47 @@ engine, rules per app (value name = profile such as `7zip` or program file such 
 `auto`, `wine` or `vm`), whether users may change it, shared folder of the installers.
 
 Command line: `omarchy-enterprise winapp profiles | add-wine INSTALLER [--profile ID] [--name N]
-[--program PATH] [--from-share] | installers [--profile ID] | engine ID auto|wine|vm`.
+[--program PATH] [--from-share] | add-catalog ID | installers [--profile ID] | engine ID auto|wine|vm`.
+
+
+## Open With Windows
+
+In Files (Folio), right-click a Windows program, installer or PowerShell script → **Open With Windows**. In other
+file managers, choose **Windows** in *Open with*. The entry appears only for `.exe`, `.msi` and `.ps1` files:
+documents open with the apps of this PC, and `.bat`/`.cmd` files are not offered (they cannot be signed and no
+policy controls them). Omarchy Enterprise chooses where the file runs:
+
+- **Program or installer** (`.exe`, `.msi`): with Wine on this PC in a prefix of its own (`windows-programs`), unless
+  Group Policy says the VM (rule for the file name, such as `setup.exe`, or default engine `vm`) or Wine is missing.
+  When it closes with an error within 30 seconds, it opens in the VM instead (unless a rule imposes Wine).
+- **PowerShell script** (`.ps1`): always in the Windows VM (Wine has no PowerShell), with
+  `powershell.exe -NoExit -File \\tsclient\home\…`: its window stays open to read the output. The file must be in
+  the home folder. Windows' execution policy applies and is never bypassed: Windows 11's default (*Restricted*) runs
+  no script, so set one with Group Policy (*Turn on Script Execution*), for example *Allow only signed scripts*.
+  Scripts from `\\tsclient` count as remote, so with *RemoteSigned* they must be signed too.
+
+**Confirmation.** Before a program, installer or script starts, a window shows its name and folder, its SHA-256 and its
+Authenticode signature: signer, issuing certificate authority, root authority and time of signing (from the
+timestamp). *Open* is blue for a valid signature, red otherwise; Enter alone cancels.
+
+| Signature | Meaning | Opens |
+| --- | --- | --- |
+| Valid | intact, and it chains up to a root authority of this PC | after confirmation |
+| Intact, unknown authority | intact, but its root is not among this PC's | after confirmation |
+| No signature | the program is not signed | after confirmation |
+| Changed after signing, broken, not a Windows program | — | never |
+
+The root authorities are those of `/etc/ssl/certs` (Mozilla's list) plus the PEM or DER certificates the
+administrator puts in `/etc/omarchy-enterprise/code-signing-roots/`. Mozilla's list leaves out roots meant only for
+code signing that Windows trusts (for example *GlobalSign Code Signing Root R45*, used by Notepad++): export them
+from a Windows PC (*certmgr.msc → Trusted Root Certification Authorities*) to trust them here too. Revocation is
+not checked; `.msi` signatures are not checked; a `.ps1` script's signature is checked by Windows when it runs.
+
+**Log.** Every file opened with Windows goes to the system journal: user, file, SHA-256, signature status and
+signer, the answer (`opened`, `cancelled`, `blocked`, `moved-to-vm`) and where it ran (`engine=wine|vm`). The
+journal adds the user's uid itself. Administrators read it with:
+
+    journalctl -t omarchy-enterprise-open
+
+Command line: `omarchy-enterprise winapp open FILE…` (it asks for confirmation in a window; without a graphical
+session nothing runs).

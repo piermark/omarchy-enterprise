@@ -281,6 +281,11 @@ def parser():
     gpupdate.add_argument("--dry-run", action="store_true", help="show what would change, change nothing")
     gpupdate.add_argument("--laps-reset", action="store_true", help="change the LAPS password of the local administrator now")
     commands.add_parser("gpresult", help="Group Policy applied to this PC")
+    receive = commands.add_parser("migrate-receive", help=argparse.SUPPRESS)  # run by the migration as the user
+    receive.add_argument("what", choices=("files", "settings"))
+    receive.add_argument("kind", nargs="?")
+    receive.add_argument("prefix", nargs="?")
+    receive.add_argument("--outlook", action="store_true")
     winapp = commands.add_parser("winapp", help="Windows programs as Omarchy apps (Windows VM or Wine)")
     winapp_actions = winapp.add_subparsers(dest="winapp_action", required=True)
     winapp_actions.add_parser("list", help="the Windows apps in this user's menu")
@@ -291,6 +296,11 @@ def parser():
     winapp_run = winapp_actions.add_parser("run", help="open an app, with a file if given")
     winapp_run.add_argument("id")
     winapp_run.add_argument("file", nargs="?", help="file to open (VM apps: a file in the home folder)")
+    winapp_open = winapp_actions.add_parser("open", help="run Windows programs, installers and PowerShell "
+                                            "scripts (.exe, .msi, .ps1; Wine first, else the Windows VM)")
+    winapp_open.add_argument("--notify", action="store_true", help="report errors as desktop notifications")
+    winapp_open.add_argument("files", nargs="+")
+    winapp_actions.add_parser("folio-status", help=argparse.SUPPRESS)
     winapp_actions.add_parser("doctor", help="why Windows apps of the VM do not open: VM, RemoteApp, sessions, account")
     winapp_watch = winapp_actions.add_parser("window-watch", help=argparse.SUPPRESS)
     winapp_watch.add_argument("run_dir")
@@ -306,6 +316,10 @@ def parser():
     winapp_wine.add_argument("--from-share", action="store_true", help="take the installer from the shared folder set by Group Policy")
     winapp_wine.add_argument("--portable", action="store_true", help="the .exe is a program that runs without installation (copied)")
     winapp_wine.add_argument("--folder", action="store_true", help="with --portable: copy the program's whole folder")
+    winapp_actions.add_parser("add-catalog", help="install a program of the catalog in one step (shared folder or "
+                              "verified download; Windows VM if Wine fails)").add_argument("profile", help="profile id with a download (see `winapp profiles`)")
+    winapp_actions.add_parser("add-web", help="add the maker's web app of a program to the menu (e.g. teams)").add_argument(
+        "profile", help="profile id with a web app (see `winapp profiles`)")
     winapp_actions.add_parser("installers", help="installers in the shared folder set by Group Policy").add_argument(
         "--profile", default="")
     winapp_engine = winapp_actions.add_parser("engine", help="open an app with Wine, the VM, or automatically")
@@ -568,12 +582,36 @@ def file_server_session(args, *, product=False):
     return pilot_session.integrate(SYSTEM_POLICY)
 
 def main():
+    if sys.argv[1:2] == ["authorize"]:
+        # Internal: used by Omarchy Enterprise scripts so that polkit prompts appear in a dialog (RDP sessions too).
+        from .control_center import admin_auth
+        return admin_auth.authorize_main(sys.argv[2:])
     args = parser().parse_args()
     if args.command == "services-apply":
         return services_apply.main(args)
     if args.command == "gpupdate":
         args.service, args.action = "group-policy", "update"
         return services_apply.main(args)
+    if args.command == "migrate-receive":
+        from . import windows_migration
+        if os.geteuid() == 0:
+            print("migrate-receive runs as the user who receives the files", file=sys.stderr)
+            return 2
+        try:
+            if args.what == "files":
+                if args.kind not in {f[0] for f in windows_migration.FOLDERS} or not args.prefix:
+                    print("migrate-receive files KIND PREFIX", file=sys.stderr)
+                    return 2
+                summary = windows_migration.receive_files(sys.stdin.buffer, args.kind, args.prefix, outlook=args.outlook)
+                print(json.dumps(summary))
+            else:
+                report = json.loads(sys.stdin.read(64 * 1024 * 1024))
+                for line in windows_migration.receive_settings(report):
+                    print(line)
+        except (OSError, ValueError, KeyError) as error:
+            print(f"migrate-receive: {error}", file=sys.stderr)
+            return 1
+        return 0
     if args.command == "winapp":
         from . import windows_apps, wine_apps
         try:
@@ -589,6 +627,10 @@ def main():
                     detail = p.get("reason") or p.get("note") or (f"on Linux: {p['native']}" if p.get("native") else "")
                     status = ("Wine (tested)" if p.get("tested") else "Wine (reported, to be tried)") if p["engine"] == "wine" \
                         else "needs the Windows VM"
+                    if p.get("download"):
+                        status += f", one-click {p['download']['version']}"
+                    if p.get("web"):
+                        status, detail = "web app on Omarchy (recommended; winapp add-web)", p["web"]["note"]
                     print(f"{p['id']}\t{status}\t{p['name']}"
                           + (f"\t{detail}" if detail else ""))
             elif args.winapp_action == "installers":
@@ -616,6 +658,21 @@ def main():
                     for line in log:
                         print(f"  {line}")
                 print(f"added {app['name']} ({app['id']}) to the menu: {app['program']}")
+            elif args.winapp_action == "add-web":
+                print(f"added the web app to the menu: {windows_apps.add_web(args.profile)}")
+            elif args.winapp_action == "add-catalog":
+                print("installing (download, then Wine: a few minutes)…", flush=True)
+                log = []
+                try:
+                    app, fallback = windows_apps.add_from_catalog(args.profile, log=log)
+                finally:
+                    for line in log:
+                        print(f"  {line}")
+                if fallback:
+                    print(f"{app['name']} ({app['id']}) was added with the Windows VM: {fallback}. Its installer "
+                          "opens in Windows at the first start.")
+                else:
+                    print(f"added {app['name']} ({app['id']}) to the menu: {app['program']}")
             elif args.winapp_action == "engine":
                 app = windows_apps.set_engine(args.id, args.engine)
                 chosen, source, note = windows_apps.effective(app)
@@ -627,6 +684,21 @@ def main():
                 print(f"removed {windows_apps.remove(args.id)['name']}")
             elif args.winapp_action == "run":
                 windows_apps.run(args.id, args.file)
+            elif args.winapp_action == "open":
+                from . import open_confirm
+                failed = 0
+                for name in args.files:
+                    try:
+                        windows_apps.open_file(name, confirm=open_confirm.ask)
+                    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
+                        failed += 1
+                        print(f"{name}: {error}", file=sys.stderr)
+                        if args.notify:
+                            windows_apps.notify(f"{Path(name).name}: {error}")
+                return 1 if failed else 0
+            elif args.winapp_action == "folio-status":
+                # Folio's plugin poll: the entry shows only where Windows apps can open something.
+                print(json.dumps({"actions": ["open"] if windows_apps.available() else []}))
             elif args.winapp_action == "doctor":
                 from . import winapp_doctor
                 checks = winapp_doctor.diagnose()

@@ -46,6 +46,11 @@ Not configured: the PC keeps its own setting.</string>
       <string id="DisconnectedTimeoutMinutes">End disconnected sessions after (minutes, 0 = never)</string>
       <string id="IdleTimeoutMinutes">Disconnect idle sessions after (minutes, 0 = never)</string>
       <string id="AllowIpLogon">Allow connections by IP address (NTLMv2 verified by the domain)</string>
+      <string id="ClientPrinters">Printers of the client (mstsc: Local Resources &gt; Printers) usable in the session</string>
+      <string id="PrinterFormat">Print format sent to client printers (generic driver)</string>
+      <string id="PrinterFormat_PostScript">PostScript</string>
+      <string id="PrinterFormat_PCL">PCL</string>
+      <string id="PrinterFormat_PDF">PDF</string>
       <string id="Kerberos">Accept Kerberos tickets</string>
       <string id="Host">Proxy host</string>
       <string id="Port">Port</string>
@@ -64,6 +69,8 @@ Shared folder of the installers (e.g. \\server\software\windows-apps): installer
 
 Wine runtime: System = the wine package of the PC (signed, no downloads; an update of wine may change an app). umu-launcher = Proton pinned per app, isolated from updates; it downloads the Steam Linux Runtime from repo.steampowered.com, which firewalls often block as the application Steam (category Game).
 
+Catalog: 7-Zip, PuTTY, Notepad++, WinMerge and Sumatra PDF are installed in one click: from the shared folder when it holds them, otherwise downloaded from their maker's official site (HTTPS; version, size and SHA-256 fixed in Omarchy Enterprise). Untick to forbid downloads: users then choose an installer file or use the shared folder.
+
 Disabled or Not configured: each user chooses (Automatic by default).</string>
       <string id="EngineAuto">Automatic (by profile)</string>
       <string id="EngineWine">Wine on the PC</string>
@@ -72,6 +79,7 @@ Disabled or Not configured: each user chooses (Automatic by default).</string>
       <string id="AllowUserChoice">Users may change the engine of their apps</string>
       <string id="Engines">Rules per app (profile or program → auto, wine, vm)</string>
       <string id="InstallerShare">Shared folder of the installers</string>
+      <string id="AllowDownload">Programs of the catalog may be downloaded from their official sites</string>
       <string id="WineRuntime">Wine runtime for new apps</string>
       <string id="WineRuntimeSystem">Wine of the system (Arch packages, nothing downloaded)</string>
       <string id="WineRuntimeUmu">umu-launcher with pinned Proton (needs repo.steampowered.com)</string>
@@ -84,6 +92,8 @@ Disabled or Not configured: each user chooses (Automatic by default).</string>
         <decimalTextBox refId="DisconnectedTimeoutMinutes" defaultValue="120">End disconnected sessions after (minutes, 0 = never)</decimalTextBox>
         <decimalTextBox refId="IdleTimeoutMinutes" defaultValue="0">Disconnect idle sessions after (minutes, 0 = never)</decimalTextBox>
         <checkBox refId="AllowIpLogon" defaultChecked="true">Allow connections by IP address (NTLMv2 verified by the domain)</checkBox>
+        <checkBox refId="ClientPrinters" defaultChecked="true">Printers of the client (mstsc: Local Resources &gt; Printers) usable in the session</checkBox>
+        <dropdownList refId="PrinterFormat" defaultItem="0">Print format sent to client printers (generic driver)</dropdownList>
       </presentation>
       <presentation id="SSH">
         <listBox refId="Groups">AD groups</listBox>
@@ -105,6 +115,7 @@ Disabled or Not configured: each user chooses (Automatic by default).</string>
         <checkBox refId="AllowUserChoice" defaultChecked="true">Users may change the engine of their apps</checkBox>
         <listBox refId="Engines">Rules per app (profile or program → auto, wine, vm)</listBox>
         <textBox refId="InstallerShare"><label>Shared folder of the installers</label></textBox>
+        <checkBox refId="AllowDownload" defaultChecked="true">Programs of the catalog may be downloaded from their official sites</checkBox>
         <dropdownList refId="WineRuntime" defaultItem="0" noSort="true">Wine runtime for new apps</dropdownList>
       </presentation>
     </presentationTable>

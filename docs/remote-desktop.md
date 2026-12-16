@@ -35,7 +35,7 @@ workstation joined to Active Directory, and sign in with a domain account — li
 ## Install and configure
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-1.2.1-12-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.2.2-7-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --mode workstation --sssd-gpo
 ```
 
@@ -88,8 +88,26 @@ QHD monitors do not and become one monitor in Hyprland too. Changing the client'
 takes effect at the next connection. A session shown on the physical monitor (`seat_resolution = "monitor"`)
 stays on one monitor.
 
+**Printers.** In mstsc, *Local Resources → Printers*: each printer of the client becomes a print queue on
+Omarchy, named after the printer and the client computer (for example `HP_LaserJet_PC01`), that only the
+connected user sees; the client's default printer is the default while connected. Print from any Omarchy app:
+the job goes to the printer installed on Windows. The queue uses a generic driver, PostScript by default
+(`printer_format = "pcl"` or `"pdf"` for printers that need it, Control Center: *Print format*), so the printer
+must understand that language: most office printers take PostScript or PCL. PostScript and PDF jobs start with
+the PJL command that switches the printer to that language, as Windows drivers do, so printers set to PCL
+emulation print them instead of their source text. The generic PCL driver prints in black and white; PostScript
+and PDF keep the colors. Virtual printers (Microsoft Print to
+PDF, XPS, OneNote, fax) are skipped. The queues go away when the user disconnects. Needs `cups`, `cups-filters`
+and `ghostscript`. Turn it off with `printer_redirection = false` (Control Center: *Client printers*, or Group
+Policy). Smart cards of the client are not available.
+
+**Microphone.** With mstsc *Local Resources → Remote audio settings → Record from this computer*, the client's
+microphone becomes the source *RDP client microphone* of the session (PipeWire) while connected: calls in the
+browser (Teams, Meet…) and other apps use it, and it is preferred over the PC's own microphones unless the user chose
+another one. 16-bit PCM, about 20 ms per packet; nothing is recorded or logged. Turn it off with
+`microphone_redirection = false` (Control Center: *Client microphone*).
+
 **Quality.** 60 frames per second, 20 Mbit/s, H.264 quality 18, encoded by the GPU: meant for the LAN.
-Printers and smart cards of the client are not available yet (printers are planned for the next version).
 
 ## Settings (`/etc/oe-rdp/oe-rdp.toml`)
 
@@ -102,6 +120,8 @@ Printers and smart cards of the client are not available yet (printers are plann
 | `disconnected_timeout_minutes` | `120` | multisession: log off remote desktops without a connection (0 = never) |
 | `session_memory_max`, `session_tasks_max`, `session_cpu_quota` | `25%`, `4096`, `200%` | per remote session limits |
 | `drive_redirection` | `true` | the client's drives in `~/tsclient`; `false` here cannot be turned back on by a user |
+| `printer_redirection`, `printer_format` | `true`, `postscript` | the client's printers as print queues of the session, and the language they receive |
+| `microphone_redirection` | `true` | the client's microphone as a microphone of the session; `false` here cannot be turned back on by a user |
 | `seat_resolution` | `client` | session open at the screen: `client` = virtual output at the client's resolution, physical monitors off during the connection; `monitor` = the physical monitor's resolution |
 
 The file must belong to root and must not be writable by others. Command-line flags of
@@ -155,6 +175,7 @@ hand-over. Typical cases:
 | `account is not the owner of the Hyprland session` | workstation mode: only the signed-in user can connect |
 | `no RDP agent is running in the account's session` | the user is not signed in graphically, or the agent is stopped (`systemctl --user status oe-rdp-agent`) |
 | monitor stays off after disconnect | the monitor does not accept DDC/CI wake-up: press its power button; the session is locked |
+| Hyprland: "you locked screen but the lockscreen app died" | the Omarchy lock screen closed while the session was locked: `oe-rdp-lock-guard` brings it back within about 40 s (`journalctl --user -t oe-rdp-lock-guard`); by hand, from a text console as that user: `omarchy-restart-shell` with the Hyprland of the screen |
 
 ## System updates (Omarchy, Hyprland, aquamarine)
 
@@ -180,9 +201,9 @@ the previous system from the boot menu if an update breaks something.
 
 - A user with both a physical and a remote session shares one systemd user manager; with
   *one session per user* (default) this does not happen.
-- Sound plays on the client (*Play on this computer*) and files can be copied and pasted in both
-  directions; the client's drives appear in `~/tsclient`. Printer and smart-card redirection are not
-  available yet.
+- Sound plays on the client (*Play on this computer*), the client's microphone records in the session, files
+  can be copied and pasted in both directions, and the client's drives and printers are available. Smart-card
+  redirection is not available yet.
 - Remote sessions use a patched libaquamarine (`/usr/lib/oe-rdp/aquamarine`, loaded only by them).
 
 ## Licenses

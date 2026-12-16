@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: MIT
 """oe.wine_apps: Windows apps with Wine (umu-launcher), the engine of each app and its Group Policy."""
+import hashlib
 import json
 import os
 import tempfile
@@ -11,7 +12,10 @@ from unittest import mock
 from oe import group_policy as gp
 from oe import services_apply as sa
 from oe import windows_apps as wa
+from oe import authenticode as wa_auth
+from oe import open_confirm as wa_open
 from oe import wine_apps as wine
+from tests import test_authenticode
 
 ROOT = Path(__file__).resolve().parents[1]
 K = "Software\\Policies\\OmarchyEnterprise"
@@ -22,6 +26,9 @@ TOOL = "C:\\Program Files\\Tool\\tool.exe"
 def policy(**values):
     base = {"default_engine": "auto", "allow_user_choice": True, "engines": {}, "installer_share": ""}
     return dict(base, **values)
+
+
+EXITED = SimpleNamespace(wait=lambda timeout=None: 0)  # a Wine app that ran and was closed normally
 
 
 class EngineTests(unittest.TestCase):
@@ -53,7 +60,7 @@ class EngineTests(unittest.TestCase):
                                         "allow_user_choice": False}))
             self.assertEqual(wine.read_policy(path), {"default_engine": "auto", "allow_user_choice": False,
                                                       "engines": {"7zip": "wine"}, "installer_share": "",
-                                                      "wine_runtime": "system"})
+                                                      "allow_download": True, "wine_runtime": "system"})
             self.assertIsNone(wine.read_policy(Path(directory) / "missing.json"))
 
     def test_paths_stay_inside_the_prefix(self):
@@ -83,7 +90,7 @@ class EngineTests(unittest.TestCase):
             wine.fetch_installer(share, "..\\x.exe", run=run)
 
 
-class InstallTests(unittest.TestCase):
+class _Fixture(unittest.TestCase):
     def setUp(self):
         self.home = Path(tempfile.mkdtemp())
         self.env = mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": str(self.home / "c"), "XDG_DATA_HOME": str(self.home / "d"),
@@ -124,6 +131,8 @@ class InstallTests(unittest.TestCase):
             return SimpleNamespace(returncode=code if installing else 0, stdout="", stderr="last line of wine\n")
         return run, calls
 
+
+class InstallTests(_Fixture):
     def test_system_wine_install_gets_own_prefix_log_and_menu_entry(self):
         run, calls = self.fake_runner("Program Files/7-Zip/7zFM.exe")
         with mock.patch.object(wine.subprocess, "run", run):
@@ -145,7 +154,7 @@ class InstallTests(unittest.TestCase):
         self.assertIn("Comment=Windows app (Wine on this PC)\n", desktop)
         self.assertIn("StartupWMClass=7zfm.exe\n", desktop)
         started = []
-        wa.run(app["id"], popen=lambda args, **kw: started.append((args, kw)))
+        wa.run(app["id"], popen=lambda args, **kw: started.append((args, kw)) or EXITED)
         self.assertEqual(started[0][0][0], "wine")
         self.assertTrue(started[0][0][1].endswith("drive_c/Program Files/7-Zip/7zFM.exe"))
         wa.remove(app["id"])
@@ -183,7 +192,7 @@ class InstallTests(unittest.TestCase):
         self.assertNotIn(["wineserver", "-w"], commands)
         self.assertEqual((app["runtime"], app["proton"]), ("umu", str(self.proton)))
         started = []
-        wa.run(app["id"], popen=lambda args, **kw: started.append((args, kw)))
+        wa.run(app["id"], popen=lambda args, **kw: started.append((args, kw)) or EXITED)
         self.assertEqual(started[0][0][0], "umu-run")
         self.assertEqual(started[0][1]["env"]["PROTONPATH"], str(self.proton))
 
@@ -209,7 +218,7 @@ class InstallTests(unittest.TestCase):
         self.assertFalse((full / "outside").exists())  # links are not followed out of the folder
         exe.unlink()  # the original may go away (USB stick)
         started = []
-        wa.run(single["id"], popen=lambda args, **kw: started.append(args))
+        wa.run(single["id"], popen=lambda args, **kw: started.append(args) or EXITED)
         self.assertTrue(started[0][1].endswith("drive_c/Programs/net-scan/netscan.exe"))
 
     def test_other_program_that_installs_nothing_is_kept_as_a_program_without_installation(self):
@@ -266,6 +275,321 @@ class InstallTests(unittest.TestCase):
         self.assertEqual([a["id"] for a in wa.load()], ["excel"])
 
 
+
+class CatalogTests(_Fixture):
+    """One-click install of the catalog: verified download, shared folder first, Windows VM when Wine fails."""
+    BODY = b"MZ catalog installer"
+
+    def setUp(self):
+        super().setUp()
+        import hashlib
+        os.environ["XDG_CACHE_HOME"] = str(self.home / "cache")
+        self.profile = dict(wine.profile("7zip"), download={"version": "1", "url": "https://example.com/dl/7z-x64.exe",
+                                                             "sha256": hashlib.sha256(self.BODY).hexdigest(),
+                                                             "size": len(self.BODY)})
+        patch = mock.patch.object(wine, "profile", lambda i: self.profile if i == "7zip" else None)
+        patch.start()
+        self.patches.append(patch)
+
+    def downloader(self, body=None, code=0, then=None):
+        """subprocess.run of the download (curl writes the file) followed by the install runner `then`."""
+        downloads = []
+
+        def run(args, **kwargs):
+            if args[0] == "curl":
+                downloads.append(args)
+                if code == 0:
+                    Path(args[args.index("--output") + 1]).write_bytes(self.BODY if body is None else body)
+                return SimpleNamespace(returncode=code, stdout="", stderr="curl: (6) Could not resolve host\n")
+            return then(args, **kwargs)
+        return run, downloads
+
+    def test_download_is_https_only_checked_and_cached(self):
+        run, downloads = self.downloader()
+        path = wine.download_installer(self.profile, run=run)
+        self.assertEqual(path.read_bytes(), self.BODY)
+        self.assertEqual(oct(path.stat().st_mode & 0o777), "0o600")
+        self.assertEqual(oct(path.parent.stat().st_mode & 0o777), "0o700")
+        args = downloads[0]
+        self.assertEqual(args[args.index("--proto") + 1], "=https")
+        self.assertEqual(args[args.index("--proto-redir") + 1], "=https")
+        self.assertEqual(args[-1], "https://example.com/dl/7z-x64.exe")
+        self.assertEqual(wine.download_installer(self.profile, run=run), path)  # from the cache
+        self.assertEqual(len(downloads), 1)
+
+    def test_a_file_that_differs_from_the_catalog_is_deleted_unused(self):
+        run, _ = self.downloader(body=b"MZ something else!!")
+        with self.assertRaisesRegex(RuntimeError, "SHA-256 differs"):
+            wine.download_installer(self.profile, run=run)
+        self.assertEqual(list(wine.cache_dir().iterdir()), [])
+
+    def test_a_failed_download_says_why(self):
+        run, _ = self.downloader(code=6)
+        with self.assertRaisesRegex(RuntimeError, "example.com: curl: \\(6\\) Could not resolve host"):
+            wine.download_installer(self.profile, run=run)
+
+    def test_group_policy_can_forbid_downloads_and_the_shared_folder_comes_first(self):
+        run, downloads = self.downloader()
+        with self.assertRaisesRegex(RuntimeError, "turned off by Group Policy"):
+            wine.catalog_installer(self.profile, {"installer_share": "", "allow_download": False}, run=run)
+        share = self.home / "share"
+        share.mkdir()
+        (share / "7z2606-x64.exe").write_bytes(b"MZ from the share")
+        path, temporary = wine.catalog_installer(self.profile, {"installer_share": str(share), "allow_download": False}, run=run)
+        self.assertTrue(temporary)
+        self.assertEqual(path.read_bytes(), b"MZ from the share")
+        self.assertEqual(downloads, [])
+
+    def test_one_click_install_adds_the_app(self):
+        install, _calls = self.fake_runner("Program Files/7-Zip/7zFM.exe")
+        run, downloads = self.downloader(then=install)
+        with mock.patch.object(wine.subprocess, "run", run):
+            app, fallback = wa.add_from_catalog("7zip")
+        self.assertIsNone(fallback)
+        self.assertEqual((app["kind"], app["program"]), ("app", "C:\\Program Files\\7-Zip\\7zFM.exe"))
+        self.assertEqual(len(downloads), 1)
+
+    def test_when_wine_cannot_install_the_app_moves_to_the_vm_with_its_installer(self):
+        install, _calls = self.fake_runner(None, code=1)
+        run, _ = self.downloader(then=install)
+        with mock.patch.object(wine.subprocess, "run", run):
+            app, fallback = wa.add_from_catalog("7zip")
+        self.assertIn("Wine could not install it", fallback)
+        self.assertEqual((app["engine"], wa.effective(app)[0]), ("vm", "vm"))
+        self.assertFalse(wine.prefix_dir(app["id"]).exists())
+        started = []
+        wa.run(app["id"], popen=lambda args, **kw: started.append(args))
+        self.assertEqual(started[0][:4], [wa.VM_LAUNCHER, "--app", "C:\\Windows\\explorer.exe", "7-Zip setup"])
+        self.assertEqual(started[0][-1], str(wine.cache_dir() / "7z-x64.exe"))
+        self.assertNotIn("vm_install", wa.find(app["id"]))  # the installer opens once
+        wa.run(app["id"], popen=lambda args, **kw: started.append(args))
+        self.assertEqual(started[1][2], "C:\\Program Files\\7-Zip\\7zFM.exe")
+
+    def test_without_the_vm_a_failed_install_is_reported(self):
+        install, _calls = self.fake_runner(None, code=1)
+        run, _ = self.downloader(then=install)
+        with mock.patch.object(wa, "tools", return_value={"vm": False, "freerdp": False}), \
+                mock.patch.object(wine.subprocess, "run", run):
+            with self.assertRaisesRegex(RuntimeError, "program was not found"):
+                wa.add_from_catalog("7zip")
+        self.assertEqual(wa.load(), [])
+
+    def _installed(self):
+        install, _calls = self.fake_runner("Program Files/7-Zip/7zFM.exe")
+        run, _ = self.downloader(then=install)
+        with mock.patch.object(wine.subprocess, "run", run):
+            app, _fallback = wa.add_from_catalog("7zip")
+        return app, run
+
+    def test_a_first_start_that_closes_with_an_error_moves_the_app_to_the_vm(self):
+        app, run = self._installed()
+        started = []
+
+        def popen(args, **kwargs):
+            started.append(args)
+            return SimpleNamespace(wait=lambda timeout=None: 3)
+        with mock.patch.object(wine.subprocess, "run", run), mock.patch.object(wa, "notify") as notify:
+            wa.run(app["id"], popen=popen)
+        self.assertEqual(wa.find(app["id"])["engine"], "vm")
+        self.assertIn("closed with error 3", wa.find(app["id"])["wine_failed"])
+        self.assertEqual(started[1][2], "C:\\Windows\\explorer.exe")  # its installer, in Windows
+        self.assertTrue(notify.called)
+
+    def test_a_first_start_that_runs_is_remembered(self):
+        app, _run = self._installed()
+        still_running = SimpleNamespace(wait=mock.Mock(side_effect=wa.subprocess.TimeoutExpired("wine", 30)))
+        wa.run(app["id"], popen=lambda args, **kw: still_running)
+        self.assertTrue(wa.find(app["id"])["wine_ok"])
+        later = SimpleNamespace(wait=mock.Mock(return_value=3))
+        wa.run(app["id"], popen=lambda args, **kw: later)
+        later.wait.assert_not_called()  # watched only until it has run once
+        self.assertNotEqual(wa.find(app["id"]).get("engine"), "vm")
+
+    def test_group_policy_imposing_wine_is_not_overridden(self):
+        app, run = self._installed()
+        Path(wine.POLICY).write_text(json.dumps({"engines": {"7zip": "wine"}}))
+        with mock.patch.object(wine.subprocess, "run", run), mock.patch.object(wa, "notify"):
+            wa.run(app["id"], popen=lambda args, **kw: SimpleNamespace(wait=lambda timeout=None: 3))
+        self.assertNotEqual(wa.find(app["id"]).get("engine"), "vm")
+
+
+class OpenWithWindowsTests(_Fixture):
+    """"Open with Windows" for programs, installers and PowerShell scripts: Wine first, the Windows VM when Wine
+    cannot or may not run them; scripts in the VM only."""
+
+    def setUp(self):
+        super().setUp()
+        home = mock.patch.dict(os.environ, {"HOME": str(self.home)})
+        home.start()
+        self.patches.append(home)
+        self.started = []
+        self.logged = []
+        log = mock.patch.object(wa_open.syslog, "syslog", side_effect=lambda _level, line: self.logged.append(line))
+        log.start()
+        self.patches.append(log)
+        self.asked = []
+
+    def yes(self, path, digest, signature):
+        self.asked.append((path.name, digest, signature["status"]))
+        return True
+
+    def popen(self, code=None):
+        def start(args, **kwargs):
+            self.started.append((args, kwargs))
+            if code is None:
+                return SimpleNamespace(wait=mock.Mock(side_effect=wa.subprocess.TimeoutExpired("x", 30)))
+            return SimpleNamespace(wait=lambda timeout=None: code)
+        return start
+
+    def runner(self, mime):
+        calls = []
+
+        def run(args, **kwargs):
+            calls.append(args)
+            return SimpleNamespace(returncode=0, stdout=mime + "\n" if args[0] == "xdg-mime" else "", stderr="")
+        return run, calls
+
+    def file(self, name):
+        path = self.home / "Documents" / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(test_authenticode.pe_file() if name.endswith(".exe") else b"x")
+        return path
+
+    def wine_app(self, profile, program):
+        app = {"id": profile, "kind": "app", "name": profile, "engine": "auto", "profile": profile,
+               "program": program, "wine_ok": True}
+        wa.save(wa.load() + [app])
+        target = wine.linux_path(wine.prefix_dir(profile), program)
+        target.parent.mkdir(parents=True)
+        target.write_bytes(b"MZ")
+
+    def test_a_program_runs_with_wine_in_its_own_prefix(self):
+        run, calls = self.runner("application/x-ms-dos-executable")
+        path = self.file("tool.exe")
+        wa.open_file(path, confirm=self.yes, popen=self.popen(), run=run)
+        self.assertIn(["wineboot", "--init"], calls)
+        self.assertEqual(self.started[0][0], ["wine", str(path)])
+        self.assertEqual(self.started[0][1]["env"]["WINEPREFIX"], str(wine.prefix_dir(wa.OPEN_PREFIX)))
+        self.assertEqual(len(self.started), 1)
+
+    def test_an_installer_runs_with_msiexec(self):
+        run, _ = self.runner("application/x-msi")
+        path = self.file("setup.msi")
+        wa.open_file(path, confirm=self.yes, popen=self.popen(), run=run)
+        self.assertEqual(self.started[0][0][:4], ["wine", "msiexec", "/i", wine.windows_file(path)])
+
+    def test_a_program_that_fails_in_wine_opens_in_the_vm(self):
+        run, _ = self.runner("application/x-ms-dos-executable")
+        path = self.file("tool.exe")
+        wa.open_file(path, confirm=self.yes, popen=self.popen(code=1), run=run)
+        self.assertEqual(self.started[1][0][:3], [wa.VM_LAUNCHER, "--app", wa.VM_INSTALLER])
+        self.assertEqual(self.started[1][0][-1], str(path))
+
+    def test_group_policy_decides_between_wine_and_the_vm(self):
+        run, _ = self.runner("application/x-ms-dos-executable")
+        path = self.file("tool.exe")
+        Path(wine.POLICY).write_text(json.dumps({"default_engine": "vm"}))
+        wa.open_file(path, confirm=self.yes, popen=self.popen(), run=run)
+        self.assertEqual(self.started[-1][0][0], wa.VM_LAUNCHER)  # Wine not allowed: straight to the VM
+        Path(wine.POLICY).write_text(json.dumps({"engines": {"tool.exe": "wine"}}))
+        self.started.clear()
+        wa.open_file(path, confirm=self.yes, popen=self.popen(code=1), run=run)
+        self.assertEqual([a[0][0] for a in self.started], ["wine"])  # imposed: no fallback
+
+    def test_a_powershell_script_runs_in_the_vm_after_confirmation(self):
+        run, calls = self.runner("application/x-powershell")
+        path = self.file("fix.ps1")
+        wa.open_file(path, confirm=self.yes, popen=self.popen(), run=run)
+        self.assertEqual(self.asked[0][2], "not-checked")
+        self.assertEqual(self.started[0][0], [wa.VM_LAUNCHER, "--app", wa.VM_POWERSHELL, "PowerShell", wa.OPEN_ID, str(path)])
+        self.assertNotIn(["wineboot", "--init"], calls)  # never Wine, not even with a rule imposing it
+        self.assertTrue(self.logged[0].startswith("event=opened ") and 'engine="vm"' in self.logged[0])
+        Path(wine.POLICY).write_text(json.dumps({"default_engine": "wine", "engines": {"fix.ps1": "wine"}}))
+        self.started.clear()
+        wa.open_file(path, confirm=self.yes, popen=self.popen(), run=run)
+        self.assertEqual(self.started[0][0][2], wa.VM_POWERSHELL)
+
+    def test_a_powershell_script_needs_the_vm_and_a_file_of_the_home(self):
+        run, _ = self.runner("application/x-powershell")
+        with mock.patch.object(wa, "tools", return_value={"vm": False, "freerdp": False}):
+            with self.assertRaisesRegex(RuntimeError, "needs the Windows VM"):
+                wa.open_file(self.file("fix.ps1"), confirm=self.yes, popen=self.popen(), run=run)
+        self.assertEqual(self.asked, [])
+        outside = Path(tempfile.mkdtemp()) / "fix.ps1"
+        outside.write_bytes(b"x")
+        with self.assertRaisesRegex(ValueError, "home folder"):
+            wa.open_file(outside, confirm=self.yes, popen=self.popen(), run=run)
+        self.assertEqual(self.started, [])
+
+    def test_documents_and_other_files_are_not_opened(self):
+        run, _ = self.runner("application/msword")
+        for name in ("a.doc", "report.pdf", "run.bat", "run.cmd"):
+            with self.assertRaisesRegex(ValueError, r"\(\.exe, \.msi, \.ps1\)"):
+                wa.open_file(self.file(name), confirm=self.yes, popen=self.popen(), run=run)
+        self.assertEqual((self.started, self.asked, self.logged), ([], [], []))
+
+    def test_teams_is_added_as_the_web_app(self):
+        calls = []
+        entry = self.home / ".local/share/applications/Microsoft Teams.desktop"
+
+        def run(args, **kwargs):
+            calls.append(args)
+            if args[3]:  # the site's icon could not be fetched the first time: the browser's icon
+                entry.parent.mkdir(parents=True, exist_ok=True)
+                entry.write_text("[Desktop Entry]\n")
+                return SimpleNamespace(returncode=0, stdout="", stderr="")
+            return SimpleNamespace(returncode=1, stdout="Error: Failed to download icon.", stderr="")
+        with mock.patch.object(wa.shutil, "which", return_value="/usr/bin/omarchy-webapp-install"):
+            self.assertEqual(wa.add_web("teams", run=run), entry)
+            self.assertEqual(calls, [["omarchy-webapp-install", "Microsoft Teams", "https://teams.cloud.microsoft/", ""],
+                                     ["omarchy-webapp-install", "Microsoft Teams", "https://teams.cloud.microsoft/",
+                                      "chromium"]])
+            self.assertEqual(wa.add_web("teams", run=run), entry)  # already there: nothing run again
+            self.assertEqual(len(calls), 2)
+            with self.assertRaisesRegex(ValueError, "no web app"):
+                wa.add_web("7zip", run=run)
+        self.assertEqual(wine.profile("teams")["engine"], "vm")  # Teams apps of the VM stay on the VM
+
+    def test_folio_plugin_offers_the_entry(self):
+        root = Path(__file__).resolve().parent.parent / "folio" / "omarchy-enterprise-windows"
+        manifest = json.loads((root / "manifest.json").read_text())
+        self.assertEqual(manifest["folio"], 1)
+        action = manifest["actions"][0]
+        self.assertEqual((action["id"], action["files"], action["detach"]), ("open", True, True))
+        self.assertEqual(action["command"], ["omarchy-enterprise", "winapp", "open", "--notify", "--"])
+        self.assertEqual(action["types"], ["application/x-msdownload", "application/x-msi", "application/x-powershell"])
+        self.assertEqual(json.loads((root / "i18n" / "it.json").read_text())[action["label"]], "Apri con Windows")
+
+    def test_confirmation_and_log(self):
+        run, _ = self.runner("application/x-ms-dos-executable")
+        path = self.file("tool.exe")
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        self.assertIsNone(wa.open_file(path, confirm=lambda *a: False, popen=self.popen(), run=run))
+        self.assertEqual(self.started, [])
+        wa.open_file(path, confirm=self.yes, popen=self.popen(), run=run)
+        self.assertEqual(self.asked, [("tool.exe", digest, "unsigned")])
+        self.assertEqual(len(self.logged), 2)
+        self.assertTrue(self.logged[0].startswith("event=cancelled "))
+        self.assertIn(f'file="{path}" sha256={digest} signature=unsigned', self.logged[0])
+        self.assertIn('engine="wine"', self.logged[1])
+
+    def test_a_program_without_confirmation_never_runs(self):
+        run, _ = self.runner("application/x-ms-dos-executable")
+        self.assertIsNone(wa.open_file(self.file("tool.exe"), popen=self.popen(), run=run))
+        self.assertEqual(self.started, [])
+
+    def test_a_program_changed_after_signing_is_blocked_and_logged(self):
+        run, _ = self.runner("application/x-ms-dos-executable")
+        path = self.file("tool.exe")
+        with mock.patch.object(wa_auth, "check", return_value={"status": "invalid", "signer": "Example",
+                                                                 "reason": "the program was changed after it was signed"}):
+            with self.assertRaisesRegex(ValueError, "signature is not valid"):
+                wa.open_file(path, confirm=self.yes, popen=self.popen(), run=run)
+        self.assertEqual(self.started, [])
+        self.assertTrue(self.logged[0].startswith("event=blocked "))
+        self.assertIn('signer="Example"', self.logged[0])
+
+
 class ProfileListTests(unittest.TestCase):
     def test_profiles_are_complete_and_honest(self):
         ids = [p["id"] for p in wine.PROFILES]
@@ -295,10 +619,11 @@ class GroupPolicyTests(unittest.TestCase):
             (K + "\\WindowsApps", "InstallerShare", "\\\\files.example.com\\software"),
             (K + "\\WindowsApps\\Engines", "**delvals.", b" \x00"),
             (K + "\\WindowsApps\\Engines", "7zip", "wine"), (K + "\\WindowsApps\\Engines", "WINWORD.EXE", "vm"),
-            (K + "\\WindowsApps\\Engines", "bad", "maybe"), (K + "\\WindowsApps", "WineRuntime", "umu")])])
+            (K + "\\WindowsApps\\Engines", "bad", "maybe"), (K + "\\WindowsApps", "WineRuntime", "umu"),
+            (K + "\\WindowsApps", "AllowDownload", 0)])])
         self.assertEqual(gp.settings(keys, "example.com")["winapps"], {
             "default_engine": "vm", "allow_user_choice": False, "installer_share": "\\\\files.example.com\\software",
-            "engines": {"7zip": "wine", "winword.exe": "vm"}, "wine_runtime": "umu"})
+            "allow_download": False, "engines": {"7zip": "wine", "winword.exe": "vm"}, "wine_runtime": "umu"})
         off = gp.merge([({"name": "Off"}, [(K + "\\WindowsApps", "Enabled", 0)])])
         self.assertNotIn("winapps", gp.settings(off, "example.com"))
 

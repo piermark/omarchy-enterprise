@@ -146,6 +146,11 @@ class LauncherTests(unittest.TestCase):
         self.assertIn("[.[].scale] | unique | length == 1", text)
         self.assertIn("SetWindowPos", agent)
         self.assertIn("DwmGetWindowAttribute", agent)
+        # Edge: long titles arrive cut in Omarchy, the Windows title that starts with them is the same window;
+        # windows on hidden workspaces are not moved in Windows
+        self.assertIn("StartsWith($k,[StringComparison]::Ordinal)", agent)
+        self.assertIn("activeWorkspace.id, .specialWorkspace.id", text)
+        self.assertIn("special:oe-winapp-hidden", text)
         self.assertIn("connection.id", text)
         self.assertIn("restarting the starter", agent)
         self.assertIn('if($z){G;O}', agent)
@@ -298,6 +303,11 @@ class WindowClassTests(unittest.TestCase):
         self.assertEqual(w.class_for("Doc1 - Word", owners, programs), "oe-winapp-word")
         self.assertEqual(w.class_for("Untitled - Notepad", owners, programs), "oe-winapp-notepad")
         self.assertIsNone(w.class_for("Other", owners, programs))
+        long = "Page " * 60 + "- Profile 1 - Microsoft Edge"
+        owners_long = {long: r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"}
+        self.assertEqual(w.class_for(long[:252], owners_long, {}), "oe-winapp-msedge", "cut long title")
+        self.assertIsNone(w.class_for("Page", owners_long, {}), "short titles must match exactly")
+        self.assertIsNone(w.class_for(long[:252], owners_long | {long + "x": "C:\\a.exe"}, {}), "ambiguous cut title")
 
     def test_owners_file_and_found_list_cache(self):
         from oe import winapp_watch as w
@@ -386,7 +396,7 @@ echo "$*" >> {tmp}/calls''',
                 out = subprocess.run(["bash", "-c", text, "x", "--prestart"], capture_output=True, text=True, timeout=10,
                                      env={"PATH": f"{tmp}/bin:/usr/bin", "HOME": str(tmp), "USER": "u", "XDG_CONFIG_HOME": str(tmp / "c")})
                 self.assertEqual(out.returncode, 0)
-                started = (tmp / "calls").exists() and "start --no-block omarchy-enterprise-windows-start.service" in (tmp / "calls").read_text()
+                started = (tmp / "calls").exists() and "start --no-block --no-ask-password omarchy-enterprise-windows-start.service" in (tmp / "calls").read_text()
                 self.assertEqual(started, expected, (apps, prestart))
 
 

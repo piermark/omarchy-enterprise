@@ -26,6 +26,11 @@ PREFIX = "oe-winapp"
 def class_for(title, owners, programs):
     """The window class for a window title: owners = {title: program path}, programs = {program lower: app id}."""
     program = owners.get(title)
+    if not program and len(title) >= 100:
+        # Long titles (Edge: page, profile and browser) reach Omarchy cut by RemoteApp: the one Windows title that
+        # starts with the cut title is the same window
+        matches = [p for t, p in owners.items() if t.startswith(title)]
+        program = matches[0] if len(matches) == 1 else None
     if not program:
         return None
     app_id = programs.get(program.lower())

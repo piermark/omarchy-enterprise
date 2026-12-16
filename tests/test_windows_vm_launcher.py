@@ -42,7 +42,7 @@ class WindowsVmLauncherTests(unittest.TestCase):
         timeout = int(re.search(r"^TimeoutStopSec=(\d+)$", unit, re.M).group(1))
         self.assertGreater(timeout, 120)
 
-    def _launch(self, *, unit_after_start, port_open):
+    def _launch(self, *, unit_after_start, port_open, graphical=False):
         """Runs the launcher up to the VM start with fake systemctl/nc/notify-send; returns (exit code, notes, calls)."""
         with tempfile.TemporaryDirectory() as tmp:
             tmp = pathlib.Path(tmp)
@@ -59,6 +59,9 @@ esac''',
                 "sleep": "exit 0",
                 "secret-tool": "exit 1", "zenity": "exit 1", "xfreerdp3": "exit 0",
             }
+            if graphical:
+                fakes["omarchy-enterprise"] = f'echo "omarchy-enterprise $*" >> {tmp}/calls; [ "$1 $2" = "authorize --" ] && shift 2 && exec "$@"'
+
             for name, body in fakes.items():
                 (tmp / "bin" / name).write_text("#!/bin/bash\n" + body + "\n")
                 (tmp / "bin" / name).chmod(0o755)
@@ -66,6 +69,8 @@ esac''',
             (tmp / "cfg" / "omarchy-enterprise-windows.conf").write_text("WIN_USER=user1\n")
             env = {"PATH": f"{tmp}/bin:/usr/bin:/bin", "HOME": str(tmp), "USER": "user1",
                    "XDG_CONFIG_HOME": str(tmp / "cfg")}
+            if graphical:
+                env["WAYLAND_DISPLAY"] = "wayland-1"
             result = subprocess.run(["bash", str(VM / "omarchy-enterprise-windows")], env=env,
                                     capture_output=True, text=True, timeout=30)
             read = lambda name: (tmp / name).read_text() if (tmp / name).exists() else ""
@@ -87,6 +92,16 @@ esac''',
         code, notes, calls = self._launch(unit_after_start="active", port_open=True)
         self.assertIn("start omarchy-enterprise-windows-start.service", calls)   # first run starts it
         self.assertNotIn("cannot start", notes)
+
+    def test_in_a_graphical_session_starting_the_vm_asks_for_authorization_in_a_window(self):
+        # In a Remote Desktop session polkit's prompt would otherwise go to the physical screen.
+        code, notes, calls = self._launch(unit_after_start="active", port_open=True, graphical=True)
+        self.assertIn("omarchy-enterprise authorize -- systemctl start omarchy-enterprise-windows-start.service", calls)
+        self.assertNotIn("cannot start", notes)
+
+    def test_prestart_never_asks_for_a_password(self):
+        source = (VM / "omarchy-enterprise-windows").read_text()
+        self.assertIn('systemctl start --no-block --no-ask-password "$UNIT"', source)
 
     def _account(self, user, netbios=""):
         lines = (VM / "omarchy-enterprise-windows").read_text().splitlines()
