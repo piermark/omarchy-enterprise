@@ -10,8 +10,6 @@ Windows Remote Desktop Connection (`mstsc`) as the client. Omarchy 4.5 remains s
 - A Group Policy object with the Omarchy templates applied to a PC.
 - Write operations of the Active Directory tools (reading was verified).
 - PowerShell on a server, sudo inside a remote desktop and reconnection after a network change.
-- Known issue: Edge as a Windows app can look cut after its window is moved; closing and reopening it shows
-  it whole.
 - Remote Desktop idle timeout, connection take-over, disconnected timeout and TCP keepalive.
 - LDAP, CardDAV and CalDAV against real servers.
 - Refusal of users outside the allowed groups, or disabled users.
