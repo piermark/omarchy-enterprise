@@ -19,6 +19,7 @@ from . import enterprise_services as es
 from . import login_screen
 from . import firewall, group_policy, proxy
 from . import remote_shell
+from . import vmware_clients
 from . import workstation_setup as ws
 
 RDP_BINARY = os.environ.get("OE_RDP_BINARY", "/usr/lib/oe-rdp/hypr-rdp")
@@ -192,6 +193,8 @@ def status(host):
     return {"enabled": enabled, "active": active, "document": document}
 
 
+PARTS_ALL = ("files", "bookmarks", "drives", "printers", "apps")  # windows_migration.PARTS
+
 def add_parser(commands):
     parser = commands.add_parser("services-apply", help="write managed RDP/LDAP/Thunderbird files (root)")
     actions = parser.add_subparsers(dest="service", required=True)
@@ -231,6 +234,21 @@ def add_parser(commands):
     fw.add_argument("--from", dest="source", default="any", help="address or network allowed (default any)")
     fw.add_argument("--to", dest="destination", default="any", help="address of this PC (default any)")
     fw.add_argument("--rule-action", default="allow", choices=firewall.ACTIONS, help="delete: action of the rule")
+    vm = actions.add_parser("vmware", help="VMware: Horizon and vCenter servers (menu entries), VMware Remote Console")
+    vm.add_argument("action", choices=("set", "install-vmrc", "status"))
+    vm.add_argument("--horizon", action="append", default=[], help="set: Horizon server, [name=]host (repeatable)")
+    vm.add_argument("--vsphere", action="append", default=[], help="set: vCenter, [name=]host[/path] (repeatable)")
+    vm.add_argument("--bundle", help="install-vmrc: VMware-Remote-Console-<version>-<build>.x86_64.bundle")
+    vm.add_argument("--accept-eula", action="store_true", help="install-vmrc: the VMware licence was accepted")
+    mg = actions.add_parser("migrate", help="move a user's files, bookmarks, drives and printers from an old Windows PC "
+                            "(read with the technician's Kerberos ticket)")
+    mg.add_argument("--from", dest="old_pc", required=True, help="the old Windows PC (name of the domain)")
+    mg.add_argument("--user", dest="migrate_user", required=True, help="the user: user, DOMAIN\\user or user@domain")
+    mg.add_argument("--ccache", required=True, help="the technician's ticket cache (FILE:…, usually $KRB5CCNAME)")
+    mg.add_argument("--only", default=",".join(PARTS_ALL), help="parts to move, comma separated: " + ",".join(PARTS_ALL))
+    mg.add_argument("--dry-run", action="store_true", help="show what would be moved, change nothing")
+    mg.add_argument("--outlook", action="store_true", help="also copy Outlook data files (.pst/.ost)")
+    mg.add_argument("--progress", help="private file of the caller where each step is appended (Control Center)")
     gp = actions.add_parser("group-policy", help="Group Policy: apply the Omarchy Enterprise settings of the domain's GPOs")
     gp.add_argument("action", choices=("update", "status", "enable", "disable"))
     gp.add_argument("--dry-run", action="store_true", help="update: show what would change, change nothing")
@@ -256,6 +274,9 @@ def main(args, host=None, stdin=None):
         if args.service == "firewall" and args.action == "status":
             print(json.dumps(firewall.status(host), indent=2))
             return 0
+        if args.service == "vmware" and args.action == "status":
+            print(json.dumps(vmware_clients.status(host), indent=2))
+            return 0
         if args.service == "group-policy" and args.action == "status":
             print(json.dumps(group_policy.status(host), indent=2))
             return 0
@@ -273,6 +294,16 @@ def main(args, host=None, stdin=None):
         if os.geteuid() != 0 and host.root == Path("/"):
             print("services-apply must run as root (the Control Center uses pkexec)", file=sys.stderr)
             return 1
+        if args.service == "migrate":
+            from . import windows_migration
+            try:
+                return windows_migration.migrate(args.old_pc, args.migrate_user, args.ccache,
+                                                 parts=[p for p in args.only.split(",") if p], dry_run=args.dry_run,
+                                                 outlook=args.outlook, progress=args.progress,
+                                                 out=lambda line: print(line, flush=True))
+            except windows_migration.MigrationError as error:
+                print(f"migration: {error}", file=sys.stderr)
+                return 2
         if args.service == "rdp":
             lines = apply_rdp(host, _read_document(args.document))
         elif args.service == "ldap":
@@ -309,6 +340,14 @@ def main(args, host=None, stdin=None):
                                             source=args.source, destination=args.destination)
                 else:
                     lines = firewall.turn(host, _ok, args.action == "enable")
+            except ValueError as error:
+                raise es.Invalid(str(error)) from error
+        elif args.service == "vmware":
+            try:
+                if args.action == "set":
+                    lines = vmware_clients.apply(host, _write, _restore, args.horizon, args.vsphere)
+                else:
+                    lines = vmware_clients.install_vmrc(host, args.bundle or "", args.accept_eula)
             except ValueError as error:
                 raise es.Invalid(str(error)) from error
         elif args.service == "group-policy":

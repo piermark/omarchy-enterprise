@@ -19,6 +19,12 @@ class RemoteDesktopService(unittest.TestCase):
         self.assertFalse(back["enabled_at_boot"])
         self.assertIs(data["allow_ip_logon"], True, "connections by IP address are allowed by default")
         self.assertIs(es.rdp_parse(es.rdp_render(doc | {"allow_ip_logon": False}))["allow_ip_logon"], False)
+        self.assertIs(data["printer_redirection"], True, "client printers are on by default")
+        self.assertEqual(data["printer_format"], "postscript")
+        back = es.rdp_parse(es.rdp_render(doc | {"printer_redirection": False, "printer_format": "pdf"}))
+        self.assertEqual((back["printer_redirection"], back["printer_format"]), (False, "pdf"))
+        self.assertIs(data["microphone_redirection"], True, "the client microphone is on by default")
+        self.assertIs(es.rdp_parse(es.rdp_render(doc | {"microphone_redirection": False}))["microphone_redirection"], False)
 
     def test_invalid_documents_name_the_field(self):
         base = {"allowed_groups": ["g"]}
@@ -26,7 +32,9 @@ class RemoteDesktopService(unittest.TestCase):
                               ({"allowed_groups": ["a,b"]}, "allowed_groups"), ({"allowed_groups": ["G", "g"]}, "allowed_groups"),
                               ({"max_sessions": 0}, "max_sessions"), ({"session_memory_max": "4 GB"}, "session_memory_max"),
                               ({"session_cpu_quota": "2"}, "session_cpu_quota"), ({"session_tasks_max": 1}, "session_tasks_max"),
-                              ({"allow_ip_logon": "yes"}, "allow_ip_logon"), ({"extra": 1}, "extra")]:
+                              ({"allow_ip_logon": "yes"}, "allow_ip_logon"), ({"extra": 1}, "extra"),
+                              ({"printer_format": "xps"}, "printer_format"), ({"printer_redirection": 1}, "printer_redirection"),
+                              ({"microphone_redirection": "on"}, "microphone_redirection")]:
             with self.subTest(change=change):
                 with self.assertRaises(es.Invalid) as raised:
                     es.rdp_validate(base | change)

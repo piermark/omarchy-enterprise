@@ -23,6 +23,9 @@ hl.config({
     force_default_wallpaper = 0,
     -- default/splash/greeter runs Hyprland without start-hyprland on purpose.
     disable_watchdog_warning = true,
+    -- Never reload this file while the login screen runs: a package update replaces it, and the reload in
+    -- between showed "cannot open …/greeter.lua" in a red bar on the login screen.
+    disable_autoreload = true,
   },
 
   animations = {

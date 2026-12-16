@@ -172,6 +172,11 @@ def settings(keys, domain):
                 area[field] = _number(rdp, name)
         if _flag(rdp, "AllowIpLogon") is not None:
             area["allow_ip_logon"] = _flag(rdp, "AllowIpLogon")
+        if _flag(rdp, "ClientPrinters") is not None:
+            area["printer_redirection"] = _flag(rdp, "ClientPrinters")
+        printer_format = (_string(rdp, "PrinterFormat") or "").lower()
+        if printer_format in es.PRINTER_FORMATS:
+            area["printer_format"] = printer_format
         out["rdp"] = area
     ssh = _section(keys, "SSH")
     if ssh and _flag(ssh, "Enabled") is not None:
@@ -201,6 +206,7 @@ def settings(keys, domain):
         out["winapps"] = {"default_engine": default if default in wine_apps.ENGINES else "auto",
                           "allow_user_choice": _flag(apps, "AllowUserChoice") is not False,
                           "engines": engines, "installer_share": (_string(apps, "InstallerShare") or "")[:400],
+                          "allow_download": _flag(apps, "AllowDownload") is not False,
                           "wine_runtime": "umu" if (_string(apps, "WineRuntime") or "").lower() == "umu" else "system"}
     return out
 
@@ -324,7 +330,8 @@ def _apply_winapps(host, write, wanted, lines):
     path.parent.mkdir(parents=True, exist_ok=True)
     write(host, wine_apps.POLICY, json.dumps(wanted, indent=2, sort_keys=True) + "\n", 0o644)
     lines.append(f"Windows apps: default engine {wanted['default_engine']}, {len(wanted['engines'])} app rules, "
-                 + ("users may choose" if wanted["allow_user_choice"] else "users may not choose"))
+                 + ("users may choose" if wanted["allow_user_choice"] else "users may not choose")
+                 + ("" if wanted.get("allow_download", True) else ", downloads off"))
     return True
 
 

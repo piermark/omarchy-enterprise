@@ -1,0 +1,127 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: MIT
+# CUPS backend "oe-smb": prints to a shared printer of a Windows print server with the Kerberos ticket of the user
+# who prints (as Windows does), so no password is stored anywhere. Installed as /usr/lib/cups/backend/oe-smb,
+# mode 0700 (CUPS then runs it as root). Device URI: oe-smb://server/printer; the queue has
+# auth-info-required=negotiate, so CUPS passes the uid of the user who printed (AUTH_UID). The backend finds that
+# user's ticket cache, drops to the user and runs Samba's smbspool with it. Print data is never logged.
+import os
+import pwd
+import re
+import sys
+import tempfile
+
+URI = re.compile(r"^oe-smb://([A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?)/([^/\\\x00-\x1f\"]{1,200})$")
+SMBSPOOL = "/usr/lib/cups/backend/smb"
+OK, FAILED, AUTH, STOP = 0, 1, 2, 4  # CUPS_BACKEND_OK, _FAILED, _AUTH_REQUIRED, _STOP
+CACHE_DIRS = ("/tmp", "/run/user/{uid}")
+
+# Office printers often read PostScript or PDF only when told so in PJL: without it, those set to PCL emulation print
+# the PostScript program as text. The print server passes the job unchanged (RAW). PCL and PJL jobs are unchanged.
+UEL = b"\x1b%-12345X"
+LANGUAGES = ((b"%!", b"POSTSCRIPT"), (b"%PDF-", b"PDF"))
+
+
+def pjl_wrapper(head):
+    """(prefix, suffix) to put around a job that starts with head; empty when the job needs no switch."""
+    for magic, language in LANGUAGES:
+        if head.startswith(magic):
+            return (UEL + b"@PJL JOB\r\n@PJL ENTER LANGUAGE = " + language + b"\r\n",
+                    UEL + b"@PJL EOJ\r\n" + UEL)
+    return b"", b""
+
+
+def log(level, text):
+    sys.stderr.write(f"{level}: oe-smb: {text}\n")
+    sys.stderr.flush()
+
+
+def ticket_cache(uid, dirs=CACHE_DIRS):
+    """The newest Kerberos ticket cache file of uid (krb5cc_<uid> or krb5cc_<uid>_*, as SSSD names it), owned by the
+    user and private; None if there is none."""
+    found = []
+    for directory in dirs:
+        directory = directory.format(uid=uid)
+        try:
+            names = os.listdir(directory)
+        except OSError:
+            continue
+        for name in names:
+            if name == f"krb5cc_{uid}" or name.startswith(f"krb5cc_{uid}_") or (directory.startswith("/run/user/")
+                                                                                and name.startswith("krb5cc")):
+                path = os.path.join(directory, name)
+                try:
+                    info = os.lstat(path)
+                except OSError:
+                    continue
+                if (info.st_uid == uid and info.st_nlink == 1 and not info.st_mode & 0o077
+                        and (info.st_mode & 0o170000) == 0o100000):
+                    found.append((info.st_mtime, path))
+    return max(found)[1] if found else None
+
+
+def main():
+    if len(sys.argv) == 1:
+        print('network oe-smb "Unknown" "Windows shared printer with Kerberos (Omarchy Enterprise)"')
+        return OK
+    if len(sys.argv) not in (6, 7):
+        log("ERROR", "usage: oe-smb job user title copies options [file]")
+        return FAILED
+    match = URI.match(os.environ.get("DEVICE_URI", ""))
+    if not match:
+        log("ERROR", "unexpected device URI")
+        return STOP
+    server, printer = match.group(1), match.group(3)
+    try:
+        uid = int(os.environ.get("AUTH_UID", ""))
+        user = pwd.getpwuid(uid)
+    except (ValueError, KeyError):
+        log("ERROR", "the job has no user to print as: print from a session of this PC")
+        return STOP
+    if uid == 0:
+        log("ERROR", "jobs of root are not sent with Kerberos")
+        return STOP
+    cache = ticket_cache(uid)
+    if cache is None:
+        log("ERROR", f"{user.pw_name} has no Kerberos ticket: sign in again (or run kinit) and print again")
+        return AUTH
+    try:
+        source = open(sys.argv[6], "rb") if len(sys.argv) == 7 else sys.stdin.buffer
+        fd, job = tempfile.mkstemp(prefix="oe-smb-", dir=tempfile.gettempdir())
+        with source, os.fdopen(fd, "wb") as out:
+            head = source.read(65536)
+            prefix, suffix = pjl_wrapper(head)
+            out.write(prefix + head)
+            while True:
+                block = source.read(1 << 20)
+                if not block:
+                    break
+                out.write(block)
+            out.write(suffix)
+        data = os.open(job, os.O_RDONLY)  # opened as root: smbspool reads it on standard input
+        os.unlink(job)
+    except OSError as error:
+        log("ERROR", f"cannot read the job: {error.strerror}")
+        return FAILED
+    env = {"PATH": "/usr/bin", "LC_ALL": "C", "HOME": user.pw_dir, "USER": user.pw_name,
+           "DEVICE_URI": f"smb://{server}/{printer}", "AUTH_INFO_REQUIRED": "negotiate",
+           "KRB5CCNAME": f"FILE:{cache}", "CUPS_SERVERBIN": os.environ.get("CUPS_SERVERBIN", "/usr/lib/cups")}
+    log("INFO", f"printing to \\\\{server}\\{printer} as {user.pw_name}")
+    pid = os.fork()
+    if pid == 0:
+        try:
+            os.dup2(data, 0)
+            os.initgroups(user.pw_name, user.pw_gid)
+            os.setgid(user.pw_gid)
+            os.setuid(uid)
+            os.execve(SMBSPOOL, [f"smb://{server}/{printer}", *sys.argv[1:6]], env)
+        except OSError as error:
+            log("ERROR", f"cannot run smbspool: {error.strerror}")
+        os._exit(FAILED)
+    os.close(data)
+    _pid, status = os.waitpid(pid, 0)
+    return os.waitstatus_to_exitcode(status) if os.WIFEXITED(status) else FAILED
+
+
+if __name__ == "__main__":
+    sys.exit(main())

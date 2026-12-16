@@ -1,5 +1,107 @@
 # Changelog
 
+## Omarchy Enterprise 1.2.2
+
+Packages `omarchy-enterprise 1.2.2-19` and `omarchy-enterprise-rdp 1.2.2-7`. Tested on Omarchy 4.6.1.
+
+### Remote Desktop
+
+- **The client's microphone**: with mstsc *Remote audio → Record from this computer*, the microphone of the Windows
+  PC becomes the audio source *RDP client microphone* of the session while connected (MS-RDPEAI, 16-bit PCM, PipeWire),
+  preferred over the PC's own microphones unless the user chose another one: Teams and other calls work from an RDP
+  session. Control Center: *Client microphone*; `microphone_redirection` in `oe-rdp.toml`.
+- **Printers of the Windows client**: with mstsc *Local Resources → Printers*, the printers installed on the Windows
+  PC become print queues of the Omarchy session (only for the connected user, removed at disconnection; the client's
+  default printer is the default). Jobs travel as PostScript, PCL or PDF through a generic driver chosen by the
+  administrator; virtual printers are skipped. Control Center: *Client printers* and *Print format*; Group Policy:
+  the same two settings in *Remote Desktop*. Needs `cups`, `cups-filters` and `ghostscript`.
+- **Client printers: color PostScript on office printers.** PostScript and PDF jobs start with the PJL language switch,
+  so printers set to PCL emulation no longer print the PostScript source as text (package `omarchy-enterprise-rdp`).
+- **Log out closes a remote session**: Omarchy's *Log out* runs `uwsm stop`, which in a separate RDP session hung on
+  "logging out" (and could reach the uwsm session of the physical screen). In a remote session it now ends that
+  session's Hyprland: the session closes and the next connection starts a new one.
+- **Remote sessions in the Omarchy language**: a remote session reads the same environment files as a normal login
+  (`~/.config/uwsm/env.d`, including Omarchy's language), so the shell and the apps (Chrome too) follow it.
+- **Normal size for X11 apps in a remote session**: Omarchy's `GDK_SCALE=2` (for high-density screens) made X11/XWayland
+  apps such as VMware Remote Console twice as large on the remote screen, which is at scale 1; remote sessions use 1.
+- **A Hyprland reload no longer changes the remote screen**: after `hyprctl reload` or an automatic reload (a changed
+  file in `~/.config/hypr`), the size of the RDP screen, and the physical monitors switched off for a workstation
+  session, are applied again.
+- **A lock screen that died is put back by itself**: when the workstation's session stays locked but the Omarchy lock
+  screen is gone (Hyprland: "you locked screen but the lockscreen app died", no password field), the new user service
+  `oe-rdp-lock-guard` restarts the Omarchy shell within about 40 seconds and the lock screen comes back. It only looks
+  at the Hyprland of the physical screen, never unlocks, and acts at most 3 times in 10 minutes (log tag
+  `oe-rdp-lock-guard`).
+- **The administrator password is asked in the Control Center window**, also when the Control Center runs in a
+  Remote Desktop session. Before, the polkit prompt could appear on the session at the physical screen (dark during
+  RDP) and *Apply* seemed to hang. The Control Center registers polkit's text agent (`pkttyagent`) for its own process
+  only; the password goes straight to polkit and is never stored.
+
+### Windows apps
+
+- **Edge no longer cut after moving or resizing it**: a long window title (page, profile and browser name) reached
+  Omarchy cut by RemoteApp, so Windows never got Edge's new size; the window is now recognized by the start of its
+  title. Windows on a workspace that is not shown are no longer moved in Windows during a workspace switch.
+- **No empty tile next to Windows apps**: helper windows of the RemoteApp session (rdpinit, ShellAppRuntime), 0x0 in
+  Windows, took a tile in Omarchy; they now go to a hidden workspace. Windows of apps opened with a long title get
+  their app's window class too.
+- **Windows apps: one-click catalog.** 7-Zip, PuTTY, Notepad++, WinMerge and Sumatra PDF install in one click: from
+  the administrator's shared folder when it holds them, otherwise from the maker's official site over HTTPS (version,
+  size and SHA-256 fixed in Omarchy Enterprise; a file that differs is deleted unused). Group Policy *Programs of the
+  catalog may be downloaded from their official sites* turns downloads off. Command line: `winapp add-catalog ID`.
+- **Windows apps: automatic fallback to the Windows VM.** When Wine cannot install a program of the catalog, or it
+  closes with an error within 30 seconds at its first start, the app moves to the Windows VM (remembered) and its
+  installer opens there at the next start. A Group Policy rule that imposes Wine is never overridden.
+- **"Open With Windows" in the file manager.** Right-click a Windows program, installer or PowerShell script
+  (`.exe`, `.msi`, `.ps1`) in Files (Folio) → *Open With Windows*. Programs and installers run with Wine on this PC
+  first and in the Windows VM when Wine cannot run them or Group Policy does not allow it; the user is not told
+  which. PowerShell scripts always run in the VM (Wine has no PowerShell), in a PowerShell window that stays open;
+  Windows' execution policy decides whether they may run. Documents are left to the apps of this PC, and `.bat`/`.cmd`
+  files are not offered (they cannot be signed). Other file managers find *Windows* among the apps of *Open with*.
+- **Confirmation before a Windows program starts**: a window shows the file's name and folder, its SHA-256 and its
+  Authenticode signature (signer, issuer, root authority, time of signing). A program changed after it was signed, or
+  that is not a Windows program, is never opened. The signature is checked on Omarchy against the root authorities of
+  the PC; administrators can add code-signing roots (which Mozilla's list leaves out, e.g. GlobalSign Code Signing
+  Root R45) in `/etc/omarchy-enterprise/code-signing-roots/`. `.msi` signatures are not checked; the signature of a
+  `.ps1` script is checked by Windows when it runs.
+- **Every opening is logged**: the system journal records each file opened with Windows, each cancelled or blocked
+  file, with user, file, SHA-256, signature, signer and where it ran (`journalctl -t omarchy-enterprise-open`).
+- **Microsoft Teams as a web app**: the Teams profile of Windows apps now offers *Add to the menu*, which adds the
+  Teams web app to the Omarchy menu (`omarchy-webapp-install`, `https://teams.cloud.microsoft/`): calls with
+  microphone, camera and screen sharing, without Wine or the VM. Command line: `winapp add-web teams`.
+- **The Windows VM launcher asks for authorization in a window too** (start, resume, shut down from a Remote Desktop
+  session, where polkit wants an administrator password). Scripts use the new internal command
+  `omarchy-enterprise authorize -- COMMAND`. The VM start at login never asks.
+
+### Migration from Windows
+
+- **Migration from Windows in one step**: Control Center → *Domain administration* → *Migration from Windows* (or
+  `services-apply migrate`). A technician names the old PC and the user; the old PC is read with the technician's
+  Kerberos ticket (C$ signed, WinRM encrypted) and the user's folders (also when moved into OneDrive), Edge/Chrome/
+  Firefox bookmarks, mapped drives (file manager bookmarks) and shared printers (new CUPS backend `oe-smb`, which
+  prints with the Kerberos ticket of whoever prints) arrive on Omarchy, written as the user; no file is replaced.
+  Browser passwords are not moved (Windows encrypts them with the user's sign-in): the report explains export/import.
+  The preview shows folder sizes; Outlook data files (.pst/.ost) are skipped unless asked; the Control Center shows
+  the current step. Tested live: 39,580 files (12.9 GB) and Firefox bookmarks from a Windows PC without WinRM.
+  A report lists every program of the old PC with where it runs on Omarchy. Journal: `omarchy-enterprise-migrate`.
+
+### VMware
+
+- **VMware page** in the Control Center: Horizon connection servers and vCenter servers become menu entries for every
+  account (Horizon client on that server; vSphere Client as a web app); the Horizon client is installed from the AUR
+  (`omarchy-pkg-aur-add omnissa-horizon-client`, in a terminal), VMware Remote Console from the administrator's
+  `.bundle` of the Broadcom portal (named `<version>.<build>` or `<version>-<build>`; a file other users can change
+  is refused). Command: `services-apply vmware set|install-vmrc|status`.
+- **VMware Remote Console installs on Arch**: the VMware installer asked where service scripts go (Arch has no
+  `/etc/init.d`) and stopped; an empty `/etc/init.d` is now created first. An installer that stops shows its last lines
+  instead of only "exit 1".
+
+### Login screen
+
+- **No error bar after an update**: when a package update replaced the login screen's configuration while it was
+  shown, Hyprland reloaded it in between and showed "cannot open …/greeter.lua" in a red bar until the next restart.
+  The login screen no longer reloads its configuration.
+
 ## Omarchy Enterprise 1.2.1
 
 Packages `omarchy-enterprise 1.2.1-7` and `omarchy-enterprise-rdp 1.2.1-12`. Live-tested on Omarchy 4.6.1
@@ -9,8 +111,8 @@ Connection (mstsc, two Full HD monitors) as the client and a Windows 11 VM for t
 ### Windows apps of the VM
 
 - **Suspension instead of cold start**: the VM is suspended (`docker pause`, memory and open programs kept) after
-  `SUSPEND_AFTER_MINUTES` (default 15) without connections from this PC, and resumed by the next
-  app (resume time not measured live yet). New units `omarchy-enterprise-windows-pause.service`, `omarchy-enterprise-windows-idle.timer`.
+  `SUSPEND_AFTER_MINUTES` (default 15) without connections from this PC, and resumed in under a second by the next
+  app. New units `omarchy-enterprise-windows-pause.service`, `omarchy-enterprise-windows-idle.timer`.
 - **Start at login** in the background for users with Windows apps of the VM (`PRESTART=apps|all|no`).
 - **A window class per app** (`oe-winapp-<app id>`) on the one shared connection.
 - **Open Omarchy files in the right Windows app**: the home folder is shared as `\\tsclient\home` and the path is

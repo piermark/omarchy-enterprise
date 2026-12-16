@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Windows
+Comment=Run the Windows program, installer or PowerShell script (Wine on this PC or the Windows VM)
+Comment[it]=Avvia il programma, l'installer o lo script PowerShell di Windows (Wine su questo PC o VM Windows)
+Exec=/usr/bin/omarchy-enterprise winapp open --notify -- %F
+Icon=windows
+Terminal=false
+NoDisplay=true
+MimeType=application/x-ms-dos-executable;application/x-msdownload;application/vnd.microsoft.portable-executable;application/x-msi;application/x-powershell;

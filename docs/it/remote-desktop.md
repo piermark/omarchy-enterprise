@@ -1,4 +1,4 @@
-# Desktop remoto (Omarchy Enterprise 1.2.1)
+# Desktop remoto (Omarchy Enterprise 1.2.0)
 
 Collegati da Windows con **Connessione Desktop remoto (mstsc)** a una postazione Omarchy unita ad
 Active Directory ed entra con l'account di dominio, come su un PC Windows.
@@ -23,7 +23,7 @@ Active Directory ed entra con l'account di dominio, come su un PC Windows.
 ## Installazione
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-1.2.1-12-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.2.2-7-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
 ```
 
@@ -68,7 +68,24 @@ immagine video di al massimo 3840×2160 in totale, che mstsc mostra come un solo
 (diventano un solo monitor anche in Hyprland). Un cambio dei monitor durante la connessione vale dalla connessione successiva. La sessione
 mostrata sul monitor fisico (`seat_resolution = "monitor"`) resta su un monitor.
 
-Stampanti e smart card non sono ancora disponibili (stampanti previste nella prossima versione).
+**Stampanti.** In mstsc, *Risorse locali → Stampanti*: ogni stampante del client diventa una coda di stampa su
+Omarchy, con il nome della stampante e del computer client (per esempio `HP_LaserJet_PC01`), visibile solo
+all'utente collegato; la stampante predefinita del client è la predefinita durante la connessione. Si stampa da
+qualsiasi app di Omarchy e il lavoro va alla stampante installata su Windows. La coda usa un driver generico,
+PostScript di default (`printer_format = "pcl"` o `"pdf"` per le stampanti che lo richiedono, Control Center:
+*Formato di stampa*), quindi la stampante deve capire quel linguaggio: quasi tutte le stampanti da ufficio
+accettano PostScript o PCL. I lavori PostScript e PDF iniziano con il comando PJL che porta la stampante in quel
+linguaggio, come fanno i driver di Windows: così le stampanti impostate sull'emulazione PCL li stampano invece di
+mostrarne il testo. Il driver PCL generico stampa in bianco e nero; PostScript e PDF mantengono i colori. Le stampanti virtuali (Microsoft Print to PDF, XPS, OneNote, fax) sono escluse. Le
+code spariscono quando l'utente si scollega. Servono `cups`, `cups-filters` e `ghostscript`. Per disattivarle:
+`printer_redirection = false` (Control Center: *Stampanti del client*, o Criteri di gruppo). Le smart card del
+client non sono disponibili.
+
+**Microfono.** Con mstsc *Risorse locali → Impostazioni audio remoto → Registra da questo computer*, il microfono
+del client diventa la sorgente *RDP client microphone* della sessione (PipeWire) finché si è collegati: le chiamate
+nel browser (Teams, Meet…) e le altre app lo usano, ed è preferito ai microfoni del PC salvo che l'utente ne abbia
+scelto un altro. PCM a 16 bit, circa 20 ms per pacchetto; nulla viene registrato o scritto nei log. Per disattivarlo:
+`microphone_redirection = false` (Control Center: *Microfono del client*).
 
 **Qualità.** 60 fotogrammi al secondo, 20 Mbit/s, qualità H.264 18, codifica sulla GPU: pensata per la LAN.
 
@@ -110,5 +127,6 @@ remoto**. Gli snapshot automatici di Omarchy permettono di avviare il sistema pr
 | `account is not the owner of the Hyprland session` | modalità postazione: entra solo l'utente collegato alla postazione |
 | `no RDP agent is running` | l'utente non ha una sessione grafica aperta o l'agente è fermo |
 | monitor spento dopo la disconnessione | il monitor non accetta la riaccensione DDC/CI: premi il tasto; la sessione è comunque bloccata |
+| Hyprland: "you locked screen but the lockscreen app died" | la schermata di blocco di Omarchy si è chiusa con la sessione bloccata: `oe-rdp-lock-guard` la rimette entro circa 40 s (`journalctl --user -t oe-rdp-lock-guard`); a mano, da una console di testo come quell'utente: `omarchy-restart-shell` con l'Hyprland dello schermo |
 
 Guida completa in inglese: [Remote Desktop](../remote-desktop.md).

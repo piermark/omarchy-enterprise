@@ -66,7 +66,13 @@ RDP_DEFAULTS = {
     "session_cpu_quota": "200%",
     "seat_resolution": "client",
     "drive_redirection": True,
+    "printer_redirection": True,
+    "printer_format": "postscript",
+    "microphone_redirection": True,
 }
+
+# What the printers of the RDP client receive (a generic CUPS driver on the Omarchy side).
+PRINTER_FORMATS = ("postscript", "pcl", "pdf")
 
 
 def rdp_validate(document):
@@ -92,6 +98,9 @@ def rdp_validate(document):
     _require(isinstance(doc["session_cpu_quota"], str) and _QUOTA.match(doc["session_cpu_quota"]), "session_cpu_quota")
     _require(doc["seat_resolution"] in ("client", "monitor"), "seat_resolution")
     _require(isinstance(doc["drive_redirection"], bool), "drive_redirection")
+    _require(isinstance(doc["printer_redirection"], bool), "printer_redirection")
+    _require(doc["printer_format"] in PRINTER_FORMATS, "printer_format")
+    _require(isinstance(doc["microphone_redirection"], bool), "microphone_redirection")
     return doc
 
 
@@ -118,6 +127,9 @@ def rdp_render(document):
         f"session_cpu_quota = {_toml_string(doc['session_cpu_quota'])}",
         f"seat_resolution = {_toml_string(doc['seat_resolution'])}",
         f"drive_redirection = {'true' if doc['drive_redirection'] else 'false'}",
+        f"printer_redirection = {'true' if doc['printer_redirection'] else 'false'}",
+        f"printer_format = {_toml_string(doc['printer_format'])}",
+        f"microphone_redirection = {'true' if doc['microphone_redirection'] else 'false'}",
     ]
     return "\n".join(lines) + "\n"
 

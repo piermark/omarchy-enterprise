@@ -113,3 +113,6 @@ preferenze dei Criteri di gruppo, modifica del filtro di sicurezza delle GPO, Hy
 - Modifica ADSI scrive senza i controlli degli altri strumenti.
 - Prova le modifiche prima su oggetti di prova; ogni modifica è fatta con il tuo account e viene
   registrata dai domain controller come una modifica da Windows.
+
+Migrazione di un utente da un vecchio PC Windows (file, segnalibri, unità, stampanti, programmi): vedi
+[Migrazione da Windows](migration-from-windows.md).

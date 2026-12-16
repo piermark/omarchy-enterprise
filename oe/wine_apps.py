@@ -12,9 +12,10 @@ Policy (Computer Configuration > Administrative Templates > Omarchy Enterprise >
 `omarchy-enterprise gpupdate` to POLICY. Everything else is per user; nothing here needs root.
 
 Profiles say honestly which programs work with Wine and which need the Windows VM (Microsoft 365, Teams,
-anti-cheat or DRM). Installers come from a file chosen by the user or from the shared folder set by the
-administrator (Group Policy). With the system runtime nothing is downloaded from the internet (winetricks downloads
-.NET Framework from Microsoft for the .NET profile only).
+anti-cheat or DRM). Installers come from a file chosen by the user, from the shared folder set by the administrator
+(Group Policy), or, for the profiles of the catalog, from their maker's official address: the version, the size and
+the SHA-256 of each file are fixed here and a download that differs is deleted unused. Group Policy can forbid
+downloads (allow_download). winetricks downloads .NET Framework from Microsoft for the .NET profile.
 """
 from __future__ import annotations
 
@@ -25,7 +26,8 @@ import re
 import shutil
 import subprocess
 import tempfile
-from pathlib import Path, PureWindowsPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
+from urllib.parse import urlparse
 
 POLICY = "/etc/omarchy-enterprise/windows-apps-policy.json"
 ENGINES = ("auto", "wine", "vm")
@@ -35,21 +37,31 @@ UNC = re.compile(r"\\\\([A-Za-z0-9][A-Za-z0-9.-]{0,252})\\([^\\/\x00-\x1f]{1,80}
 
 # engine: "wine" = works with Wine, "vm" = needs the Windows VM. tested: tried on Omarchy Enterprise (the others are
 # reported working by the Wine community, with switches and paths from their makers' documentation: to be tried).
+# web: a web app of the maker that does the job on Omarchy (preferred to the VM; added with omarchy-webapp-install).
 # installer: file name patterns looked for in the shared folder; silent: switches of an unattended install (.msi:
 # msiexec /qn); programs: where the program lands in the prefix (the first one present is used); native: a Linux
-# program doing the same job.
+# program doing the same job. download: the installer at its maker's official address, with the size and SHA-256
+# published by the maker (GitHub release digest or the maker's checksum file; Sumatra PDF publishes none: the
+# SHA-256 of the file served over HTTPS by its official site).
 PROFILES = (
     {"id": "7zip", "name": "7-Zip", "engine": "wine", "tested": True, "installer": ["7z*-x64.exe", "7z*.exe"], "silent": ["/S"],
+     "download": {"version": "26.06", "url": "https://github.com/ip7z/7zip/releases/download/26.06/7z2606-x64.exe",
+                  "sha256": "9b697f65ecc2d9b0152f5ee96d72dde522a7827690349d9307935dacf40f42ec", "size": 1659704},
      "programs": ["C:\\Program Files\\7-Zip\\7zFM.exe", "C:\\Program Files (x86)\\7-Zip\\7zFM.exe"],
      "native": "7-Zip for Linux (7zip) or File Roller"},
     {"id": "putty", "name": "PuTTY", "engine": "wine", "tested": True, "installer": ["putty-64bit-*-installer.msi", "putty-*.msi"],
-     "silent": [], "programs": ["C:\\Program Files\\PuTTY\\putty.exe", "C:\\Program Files (x86)\\PuTTY\\putty.exe"],
+     "silent": [],
+     "download": {"version": "0.85", "url": "https://the.earth.li/~sgtatham/putty/0.85/w64/putty-64bit-0.85-installer.msi",
+                  "sha256": "2213ebacf962b709411d654a40087508a694756bc4e41c5a1c24ad86596b2511", "size": 3846144},
+     "programs": ["C:\\Program Files\\PuTTY\\putty.exe", "C:\\Program Files (x86)\\PuTTY\\putty.exe"],
      "native": "PuTTY for Linux (putty) or the terminal's ssh"},
     {"id": "winscp", "name": "WinSCP", "engine": "wine", "installer": ["WinSCP-*-Setup.exe"],
      "silent": ["/VERYSILENT", "/ALLUSERS", "/NORESTART"],
      "programs": ["C:\\Program Files (x86)\\WinSCP\\WinSCP.exe", "C:\\Program Files\\WinSCP\\WinSCP.exe"],
      "native": "FileZilla, or the file manager (sftp://)"},
     {"id": "notepadpp", "name": "Notepad++", "engine": "wine", "installer": ["npp.*.Installer.x64.exe", "npp.*.Installer.exe"],
+     "download": {"version": "8.9.9.1", "url": "https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v8.9.9.1/npp.8.9.9.1.Installer.x64.exe",
+                  "sha256": "ce3267f5c4e7e42f847e00f4b20234da6150647203033cdde34a69593efc3152", "size": 7048536},
      "silent": ["/S"], "programs": ["C:\\Program Files\\Notepad++\\notepad++.exe",
                                     "C:\\Program Files (x86)\\Notepad++\\notepad++.exe"],
      "native": "the Omarchy editors"},
@@ -64,10 +76,14 @@ PROFILES = (
                                          "C:\\Program Files\\IrfanView\\i_view32.exe"],
      "native": "the Omarchy image viewer"},
     {"id": "winmerge", "name": "WinMerge", "engine": "wine", "installer": ["WinMerge-*-x64-Setup.exe", "WinMerge-*-Setup.exe"],
+     "download": {"version": "2.16.60.2", "url": "https://github.com/WinMerge/winmerge/releases/download/v2.16.60.2/WinMerge-2.16.60.2-x64-Setup.exe",
+                  "sha256": "7b31e9fe35c8be9537237ba30a6b67941855ff0a47721432cc7dde1743f20b34", "size": 18728120},
      "silent": ["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"],
      "programs": ["C:\\Program Files\\WinMerge\\WinMergeU.exe", "C:\\Program Files (x86)\\WinMerge\\WinMergeU.exe"],
      "native": "Meld"},
     {"id": "sumatra", "name": "Sumatra PDF", "engine": "wine", "installer": ["SumatraPDF-*-64-install.exe", "SumatraPDF-*-install.exe"],
+     "download": {"version": "3.6.1", "url": "https://www.sumatrapdfreader.org/dl/rel/3.6.1/SumatraPDF-3.6.1-64-install.exe",
+                  "sha256": "1eee71cccd2ea6e94d5bcea54ee2f759844da3e1a0ee2f6045035b1d17b94381", "size": 11075960},
      "silent": ["-s", "-all-users"], "programs": ["C:\\Program Files\\SumatraPDF\\SumatraPDF.exe",
                                                   "C:\\Program Files (x86)\\SumatraPDF\\SumatraPDF.exe"],
      "native": "the Omarchy PDF viewer"},
@@ -78,7 +94,10 @@ PROFILES = (
     {"id": "microsoft-365", "name": "Microsoft 365 / Office (Word, Excel, Outlook…)", "engine": "vm",
      "reason": "Microsoft 365 activation and its services do not work with Wine"},
     {"id": "teams", "name": "Microsoft Teams", "engine": "vm",
-     "reason": "Teams is built on WebView2 and Windows services that Wine does not provide"},
+     "reason": "Teams is built on WebView2 and Windows services that Wine does not provide",
+     "web": {"name": "Microsoft Teams", "url": "https://teams.cloud.microsoft/",
+             "note": "recommended: the Teams web app on Omarchy, with calls, microphone, camera and screen sharing "
+                     "(Microsoft makes no Teams app for Linux)"}},
     {"id": "acrobat", "name": "Adobe Acrobat (Reader or Pro)", "engine": "vm",
      "reason": "its protected mode and the Adobe account sign-in do not work reliably with Wine"},
     {"id": "protected", "name": "Programs with anti-cheat, DRM or kernel drivers", "engine": "vm",
@@ -134,6 +153,7 @@ def read_policy(path=None):
     return {"default_engine": default if default in ENGINES else "auto",
             "allow_user_choice": data.get("allow_user_choice") is not False,
             "engines": engines, "installer_share": str(data.get("installer_share") or "").strip(),
+            "allow_download": data.get("allow_download") is not False,
             "wine_runtime": runtime if runtime in RUNTIMES else "system"}
 
 
@@ -324,6 +344,81 @@ def fetch_installer(share, name, *, run=subprocess.run):
             shutil.rmtree(directory, ignore_errors=True)
             raise RuntimeError("the installer could not be copied from the shared folder")
     return target
+
+
+# ------------------------------------------------------------------ catalog downloads
+
+INSTALLER_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,120}\.(?:exe|msi)")
+
+
+def cache_dir():
+    """Verified installers, kept in the home: a Wine install that fails can then be tried in the Windows VM, which
+    sees the home as \\\\tsclient\\home."""
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "omarchy-enterprise" / "installers"
+
+
+def sha256_of(path):
+    import hashlib
+    digest = hashlib.sha256()
+    with open(path, "rb") as stream:
+        for block in iter(lambda: stream.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def download_installer(p, *, run=None, timeout=900):
+    """The installer of catalog profile p: from the cache when its SHA-256 matches, else downloaded from the official
+    address (HTTPS only, through the proxy of the session) and checked. Nothing that differs is kept."""
+    run = run or subprocess.run
+    d = (p or {}).get("download")
+    if not d:
+        raise ValueError("this program has no download in the catalog: choose its installer")
+    name = PurePosixPath(urlparse(d["url"]).path).name
+    if urlparse(d["url"]).scheme != "https" or not INSTALLER_NAME.fullmatch(name):
+        raise ValueError("the catalog address is not valid")
+    directory = cache_dir()
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    os.chmod(directory, 0o700)
+    target = directory / name
+    if (target.is_file() and not target.is_symlink() and target.stat().st_size == d["size"]
+            and sha256_of(target) == d["sha256"]):
+        return target
+    part = directory / (name + ".part")
+    part.unlink(missing_ok=True)
+    try:
+        done = run(["curl", "--fail", "--silent", "--show-error", "--location", "--proto", "=https",
+                    "--proto-redir", "=https", "--max-filesize", str(d["size"]), "--connect-timeout", "20",
+                    "--max-time", str(timeout), "--retry", "2", "--output", str(part), d["url"]],
+                   stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout + 60)
+        if done.returncode != 0:
+            raise RuntimeError(f"the installer could not be downloaded from {urlparse(d['url']).hostname}: "
+                               f"{_last_line(done.stderr) or 'curl exit %d' % done.returncode}")
+        if not part.is_file() or part.stat().st_size != d["size"] or sha256_of(part) != d["sha256"]:
+            raise RuntimeError("the downloaded installer is not the file of the catalog (SHA-256 differs): it was "
+                               "deleted unused")
+        os.chmod(part, 0o600)
+        part.replace(target)
+        return target
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def catalog_installer(p, policy=None, *, run=None):
+    """(installer, temporary) for the one-click install of profile p: the administrator's shared folder when it
+    holds the program, else the verified download. temporary: the caller deletes the file's folder."""
+    run = run or subprocess.run
+    share = (policy or {}).get("installer_share", "")
+    if share:
+        try:
+            found = share_installers(share, p, run=run)
+        except RuntimeError:
+            found = []
+        if found:
+            return fetch_installer(share, found[-1], run=run), True
+    if policy and not policy.get("allow_download", True):
+        raise RuntimeError("downloading installers is turned off by Group Policy on this PC: choose the installer "
+                           "file, or ask for it in the shared folder")
+    return download_installer(p, run=run), False
 
 
 # ------------------------------------------------------------------ install, run

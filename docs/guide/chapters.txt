@@ -29,6 +29,8 @@ figure assets/screenshots/control-center-remote-desktop-resolution.png | Control
 chapter docs/windows-vm.md
 figure assets/screenshots/control-center-windows-vm.png | Control Center: the Windows VM page.
 figure assets/screenshots/control-center-windows-apps.png | Control Center: Windows apps on Omarchy.
+chapter docs/migration-from-windows.md
+chapter docs/vmware.md nobreak
 chapter docs/file-servers.md
 chapter docs/printers.md nobreak
 chapter docs/windows-workspace.md nobreak

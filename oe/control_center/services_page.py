@@ -19,6 +19,7 @@ from pathlib import Path
 from gi.repository import Adw, Gio, Gtk
 
 from .. import enterprise_services as es
+from . import admin_auth
 from .localization import _
 from .widgets import button, dialog, label, scrolled_text
 
@@ -50,8 +51,7 @@ def save_draft(name, document):
 def run_admin(args, *, stdin_text=None, timeout=900):
     """Runs services-apply as root through pkexec; returns (ok, output)."""
     try:
-        result = subprocess.run([PKEXEC, ADMIN_COMMAND, "services-apply", *args], input=stdin_text, text=True,
-                                capture_output=True, timeout=timeout)
+        result = admin_auth.run([ADMIN_COMMAND, "services-apply", *args], stdin_text=stdin_text, timeout=timeout)
     except (OSError, subprocess.TimeoutExpired) as error:
         return False, str(error)
     output = (result.stdout + result.stderr).strip()
@@ -132,6 +132,7 @@ FIELD_NAMES = {
     "session_memory_max": _("Memory per session"), "session_cpu_quota": _("CPU per session"),
     "session_tasks_max": _("Processes per session"), "disconnected_timeout_minutes": _("Disconnected timeout"),
     "idle_timeout_minutes": _("Idle timeout"), "seat_resolution": _("Workstation session resolution"),
+    "printer_format": _("Print format"),
 }
 
 
@@ -168,6 +169,16 @@ def rdp_service(center):
                     _("mstsc then uses NTLMv2, verified by a domain controller; NTLMv1 is never accepted"))
     drives = _switch(rows, _("Client drives"), current.get("drive_redirection", True),
                      _("Drives the user shares in mstsc appear in ~/tsclient"))
+    printers = _switch(rows, _("Client printers"), current.get("printer_redirection", True),
+                       _("Printers the user shares in mstsc can be used from Omarchy while connected"))
+    printer_format = Adw.ComboRow(
+        title=_("Print format"),
+        subtitle=_("Generic driver: the client printer must understand it (virtual printers are skipped)"),
+        model=Gtk.StringList.new([_("PostScript (most office printers)"), _("PCL"), _("PDF")]),
+        selected=es.PRINTER_FORMATS.index(current.get("printer_format", "postscript")))
+    rows.add(printer_format)
+    microphone = _switch(rows, _("Client microphone"), current.get("microphone_redirection", True),
+                         _("The microphone the user shares in mstsc (Remote audio > Record) is a microphone of the session"))
     idle = _spin(rows, _("Idle timeout (minutes, 0 = never)"), current.get("idle_timeout_minutes", 0), 0, 10080,
                  _("Disconnects a connection without keyboard or mouse input; the session keeps running"))
 
@@ -197,6 +208,9 @@ def rdp_service(center):
             "session_tasks_max": int(tasks.get_value()),
             "seat_resolution": resolutions[seat_resolution.get_selected()],
             "drive_redirection": drives.get_active(),
+            "printer_redirection": printers.get_active(),
+            "printer_format": es.PRINTER_FORMATS[printer_format.get_selected()],
+            "microphone_redirection": microphone.get_active(),
         })
 
     def apply():
@@ -425,7 +439,7 @@ def compat_section(center):
     def rebuild():
         def operation(_token):
             try:
-                done = subprocess.run([PKEXEC, COMPAT, "rebuild"], capture_output=True, text=True, timeout=1800)
+                done = admin_auth.run([COMPAT, "rebuild"], timeout=1800)
             except (OSError, subprocess.SubprocessError) as error:
                 return False, str(error)
             if done.returncode in (126, 127):
@@ -441,7 +455,7 @@ def compat_section(center):
     def selftest():
         def operation(_token):
             try:
-                done = subprocess.run([PKEXEC, COMPAT, "selftest"], capture_output=True, text=True, timeout=180)
+                done = admin_auth.run([COMPAT, "selftest"], timeout=180)
             except (OSError, subprocess.SubprocessError) as error:
                 return False, str(error)
             if done.returncode in (126, 127):
@@ -511,13 +525,18 @@ def windows_apps_section(center):
     for app in apps:
         chosen, source, note = wa.effective(app)
         subtitle = f"{app['program']}\n{engine_names[chosen]} ({source_names[source]})" + (f" — {translated(note)}" if note else "")
+        if app.get("wine_failed") and chosen == "vm":
+            subtitle += "\n" + _("Moved to the Windows VM: Wine could not run it on this PC.")
         row = Adw.ActionRow(title=app["name"], subtitle=subtitle, subtitle_lines=3)
         icon = wa.icon_path(app["id"])
         image = Gtk.Image.new_from_file(str(icon)) if icon.is_file() else Gtk.Image.new_from_icon_name("windows")
         image.set_pixel_size(32)
         row.add_prefix(image)
         open_button = Gtk.Button(label=_("Open"), valign=Gtk.Align.CENTER)
-        open_button.connect("clicked", lambda _b, i=app["id"]: act(lambda: wa.run(i), reload=False))
+        # As the menu entry does: the first starts of a Wine app are watched for a while, off this window.
+        open_button.connect("clicked", lambda _b, i=app["id"]: act(lambda: subprocess.Popen(
+            ["/usr/bin/omarchy-enterprise", "winapp", "run", i], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL, start_new_session=True), reload=False))
         remove_button = Gtk.Button(icon_name="user-trash-symbolic", valign=Gtk.Align.CENTER,
                                    tooltip_text=_("Remove from the menu"))
         remove_button.add_css_class("flat")
@@ -665,10 +684,22 @@ def wine_apps_section(center, act, policy):
                                  subtitle=_("For programs that need the files next to them (DLL, settings)."))
     add.add(whole_folder)
     share = (policy or {}).get("installer_share", "")
+    downloads = (policy or {}).get("allow_download", True)
     installer = {"path": None, "share_name": None}
     source = Adw.ActionRow(title=_("Installer"), subtitle=_("none chosen"))
     add.add(source)
     status = label("", "dim-label")
+
+    def catalog_source(p):
+        """How the one-click install gets the installer of profile p, or None when a file must be chosen."""
+        if not p or not p.get("download") and not share:
+            return None
+        if p.get("download") and downloads:
+            if share:
+                return _("From the shared folder, otherwise downloaded from the official site: version %s, checked "
+                         "with SHA-256") % p["download"]["version"]
+            return _("Downloaded from the official site: version %s, checked with SHA-256") % p["download"]["version"]
+        return _("From the shared folder") if share else None
 
     def profile_id():
         index = chooser.get_selected()
@@ -694,7 +725,7 @@ def wine_apps_section(center, act, policy):
             hint.set_title(_("To be tried"))
         hint.set_subtitle(text)
         installer.update(path=None, share_name=None)
-        source.set_subtitle(_("none chosen"))
+        source.set_subtitle(catalog_source(p) or _("none chosen"))
     chooser.connect("notify::selected", chosen)
     chosen()
 
@@ -746,20 +777,28 @@ def wine_apps_section(center, act, policy):
     box.append(pickers)
 
     def install():
-        if not installer["path"] and not installer["share_name"]:
+        one_click = not installer["path"] and not installer["share_name"] and catalog_source(wine_apps.profile(profile_id()))
+        if not installer["path"] and not installer["share_name"] and not one_click:
             return dialog(center.window, _("Not applied"), _("choose the program's installer (.exe or .msi)"))
-        status.set_text(_("Installing with Wine… (a few minutes)"))
+        status.set_text(_("Downloading and installing with Wine… (a few minutes)") if one_click
+                        else _("Installing with Wine… (a few minutes)"))
         install_button.set_sensitive(False)
         wanted = (profile_id(), name.get_text(), program.get_text().strip() or None, dict(installer), whole_folder.get_active())
 
         def work():
             temporary = None
             try:
-                path = wanted[3]["path"]
-                if wanted[3]["share_name"]:
-                    path = temporary = wine_apps.fetch_installer(share, wanted[3]["share_name"])
-                app = wa.add_wine(wanted[0], path, wanted[1], wanted[2], whole_folder=wanted[4])
-                result = (True, _("%s added to the menu") % app["name"])
+                fallback = None
+                if one_click:
+                    app, fallback = wa.add_from_catalog(wanted[0])
+                else:
+                    path = wanted[3]["path"]
+                    if wanted[3]["share_name"]:
+                        path = temporary = wine_apps.fetch_installer(share, wanted[3]["share_name"])
+                    app = wa.add_wine(wanted[0], path, wanted[1], wanted[2], whole_folder=wanted[4])
+                result = (True, (_("%s does not work with Wine on this PC: it was added to the menu with the Windows "
+                                   "VM, where its installer opens at the first start") if fallback
+                                 else _("%s added to the menu")) % app["name"])
             except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
                 result = (False, str(error))
             finally:
@@ -789,11 +828,41 @@ def _wine_profiles_expander():
     for p in wine_apps.PROFILES:
         status = ((_("Tested on Omarchy Enterprise") if p.get("tested") else _("Reported working with Wine: to be tried"))
                   if p["engine"] == "wine" else _("Needs the Windows VM"))
-        rows.append(Adw.ActionRow(title=translated(p["name"]),
-                                  subtitle=status
-                                  + (f" — {translated(p.get('reason') or p.get('note'))}" if p.get("reason") or p.get("note") else ""),
-                                  subtitle_lines=3))
+        if p.get("download"):
+            status += " · " + _("one click, version %s") % p["download"]["version"]
+        detail = p.get("reason") or p.get("note")
+        if p.get("web"):
+            status, detail = _("Web app on Omarchy"), p["web"]["note"]
+        row = Adw.ActionRow(title=translated(p["name"]),
+                            subtitle=status + (f" — {translated(detail)}" if detail else ""), subtitle_lines=3)
+        if p.get("web"):
+            row.add_suffix(_web_app_button(p["id"], row))
+        rows.append(row)
     return Gtk.Expander(label=_("What works with Wine, what needs the Windows VM"), child=rows)
+
+
+def _web_app_button(profile_id, row):
+    """"Add to the menu" for a profile's web app (omarchy-webapp-install, in the background)."""
+    import threading
+    from gi.repository import GLib
+    from .. import windows_apps
+
+    def add():
+        add_button.set_sensitive(False)
+
+        def work():
+            try:
+                windows_apps.add_web(profile_id)
+                text = _("Added to the menu: open it with Super + Space")
+            except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
+                text = str(error)
+                GLib.idle_add(lambda: add_button.set_sensitive(True) and False)
+            GLib.idle_add(lambda: row.set_subtitle(text) and False)
+        threading.Thread(target=work, daemon=True).start()
+
+    add_button = button(_("Add to the menu"), add)
+    add_button.set_valign(Gtk.Align.CENTER)
+    return add_button
 
 
 def windows_launcher(center):
@@ -879,7 +948,104 @@ def domain_tools(center):
         rows.add(row)
     box.append(label(_("Not covered (use Windows): creating trusts, transferring operations masters, Group Policy "
                        "security settings, scripts and preferences."), "dim-label"))
+    _migration_section(center, box)
     return box
+
+
+MIGRATION_PARTS = (
+    ("files", _("Files"), _("Desktop, Documents, Pictures, Music, Videos, Downloads (also when moved into OneDrive)")),
+    ("bookmarks", _("Bookmarks"), _("Edge, Chrome and Firefox → the browser of Omarchy and an HTML file")),
+    ("drives", _("Network drives"), _("Mapped drives → bookmarks of the file manager (WinRM)")),
+    ("printers", _("Printers"), _("Shared printers → print queues with the user's Kerberos ticket (WinRM)")),
+    ("apps", _("Programs"), _("List of the installed programs, with where each one runs on Omarchy (WinRM)")),
+)
+
+
+def _migration_section(center, box):
+    """Migration from a Windows PC: the technician's ticket reads the old PC; files go to the user's home."""
+    from .. import windows_migration
+    rows = _section(box, _("Migration from Windows"),
+                    _("Moves a user from an old Windows PC of the domain to this PC in one step. It runs with your "
+                      "Kerberos ticket, so your account needs administrator rights on the old PC (C$ and WinRM). "
+                      "The user must have signed in on this PC once. Files already here are never replaced."))
+    computer = _text(rows, _("Old Windows PC (e.g. PC-01)"))
+    user = _text(rows, _("User (user, DOMAIN\\user or user@domain)"))
+    switches = {}
+    for key, title, subtitle in MIGRATION_PARTS:
+        switches[key] = _switch(rows, title, True, subtitle)
+    outlook = _switch(rows, _("Outlook data files (.pst, .ost)"), False,
+                      _("Often many GB and not used on Omarchy: the mail stays on the mail server"))
+
+    def start(dry_run):
+        cache = windows_migration.own_ticket_cache()
+        if not cache:
+            _result(center, _("Migration from Windows"), False,
+                    _("No Kerberos ticket in a file for your account: sign out and in again, or run kinit."))
+            return
+        parts = ",".join(key for key, switch in switches.items() if switch.get_active())
+        if not parts:
+            return
+        progress = _progress_file()
+        args = ["migrate", "--from", computer.get_text().strip(), "--user", user.get_text().strip(),
+                "--ccache", cache, "--only", parts] + (["--dry-run"] if dry_run else []) \
+            + (["--outlook"] if outlook.get_active() else []) + (["--progress", progress] if progress else [])
+
+        def operation(_token):
+            return run_admin(args, timeout=windows_migration.COPY_TIMEOUT)
+
+        def done(value):
+            watching["on"] = False
+            if progress:
+                Path(progress).unlink(missing_ok=True)
+            _result(center, _("Migration from Windows"), *value)
+
+        watching = {"on": True}
+        center.work(operation, done, cancellable=False)
+        if progress:
+            _watch_progress(center, progress, watching)
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Preview"), lambda: start(True)))
+    actions.append(button(_("Migrate"), lambda: dialog(
+        center.window, _("Start the migration?"),
+        _("The files are copied into the user's folders; it can take a long time. The old PC is only read."),
+        _("Migrate"), lambda: start(False)), suggested=True))
+    box.append(actions)
+
+
+def _progress_file():
+    """A private file the privileged migration appends its steps to; None if there is no runtime folder."""
+    import tempfile as _tempfile
+    folder = os.environ.get("XDG_RUNTIME_DIR")
+    if not folder or not os.path.isdir(folder):
+        return None
+    fd, path = _tempfile.mkstemp(prefix="oe-migrate-", suffix=".log", dir=folder)
+    os.close(fd)  # mkstemp: 0600, ours
+    return path
+
+
+def _watch_progress(center, path, watching):
+    """Under the spinner: the last step of the migration and the time it has been running."""
+    from gi.repository import GLib
+    import time as _time
+    line = label("", "dim-label")
+    line.set_wrap(True)
+    center.body.append(line)
+    started = _time.monotonic()
+
+    def tick():
+        if not watching["on"]:
+            return False
+        try:
+            with open(path, encoding="utf-8", errors="replace") as stream:
+                lines = [text.strip() for text in stream.read()[-4096:].splitlines() if text.strip()]
+        except OSError:
+            lines = []
+        minutes = int(_time.monotonic() - started) // 60
+        line.set_text((lines[-1] if lines else _("Starting…")) + "  ·  " + _("%d min") % minutes)
+        return True
+    tick()
+    GLib.timeout_add_seconds(2, tick)
 
 
 # ------------------------------------------------------------------------------- Sign-in & SSH
@@ -952,6 +1118,85 @@ def access_page(center, details):
     box.append(actions)
     return box
 
+
+
+def vmware_page(center, current):
+    """Horizon and vCenter servers as menu entries; Horizon from the AUR; VMware Remote Console from its .bundle."""
+    from .. import vmware_clients
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+    rows = _section(box, _("Servers"),
+                    _("Each server becomes an entry of the Omarchy menu for every account of this PC. Horizon: the "
+                      "connection server; vCenter: opens the vSphere Client in the browser. Format: name=host "
+                      "(the name is optional)."))
+    horizon = _text(rows, _("Horizon servers (comma-separated, e.g. Office=horizon.example.com)"),
+                    ", ".join(f"{s['name']}={s['url'].removeprefix('https://')}" for s in current.get("horizon", [])))
+    vsphere = _text(rows, _("vCenter servers (comma-separated, e.g. vcenter.example.com)"),
+                    ", ".join(f"{s['name']}={s['url'].removeprefix('https://')}" for s in current.get("vsphere", [])))
+    error = label("", "error")
+    box.append(error)
+
+    def save():
+        try:
+            chosen = vmware_clients.check(_items(horizon.get_text()), _items(vsphere.get_text()))
+        except ValueError as problem:
+            error.set_text(_("Check: ") + str(problem))
+            return
+        error.set_text("")
+        args = ["vmware", "set"]
+        for item in chosen["horizon"]:
+            args += ["--horizon", f"{item['name']}={item['url']}"]
+        for item in chosen["vsphere"]:
+            args += ["--vsphere", f"{item['name']}={item['url']}"]
+        _admin_action(center, _("VMware"), args)
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Save servers"), save, suggested=True))
+    box.append(actions)
+
+    clients = _section(box, _("Clients"),
+                       _("The clients are not part of Omarchy Enterprise (licence of the vendors). Horizon comes from "
+                         "the AUR package omnissa-horizon-client, built from Omnissa's own download; VMware Remote "
+                         "Console from the file you download from the Broadcom support portal."))
+    row = Adw.ActionRow(title=_("Omnissa Horizon Client"),
+                        subtitle=(_("Installed") + " " + current.get("horizon_version", "")).strip()
+                        if current.get("horizon_installed") else _("Not installed"))
+
+    def install_horizon():
+        try:
+            vmware_clients.install_horizon()
+        except (OSError, RuntimeError) as problem:
+            _result(center, _("Omnissa Horizon Client"), False, str(problem))
+
+    row.add_suffix(button(_("Update") if current.get("horizon_installed") else _("Install"), lambda: dialog(
+        center.window, _("Install the Horizon client?"),
+        _("A terminal opens and installs omnissa-horizon-client from the AUR (Arch User Repository, packages of the "
+          "community): it asks for your password. The download comes from Omnissa."),
+        _("Open the terminal"), install_horizon)))
+    clients.add(row)
+
+    vmrc = Adw.ActionRow(title=_("VMware Remote Console"),
+                         subtitle=_("Installed") if current.get("vmrc_installed") else _("Not installed"))
+
+    def choose_bundle():
+        from gi.repository import GLib
+        chooser = Gtk.FileDialog(title=_("VMware Remote Console for Linux (.bundle)"))
+
+        def chosen(dialog_widget, outcome):
+            try:
+                path = dialog_widget.open_finish(outcome).get_path()
+            except GLib.Error:
+                return
+            dialog(center.window, _("Install VMware Remote Console?"),
+                   _("The VMware installer runs as administrator with the licence accepted (you accepted it when "
+                     "downloading). Use only the file of the Broadcom support portal.") + "\n\n" + os.path.basename(path),
+                   _("Accept the licence and install"),
+                   lambda: _admin_action(center, _("VMware Remote Console"),
+                                         ["vmware", "install-vmrc", "--bundle", path, "--accept-eula"]))
+        chooser.open(center.window, None, chosen)
+
+    vmrc.add_suffix(button(_("Install from file…"), choose_bundle))
+    clients.add(vmrc)
+    return box
 
 
 def proxy_page(center, current):

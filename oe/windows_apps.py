@@ -199,6 +199,86 @@ def add_wine(profile_id, installer, name=None, program=None, *, log=None, whole_
     return _add(app)
 
 
+FIRST_RUN_SECONDS = 30
+VM_INSTALLER = "C:\\Windows\\explorer.exe"  # opens the installer handed over from the home (\\tsclient\home)
+
+
+def notify(text):
+    try:
+        subprocess.run(["notify-send", "-a", "Omarchy Enterprise", "-i", "windows", "Windows apps", text],
+                       stdin=subprocess.DEVNULL, capture_output=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def add_from_catalog(profile_id, *, log=None):
+    """One click: installs a program of the catalog with Wine (installer from the administrator's shared folder or
+    the verified download). When Wine fails and the Windows VM is set up, the app is kept on the VM instead and its
+    installer opens there at the first start. Returns (app, fallback reason or None)."""
+    from . import wine_apps
+    p = wine_apps.profile(profile_id)
+    if p is None or p["engine"] != "wine":
+        raise ValueError("not a program of the catalog that runs with Wine")
+    policy = wine_apps.read_policy()
+    installer, temporary = wine_apps.catalog_installer(p, policy)
+    try:
+        try:
+            return add_wine(profile_id, installer, log=log), None
+        except (RuntimeError, OSError, subprocess.SubprocessError) as error:
+            if not tools()["vm"]:
+                raise
+            reason = f"Wine could not install it: {error}"
+            app = {"id": new_id(p["name"], {a["id"] for a in load()}), "kind": "app", "name": p["name"],
+                   "profile": profile_id, "program": p["programs"][0]}
+            return fall_back_to_vm(app, installer, reason), reason
+    finally:
+        if temporary:
+            shutil.rmtree(Path(installer).parent, ignore_errors=True)
+
+
+WEBAPP_INSTALL = "omarchy-webapp-install"
+WEBAPP_FALLBACK_ICON = "chromium"
+
+
+def add_web(profile_id, *, run=subprocess.run):
+    """Adds the maker's web app of a profile (e.g. Teams) to the Omarchy menu with omarchy-webapp-install: it runs
+    in the browser of this PC, with microphone, camera and screen sharing through PipeWire. The icon comes from the
+    site; when it cannot be fetched (proxy), the browser's. Returns the menu entry's path."""
+    from . import wine_apps
+    p = wine_apps.profile(profile_id)
+    web = (p or {}).get("web")
+    if not web:
+        raise ValueError("this program has no web app")
+    entry = Path.home() / ".local/share/applications" / f"{web['name']}.desktop"
+    if entry.exists():
+        return entry
+    if not shutil.which(WEBAPP_INSTALL):
+        raise RuntimeError("omarchy-webapp-install is missing: web apps need Omarchy")
+    for icon in ("", WEBAPP_FALLBACK_ICON):
+        done = run([WEBAPP_INSTALL, web["name"], web["url"], icon], stdin=subprocess.DEVNULL, capture_output=True,
+                   text=True, timeout=60)
+        if done.returncode == 0 and entry.exists():
+            return entry
+    raise RuntimeError(f"the web app could not be added: {(done.stdout + done.stderr).strip()[-200:]}")
+
+
+def fall_back_to_vm(app, installer, reason):
+    """Keeps the app on the Windows VM from now on (remembered); its installer, copied into the cache in the home,
+    opens in Windows at the next start."""
+    from . import wine_apps
+    app = dict(app, engine="vm", wine_failed=reason[:300])
+    if installer:
+        cache = wine_apps.cache_dir()
+        cache.mkdir(parents=True, exist_ok=True, mode=0o700)
+        target = cache / Path(installer).name
+        if Path(installer).resolve() != target.resolve():
+            shutil.copyfile(installer, target)
+            os.chmod(target, 0o600)
+        app["vm_install"] = str(target)
+    wine_apps.remove_prefix(app["id"])
+    return _add(app)
+
+
 def set_engine(app_id, chosen):
     """The engine chosen by the user for an app: auto, wine or vm (unless Group Policy decides)."""
     from . import wine_apps
@@ -268,15 +348,164 @@ def run(app_id, file=None, *, popen=subprocess.Popen):
     app = find(app_id)
     write_desktop(app)  # entries written before 1.2.1-5 had no file argument and one window class for all VM apps
     file = check_file(file)
-    if effective(app)[0] == "wine":
+    chosen, source, _note = effective(app)
+    if chosen == "wine":
         from . import wine_apps
-        return wine_apps.start(app, file, popen=popen)
+        process = wine_apps.start(app, file, popen=popen)
+        if not app.get("wine_ok"):
+            return _first_run(app, process, source, file, popen)
+        return process
     if not tools()["vm"]:
         raise RuntimeError("the Windows VM launcher is not configured")
+    installer = app.get("vm_install")
+    if installer and Path(installer).is_file():
+        # The program is not in Windows yet: its installer opens there first, once.
+        _add({k: v for k, v in app.items() if k != "vm_install"})
+        notify(f"{app['name']} does not work with Wine on this PC: install it in Windows, then open it again from the menu")
+        return popen([VM_LAUNCHER, "--app", VM_INSTALLER, f"{app['name']} setup", app_id, installer],
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     if file is not None and not str(file).startswith(str(Path.home().resolve()) + "/"):
         raise ValueError("only files in your home folder can be opened in apps of the Windows VM")
     return popen([VM_LAUNCHER, "--app", app["program"], app["name"], app_id] + ([str(file)] if file else []),
                  stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def run_app(app_id, file=None, *, popen=subprocess.Popen):
+    return run(app_id, file, popen=popen)
+
+
+def _first_run(app, process, source, file, popen):
+    """The first starts of a Wine app are watched: closing with an error within FIRST_RUN_SECONDS means Wine cannot
+    run it. Apps of the catalog then move to the Windows VM (remembered) when it is set up and Group Policy does not
+    impose Wine; the others only say so."""
+    from . import wine_apps
+    try:
+        code = process.wait(FIRST_RUN_SECONDS)
+    except subprocess.TimeoutExpired:
+        code = 0
+    if code == 0:
+        _add(dict(find(app["id"]), wine_ok=True))
+        return process
+    p = wine_apps.profile(app.get("profile") or "")
+    if source != "policy" and p and p.get("download") and tools()["vm"]:
+        try:
+            installer, _temporary = wine_apps.download_installer(p), False
+        except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
+            notify(f"{app['name']} closed with an error in Wine and its installer is not available for the Windows VM: {error}")
+            return process
+        fall_back_to_vm(dict(find(app["id"]), program=app["program"]), installer,
+                        f"closed with error {code} within {FIRST_RUN_SECONDS} s at its first start with Wine")
+        return run(app["id"], file, popen=popen)
+    notify(f"{app['name']} closed with an error in Wine (exit {code}). If it keeps failing, open it with the "
+           "Windows VM (Control Center → Windows VM → Windows apps).")
+    return process
+
+
+# ------------------------------------------------------------------ opening a file with Windows
+
+OPEN_PREFIX = "windows-programs"  # the Wine prefix of programs opened straight from a file (.exe, .msi)
+OPEN_ID = "windows-files"         # files handed to Windows in the VM
+PROGRAM_SUFFIXES = (".exe", ".msi")
+SCRIPT_SUFFIXES = (".ps1",)       # PowerShell scripts: in the VM only (Wine has no PowerShell)
+OPEN_SUFFIXES = PROGRAM_SUFFIXES + SCRIPT_SUFFIXES
+VM_POWERSHELL = "C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe"
+
+
+def _program_engine(path):
+    """Wine or the VM for a program opened from its file: Wine first, unless Group Policy says the VM (a rule for
+    the program's file name, or the default engine) or Wine is missing."""
+    from . import wine_apps
+    policy = wine_apps.read_policy() or {}
+    rule = policy.get("engines", {}).get(path.name.lower())
+    if not rule and policy.get("default_engine") in ("wine", "vm"):
+        rule = policy["default_engine"]
+    runtime = wine_apps.runtime_for_new_apps(policy or None)
+    if rule != "vm" and wine_apps.tools()["wine" if runtime == "system" else "umu"]:
+        return "wine", rule == "wine"
+    return "vm", rule == "vm"
+
+
+def open_in_windows(path, *, popen=subprocess.Popen):
+    """Hands a file to Windows in the VM: a program or installer runs itself, a PowerShell script runs in
+    PowerShell (its window stays open; Windows' execution policy decides whether it may run)."""
+    if not tools()["vm"]:
+        raise RuntimeError("this file needs the Windows VM, which is not set up on this PC")
+    if not str(path).startswith(str(Path.home().resolve()) + "/"):
+        raise ValueError("only files in your home folder can be opened in the Windows VM")
+    script = path.suffix.lower() in SCRIPT_SUFFIXES
+    program, name = (VM_POWERSHELL, "PowerShell") if script else (VM_INSTALLER, "Windows")
+    return popen([VM_LAUNCHER, "--app", program, name, OPEN_ID, str(path)],
+                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+
+def _run_program(path, imposed, record, *, popen, run):
+    """Runs a program or installer file with Wine, in a prefix kept for such files; a program that closes with an
+    error within FIRST_RUN_SECONDS opens in the VM instead (unless Group Policy imposes Wine)."""
+    from . import wine_apps
+    runtime = wine_apps.runtime_for_new_apps()
+    prefix = wine_apps.prefix_dir(OPEN_PREFIX)
+    env = wine_apps.environment(OPEN_PREFIX, runtime)
+    if not prefix.is_dir():
+        prefix.mkdir(parents=True, mode=0o700)
+        create = ["umu-run", "createprefix"] if runtime == "umu" else ["wineboot", "--init"]
+        run(create, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=wine_apps.INSTALL_TIMEOUT)
+    if path.suffix.lower() == ".msi":
+        args = wine_apps.command(runtime, OPEN_PREFIX, "msiexec", "/i", wine_apps.windows_file(path))
+    else:
+        args = wine_apps.command(runtime, OPEN_PREFIX, path)
+    record("opened", engine="wine")
+    process = popen(args, env=env, cwd=str(path.parent), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL, start_new_session=True)
+    try:
+        code = process.wait(FIRST_RUN_SECONDS)
+    except subprocess.TimeoutExpired:
+        return process
+    if code != 0 and not imposed and tools()["vm"] and str(path).startswith(str(Path.home().resolve()) + "/"):
+        record("moved-to-vm", engine="vm", reason=f"Wine exit status {code}")
+        return open_in_windows(path, popen=popen)
+    return process
+
+
+def open_file(file, *, confirm=None, popen=subprocess.Popen, run=subprocess.run):
+    """"Open with Windows" for Windows programs, installers and PowerShell scripts (.exe, .msi, .ps1); documents
+    open with the apps of this PC. The user first confirms in a window showing the name, SHA-256 and Authenticode
+    signature (confirm(path, digest, signature) -> bool; a program changed after signing never runs). Programs and
+    installers run with Wine first and in the Windows VM when Wine cannot or may not run them; scripts always run
+    in the VM. Every opening, refusal and cancellation goes to the system journal."""
+    from . import authenticode, open_confirm
+    path = check_file(file)
+    if path is None:
+        raise ValueError("no file to open")
+    if path.suffix.lower() not in OPEN_SUFFIXES:
+        raise ValueError("Open with Windows opens Windows programs, installers and PowerShell scripts "
+                         "(.exe, .msi, .ps1)")
+    script = path.suffix.lower() in SCRIPT_SUFFIXES
+    if script and not tools()["vm"]:
+        raise RuntimeError("this file needs the Windows VM, which is not set up on this PC")
+    digest = authenticode.sha256(path)
+    signature = authenticode.check(path)
+
+    def record(event, **fields):
+        open_confirm.log(event, path, digest=digest, signature=signature, **fields)
+
+    if open_confirm.blocked(signature):
+        confirm and confirm(path, digest, signature)  # shows why; there is nothing to answer
+        record("blocked", reason=signature.get("reason"))
+        raise ValueError("the program's digital signature is not valid: not opened")
+    if confirm is None or not confirm(path, digest, signature):
+        record("cancelled")
+        return None
+    engine, imposed = ("vm", False) if script else _program_engine(path)
+    if engine == "wine":
+        return _run_program(path, imposed, record, popen=popen, run=run)
+    record("opened", engine="vm")
+    return open_in_windows(path, popen=popen)
+
+
+def available():
+    """Whether "Open with Windows" can do something on this PC for this user."""
+    from . import wine_apps
+    return tools()["vm"] or wine_apps.tools()["wine"]
 
 
 def scan(*, popen=subprocess.Popen, timeout=420, poll=0.5):

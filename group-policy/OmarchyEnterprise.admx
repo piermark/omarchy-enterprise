@@ -35,6 +35,14 @@
         <boolean id="AllowIpLogon" valueName="AllowIpLogon">
           <trueValue><decimal value="1"/></trueValue><falseValue><decimal value="0"/></falseValue>
         </boolean>
+        <boolean id="ClientPrinters" valueName="ClientPrinters">
+          <trueValue><decimal value="1"/></trueValue><falseValue><decimal value="0"/></falseValue>
+        </boolean>
+        <enum id="PrinterFormat" valueName="PrinterFormat">
+          <item displayName="$(string.PrinterFormat_PostScript)"><value><string>postscript</string></value></item>
+          <item displayName="$(string.PrinterFormat_PCL)"><value><string>pcl</string></value></item>
+          <item displayName="$(string.PrinterFormat_PDF)"><value><string>pdf</string></value></item>
+        </enum>
       </elements>
     </policy>
     <policy name="SSH" class="Machine" displayName="$(string.SSH)" explainText="$(string.SSH_Help)"
@@ -104,6 +112,9 @@
         </boolean>
         <list id="Engines" key="Software\Policies\OmarchyEnterprise\WindowsApps\Engines" explicitValue="true"/>
         <text id="InstallerShare" valueName="InstallerShare" maxLength="400"/>
+        <boolean id="AllowDownload" valueName="AllowDownload">
+          <trueValue><decimal value="1"/></trueValue><falseValue><decimal value="0"/></falseValue>
+        </boolean>
         <enum id="WineRuntime" valueName="WineRuntime">
           <item displayName="$(string.WineRuntimeSystem)"><value><string>system</string></value></item>
           <item displayName="$(string.WineRuntimeUmu)"><value><string>umu</string></value></item>

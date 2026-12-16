@@ -5347,6 +5347,27 @@ msgstr "Unità del client"
 msgid "Drives the user shares in mstsc appear in ~/tsclient"
 msgstr "Le unità condivise in mstsc compaiono in ~/tsclient"
 
+msgid "Client printers"
+msgstr "Stampanti del client"
+
+msgid "Client microphone"
+msgstr "Microfono del client"
+
+msgid "The microphone the user shares in mstsc (Remote audio > Record) is a microphone of the session"
+msgstr "Il microfono condiviso in mstsc (Audio remoto > Registra) diventa un microfono della sessione"
+
+msgid "Printers the user shares in mstsc can be used from Omarchy while connected"
+msgstr "Le stampanti condivise in mstsc si possono usare da Omarchy durante la connessione"
+
+msgid "Print format"
+msgstr "Formato di stampa"
+
+msgid "Generic driver: the client printer must understand it (virtual printers are skipped)"
+msgstr "Driver generico: la stampante del client deve capirlo (le stampanti virtuali sono escluse)"
+
+msgid "PostScript (most office printers)"
+msgstr "PostScript (la maggior parte delle stampanti da ufficio)"
+
 msgid "%d programs found in the VM (list updated %s)"
 msgstr "%d programmi trovati nella VM (elenco aggiornato %s)"
 
@@ -5361,3 +5382,238 @@ msgstr "Da controllare"
 
 msgid "Problem"
 msgstr "Problema"
+
+msgid "PCL"
+msgstr "PCL"
+
+msgid "PDF"
+msgstr "PDF"
+
+msgid "Omarchy Enterprise needs administrator rights for this change."
+msgstr "Omarchy Enterprise richiede i diritti di amministratore per questa modifica."
+
+msgid "Password of %s:"
+msgstr "Password di %s:"
+
+msgid "Wrong password or account not allowed. Try again."
+msgstr "Password errata o account non autorizzato. Riprova."
+
+msgid "Administrator authorization"
+msgstr "Autorizzazione dell'amministratore"
+
+msgid "Authorize"
+msgstr "Autorizza"
+
+msgid "Moved to the Windows VM: Wine could not run it on this PC."
+msgstr "Spostata sulla VM Windows: Wine non riesce a eseguirla su questo PC."
+
+msgid "From the shared folder, otherwise downloaded from the official site: version %s, checked with SHA-256"
+msgstr "Dalla cartella condivisa, altrimenti scaricato dal sito ufficiale: versione %s, verificata con SHA-256"
+
+msgid "Downloaded from the official site: version %s, checked with SHA-256"
+msgstr "Scaricato dal sito ufficiale: versione %s, verificata con SHA-256"
+
+msgid "Downloading and installing with Wine… (a few minutes)"
+msgstr "Download e installazione con Wine… (qualche minuto)"
+
+msgid "%s does not work with Wine on this PC: it was added to the menu with the Windows VM, where its installer opens at the first start"
+msgstr "%s non funziona con Wine su questo PC: è stata aggiunta al menu con la VM Windows, dove al primo avvio si apre il suo programma di installazione"
+
+msgid "one click, version %s"
+msgstr "un clic, versione %s"
+
+msgid "Signed by: %s"
+msgstr "Firmato da: %s"
+
+msgid "Certificate issued by: %s"
+msgstr "Certificato emesso da: %s"
+
+msgid "Root authority: %s"
+msgstr "Autorità radice: %s"
+
+msgid "Signed on: %s"
+msgstr "Firmato il: %s"
+
+msgid "Valid digital signature"
+msgstr "Firma digitale valida"
+
+msgid "Intact signature from an authority this PC does not know"
+msgstr "Firma integra, ma di un'autorità che questo PC non conosce"
+
+msgid "The program has no digital signature"
+msgstr "Il programma non ha una firma digitale"
+
+msgid "The file is not a valid Windows program: it will not be opened"
+msgstr "Il file non è un programma Windows valido: non verrà aperto"
+
+msgid "The program was changed after it was signed: it will not be opened"
+msgstr "Il programma è stato modificato dopo la firma: non verrà aperto"
+
+msgid "The digital signature is not valid: it will not be opened"
+msgstr "La firma digitale non è valida: il programma non verrà aperto"
+
+msgid "The signature of this kind of file is not checked"
+msgstr "La firma di questo tipo di file non viene controllata"
+
+msgid "Folder: %s"
+msgstr "Cartella: %s"
+
+msgid "Signature"
+msgstr "Firma"
+
+msgid "Open %s?"
+msgstr "Aprire %s?"
+
+msgid "A Windows program is about to start. Open it only if you trust where it comes from."
+msgstr "Sta per avviarsi un programma Windows. Aprilo solo se ti fidi della sua provenienza."
+
+msgid "This program cannot be opened."
+msgstr "Questo programma non può essere aperto."
+
+msgid "A PowerShell script is about to run in Windows. Open it only if you trust where it comes from."
+msgstr "Sta per essere eseguito uno script PowerShell in Windows. Aprilo solo se ti fidi della sua provenienza."
+
+msgid "Windows checks the script's signature when it runs (execution policy)"
+msgstr "La firma dello script la controlla Windows quando lo esegue (criterio di esecuzione)"
+
+msgid "Web app on Omarchy"
+msgstr "Web app su Omarchy"
+
+msgid "Added to the menu: open it with Super + Space"
+msgstr "Aggiunta al menu: aprila con Super + Spazio"
+
+msgid "recommended: the Teams web app on Omarchy, with calls, microphone, camera and screen sharing (Microsoft makes no Teams app for Linux)"
+msgstr "consigliata: la web app di Teams su Omarchy, con chiamate, microfono, webcam e condivisione schermo (Microsoft non fa un'app Teams per Linux)"
+
+msgid "Bookmarks"
+msgstr "Segnalibri"
+
+msgid "Network drives"
+msgstr "Unità di rete"
+
+msgid "Programs"
+msgstr "Programmi"
+
+msgid "Preview"
+msgstr "Anteprima"
+
+msgid "Migrate"
+msgstr "Migra"
+
+msgid "Migration from Windows"
+msgstr "Migrazione da Windows"
+
+msgid "Start the migration?"
+msgstr "Avviare la migrazione?"
+
+msgid "Desktop, Documents, Pictures, Music, Videos, Downloads (also when moved into OneDrive)"
+msgstr "Scrivania, Documenti, Immagini, Musica, Video, Download (anche se spostati in OneDrive)"
+
+msgid "Edge, Chrome and Firefox → the browser of Omarchy and an HTML file"
+msgstr "Edge, Chrome e Firefox → il browser di Omarchy e un file HTML"
+
+msgid "Mapped drives → bookmarks of the file manager (WinRM)"
+msgstr "Unità mappate → segnalibri del file manager (WinRM)"
+
+msgid "Shared printers → print queues with the user's Kerberos ticket (WinRM)"
+msgstr "Stampanti condivise → code di stampa con il ticket Kerberos dell'utente (WinRM)"
+
+msgid "List of the installed programs, with where each one runs on Omarchy (WinRM)"
+msgstr "Elenco dei programmi installati, con dove gira ciascuno su Omarchy (WinRM)"
+
+msgid "Moves a user from an old Windows PC of the domain to this PC in one step. It runs with your Kerberos ticket, so your account needs administrator rights on the old PC (C$ and WinRM). The user must have signed in on this PC once. Files already here are never replaced."
+msgstr "Sposta un utente da un vecchio PC Windows del dominio a questo PC in un passaggio. Usa il tuo ticket Kerberos, quindi il tuo account deve essere amministratore del vecchio PC (C$ e WinRM). L'utente deve aver fatto almeno un accesso su questo PC. I file già presenti non vengono mai sostituiti."
+
+msgid "Old Windows PC (e.g. PC-01)"
+msgstr "Vecchio PC Windows (es. PC-01)"
+
+msgid "User (user, DOMAIN\\user or user@domain)"
+msgstr "Utente (utente, DOMINIO\\utente o utente@dominio)"
+
+msgid "No Kerberos ticket in a file for your account: sign out and in again, or run kinit."
+msgstr "Nessun ticket Kerberos su file per il tuo account: esci e rientra, oppure esegui kinit."
+
+msgid "The files are copied into the user's folders; it can take a long time. The old PC is only read."
+msgstr "I file vengono copiati nelle cartelle dell'utente; può richiedere molto tempo. Il vecchio PC viene solo letto."
+
+msgid "Servers"
+msgstr "Server"
+
+msgid "Each server becomes an entry of the Omarchy menu for every account of this PC. Horizon: the connection server; vCenter: opens the vSphere Client in the browser. Format: name=host (the name is optional)."
+msgstr "Ogni server diventa una voce del menu di Omarchy per tutti gli account di questo PC. Horizon: il server di connessione; vCenter: apre il vSphere Client nel browser. Formato: nome=host (il nome è facoltativo)."
+
+msgid "Horizon servers (comma-separated, e.g. Office=horizon.example.com)"
+msgstr "Server Horizon (separati da virgole, es. Ufficio=horizon.example.com)"
+
+msgid "vCenter servers (comma-separated, e.g. vcenter.example.com)"
+msgstr "Server vCenter (separati da virgole, es. vcenter.example.com)"
+
+msgid "VMware"
+msgstr "VMware"
+
+msgid "Save servers"
+msgstr "Salva i server"
+
+msgid "Clients"
+msgstr "Client"
+
+msgid "The clients are not part of Omarchy Enterprise (licence of the vendors). Horizon comes from the AUR package omnissa-horizon-client, built from Omnissa's own download; VMware Remote Console from the file you download from the Broadcom support portal."
+msgstr "I client non fanno parte di Omarchy Enterprise (licenza dei produttori). Horizon arriva dal pacchetto AUR omnissa-horizon-client, costruito dal download di Omnissa; VMware Remote Console dal file che scarichi dal portale di supporto Broadcom."
+
+msgid "Omnissa Horizon Client"
+msgstr "Omnissa Horizon Client"
+
+msgid "Install the Horizon client?"
+msgstr "Installare il client Horizon?"
+
+msgid "A terminal opens and installs omnissa-horizon-client from the AUR (Arch User Repository, packages of the community): it asks for your password. The download comes from Omnissa."
+msgstr "Si apre un terminale che installa omnissa-horizon-client da AUR (Arch User Repository, pacchetti della comunità): chiede la tua password. Il download arriva da Omnissa."
+
+msgid "Open the terminal"
+msgstr "Apri il terminale"
+
+msgid "VMware Remote Console"
+msgstr "VMware Remote Console"
+
+msgid "VMware Remote Console for Linux (.bundle)"
+msgstr "VMware Remote Console per Linux (.bundle)"
+
+msgid "Install VMware Remote Console?"
+msgstr "Installare VMware Remote Console?"
+
+msgid "The VMware installer runs as administrator with the licence accepted (you accepted it when downloading). Use only the file of the Broadcom support portal."
+msgstr "Il programma di installazione VMware gira come amministratore con la licenza accettata (l'hai accettata al download). Usa solo il file del portale di supporto Broadcom."
+
+msgid "Accept the licence and install"
+msgstr "Accetta la licenza e installa"
+
+msgid "Install from file…"
+msgstr "Installa da file…"
+
+msgid "Omnissa Horizon virtual desktops and vSphere (vCenter, VMware Remote Console)."
+msgstr "Desktop virtuali Omnissa Horizon e vSphere (vCenter, VMware Remote Console)."
+
+msgid "Horizon client"
+msgstr "Client Horizon"
+
+msgid "Horizon servers"
+msgstr "Server Horizon"
+
+msgid "vCenter servers"
+msgstr "Server vCenter"
+
+msgid "Install"
+msgstr "Installa"
+
+msgid "Outlook data files (.pst, .ost)"
+msgstr "File dati di Outlook (.pst, .ost)"
+
+msgid "Often many GB and not used on Omarchy: the mail stays on the mail server"
+msgstr "Spesso molti GB e non usati su Omarchy: la posta resta sul server di posta"
+
+msgid "Starting…"
+msgstr "Avvio…"
+
+#, python-format
+msgid "%d min"
+msgstr "%d min"

@@ -1,0 +1,10 @@
+{
+  "folio": 1,
+  "requires": ["omarchy-enterprise"],
+  "poll": { "command": ["omarchy-enterprise", "winapp", "folio-status"], "every": 60 },
+  "actions": [
+    { "id": "open", "label": "Open With Windows", "files": true, "detach": true,
+      "types": ["application/x-msdownload", "application/x-msi", "application/x-powershell"],
+      "command": ["omarchy-enterprise", "winapp", "open", "--notify", "--"] }
+  ]
+}

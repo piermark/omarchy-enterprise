@@ -7,7 +7,9 @@
   La unit resta attiva finché Windows è acceso: allo spegnimento o al riavvio della postazione Windows riceve
   uno spegnimento ordinato e ha fino a 120 s per chiudersi prima che Docker si fermi.
   Una regola polkit consente a **ogni utente seduto alla postazione** (locale o di dominio) di avviare o
-  spegnere quella VM; non concede altro (nessun gruppo docker, nessun'altra unit).
+  spegnere quella VM; non concede altro (nessun gruppo docker, nessun'altra unit). In una sessione di Desktop remoto
+  l'utente non è seduto alla postazione: avviare, riprendere o spegnere la VM chiede una password di amministratore,
+  in una finestra di quella sessione.
 - Gli **utenti di dominio** entrano nella VM con **lo stesso account** usato su Omarchy (`utente@dominio`, per qualsiasi
   dominio; con `DOMAIN_NETBIOS` diventa `NETBIOS\utente`), come su un PC Windows nel dominio; la VM deve essere
   unita al dominio (`DOMAIN_LOGIN=yes`, predefinito).
@@ -143,8 +145,20 @@ Runtime Wine (Criteri di gruppo, *Runtime Wine per le nuove app*):
 2. **Centro di controllo → VM Windows → Aggiungi un'app Windows con Wine**: scegli un profilo (7-Zip, PuTTY, WinSCP,
    Notepad++, vecchio programma .NET Framework 4.x) o *Altro programma…*, poi il programma di installazione: un file,
    oppure **Dalla cartella condivisa** se i Criteri di gruppo ne indicano una (letta con il tuo ticket Kerberos).
-   Nulla viene scaricato da internet. **Installa e aggiungi al menu**.
+   **Installa e aggiungi al menu**.
+   **Un clic** per il catalogo (7-Zip, PuTTY, Notepad++, WinMerge, Sumatra PDF): scegli il profilo e premi **Installa
+   e aggiungi al menu** senza scegliere un file. Il programma di installazione arriva dalla cartella condivisa se lo
+   contiene, altrimenti dal sito ufficiale del produttore in HTTPS, tramite il proxy della sessione; versione,
+   dimensione e SHA-256 sono fissati in Omarchy Enterprise e un file diverso viene cancellato senza usarlo. I programmi
+   di installazione verificati restano in `~/.cache/omarchy-enterprise/installers`. I Criteri di gruppo possono vietare
+   i download (*I programmi del catalogo possono essere scaricati dai siti ufficiali*).
 3. L'app è nel menu di Omarchy insieme alle RemoteApp; ogni app ha **Apri con: Automatico / Wine / VM Windows**.
+
+**Quando Wine non ce la fa** (app del catalogo, VM Windows configurata): se Wine non riesce a installare il programma,
+o il programma si chiude con un errore entro 30 secondi al primo avvio, l'app passa alla VM Windows e ci resta
+(ricordato, indicato nella pagina). Al successivo avvio si apre in Windows il suo programma di installazione:
+installalo lì una volta, poi riapri l'app dal menu. Una regola dei Criteri di gruppo che impone Wine non viene mai
+scavalcata. I programmi fuori dal catalogo segnalano solo l'errore.
 
 Compatibilità onesta: i profili dicono cosa funziona con Wine; i programmi che richiedono la VM non vengono mai aperti
 con Wine per scelta dell'utente. Un programma senza profilo si può provare, senza garanzie. La pagina indica anche il
@@ -155,7 +169,15 @@ programma Linux equivalente.
 | 7-Zip, PuTTY | provate su Omarchy Enterprise | 7zip / File Roller, putty / ssh |
 | WinSCP, Notepad++, KeePass 2, IrfanView, WinMerge, Sumatra PDF | segnalate funzionanti dalla comunità Wine: da provare | FileZilla, editor di Omarchy, KeePassXC, visualizzatore di immagini, Meld, lettore PDF |
 | Vecchi programmi .NET Framework 4.x | installa prima .NET 4.8 (circa 10 minuti); WinForms di solito va, WPF spesso no | |
-| Microsoft 365 / Office, Teams, Adobe Acrobat, anti-cheat / DRM / driver del kernel, chiavette di licenza USB, firma con smart card, driver di periferiche | **richiede la VM Windows** | |
+| Microsoft Teams | non funziona: usa la **web app** (*Aggiungi al menu* nell'elenco) | Teams nel browser: chiamate con microfono, webcam e condivisione schermo |
+| Microsoft 365 / Office, Adobe Acrobat, anti-cheat / DRM / driver del kernel, chiavette di licenza USB, firma con smart card, driver di periferiche | **richiede la VM Windows** | |
+
+**Microsoft Teams** è la web app su Omarchy (Microsoft non fa un'app Teams per Linux, e le chiamate nella VM
+porterebbero l'audio due volte via RDP). *Aggiungi al menu* nell'elenco (o `winapp add-web teams`) esegue
+`omarchy-webapp-install` per `https://teams.cloud.microsoft/`; alla prima chiamata il browser chiede il microfono:
+consentilo. Le chiamate preferiscono UDP 3478–3481 verso Microsoft; se il firewall o il proxy le bloccano, Teams
+ripiega su TCP 443 con qualità più bassa. In una sessione Desktop remoto verso Omarchy, Teams usa il microfono del
+client quando mstsc registra da quel computer (*Audio remoto → Registra da questo computer*).
 
 **Programma senza installazione (.exe)**: un programma che parte da solo (senza installer) viene copiato nel prefisso
 dell'app (`C:\Programs\<app>`), con tutta la sua cartella se ha bisogno dei file accanto; l'originale può restare su
@@ -167,4 +189,50 @@ regole per app (nome del valore = profilo come `7zip` o file del programma come 
 o `vm`), se gli utenti possono cambiarlo, cartella condivisa dei programmi di installazione.
 
 Riga di comando: `omarchy-enterprise winapp profiles | add-wine INSTALLER [--profile ID] [--name N]
-[--program PERCORSO] [--from-share] | installers [--profile ID] | engine ID auto|wine|vm`.
+[--program PERCORSO] [--from-share] | add-catalog ID | installers [--profile ID] | engine ID auto|wine|vm`.
+
+
+## Apri con Windows
+
+In File (Folio), clic destro su un programma, un installer o uno script PowerShell di Windows → **Apri con
+Windows**. Negli altri file manager scegli **Windows** in *Apri con*. La voce compare solo per i file `.exe`, `.msi` e
+`.ps1`: i documenti si aprono con le app di questo PC e i file `.bat`/`.cmd` non sono proposti (non si possono
+firmare e nessun criterio li controlla). Omarchy Enterprise sceglie dove eseguire il file:
+
+- **Programma o installer** (`.exe`, `.msi`): con Wine su questo PC in un prefisso dedicato (`windows-programs`), a
+  meno che i Criteri di gruppo indichino la VM (regola per il nome del file, come `setup.exe`, o motore predefinito
+  `vm`) o Wine manchi. Se si chiude con un errore entro 30 secondi, si apre invece nella VM (salvo regola che impone
+  Wine).
+- **Script PowerShell** (`.ps1`): sempre nella VM Windows (Wine non ha PowerShell), con
+  `powershell.exe -NoExit -File \\tsclient\home\…`: la finestra resta aperta per leggere l'output. Il file deve
+  essere nella cartella home. Vale il criterio di esecuzione di Windows, mai scavalcato: il predefinito di Windows 11
+  (*Restricted*) non esegue nessuno script, quindi impostane uno da Criteri di gruppo (*Attiva l'esecuzione di
+  script*), per esempio *Consenti solo script firmati*. Gli script da `\\tsclient` contano come remoti: con
+  *RemoteSigned* devono essere firmati anche loro.
+
+**Conferma.** Prima che un programma, un installer o uno script parta, una finestra mostra nome e cartella, SHA-256 e firma
+Authenticode: firmatario, autorità che ha emesso il certificato, autorità radice e data della firma (dalla marca
+temporale). *Apri* è blu con firma valida, rosso negli altri casi; Invio da solo annulla.
+
+| Firma | Significato | Si apre |
+| --- | --- | --- |
+| Valida | integra, e la catena arriva a un'autorità radice di questo PC | dopo la conferma |
+| Integra, autorità sconosciuta | integra, ma la radice non è tra quelle del PC | dopo la conferma |
+| Nessuna firma | il programma non è firmato | dopo la conferma |
+| Modificato dopo la firma, firma rotta, non è un programma Windows | — | mai |
+
+Le autorità radice sono quelle di `/etc/ssl/certs` (elenco Mozilla) più i certificati PEM o DER che l'amministratore
+mette in `/etc/omarchy-enterprise/code-signing-roots/`. L'elenco Mozilla non contiene le radici solo per la firma del
+codice di cui Windows si fida (per esempio *GlobalSign Code Signing Root R45*, usata da Notepad++): esportale da un
+PC Windows (*certmgr.msc → Autorità di certificazione radice attendibili*) per fidarti anche qui. La revoca non viene
+controllata; la firma dei file `.msi` non viene controllata; quella degli script `.ps1` la controlla Windows quando
+li esegue.
+
+**Registro.** Ogni file aperto con Windows finisce nel journal di sistema: utente, file, SHA-256, stato della firma e
+firmatario, la risposta (`opened`, `cancelled`, `blocked`, `moved-to-vm`) e dove è stato eseguito
+(`engine=wine|vm`). L'uid dell'utente lo aggiunge il journal stesso. Gli amministratori lo leggono con:
+
+    journalctl -t omarchy-enterprise-open
+
+Riga di comando: `omarchy-enterprise winapp open FILE…` (chiede conferma in una finestra; senza sessione grafica non
+parte nulla).

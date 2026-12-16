@@ -66,6 +66,15 @@ class MergeTests(unittest.TestCase):
         self.assertEqual(configured["admins"], {"groups": ["it staff"]})
         self.assertEqual(configured["login_screen"], {"enterprise": False})
 
+    def test_client_printers_and_print_format(self):
+        text = lambda s: (s + "\x00").encode("utf-16-le")
+        keys = gp.merge([gpo("Printers", (K + "\\RemoteDesktop", "Enabled", 1), (K + "\\RemoteDesktop", "ClientPrinters", 0),
+                             (K + "\\RemoteDesktop", "PrinterFormat", text("PCL")))])
+        self.assertEqual(gp.settings(keys, "example.com")["rdp"],
+                         {"enabled": True, "printer_redirection": False, "printer_format": "pcl"})
+        keys = gp.merge([gpo("Unknown", (K + "\\RemoteDesktop", "Enabled", 1), (K + "\\RemoteDesktop", "PrinterFormat", text("xps")))])
+        self.assertNotIn("printer_format", gp.settings(keys, "example.com")["rdp"], "an unknown format is ignored")
+
     def test_not_configured_is_absent(self):
         self.assertEqual(gp.settings(gp.merge([gpo("Empty")]), "example.com"), {})
 

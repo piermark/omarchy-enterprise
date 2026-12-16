@@ -44,12 +44,22 @@ UNIT=omarchy-enterprise-windows-start.service
 # The start unit stays active while the container runs (docker start -a), so the VM is "on" only when the unit
 # is active: an open port alone may belong to another service (for example oe-rdp listening on every address).
 vm_running() { systemctl is-active --quiet "$UNIT"; }
+# Starting, stopping and resuming the VM ask polkit. At the screen of this PC the polkit rule allows them without a
+# password; elsewhere (a Remote Desktop session) polkit asks for an administrator password, and
+# `omarchy-enterprise authorize` shows that request in a window of this session instead of on the physical screen.
+manage() {
+  if [[ -n ${WAYLAND_DISPLAY:-}${DISPLAY:-} ]] && command -v omarchy-enterprise >/dev/null; then
+    omarchy-enterprise authorize -- systemctl "$@"
+  else
+    systemctl "$@"
+  fi
+}
 # Suspended = the pause unit is active (docker pause: QEMU frozen, memory and open apps kept). Stopping it resumes.
 PAUSE_UNIT=omarchy-enterprise-windows-pause.service
 vm_paused() { systemctl is-active --quiet "$PAUSE_UNIT"; }
 resume_vm() {
   vm_paused || return 0
-  systemctl stop "$PAUSE_UNIT" || { note "Could not resume the Windows VM"; return 1; }
+  manage stop "$PAUSE_UNIT" || { note "Could not resume the Windows VM"; return 1; }
   for ((i = 0; i < 20; i++)); do port_open && return 0; sleep 0.25; done
   return 0
 }
@@ -66,7 +76,7 @@ use_x11_client() { command -v xfreerdp3 >/dev/null && [[ -n ${DISPLAY:-} ]]; }
 
 case "${1:-}" in
   --stop)
-    if systemctl start omarchy-enterprise-windows-stop.service; then note "Windows VM stopped"; else note "Could not stop the Windows VM"; fi
+    if manage start omarchy-enterprise-windows-stop.service; then note "Windows VM stopped"; else note "Could not stop the Windows VM"; fi
     exit ;;
   --forget-password)
     [[ -n $WIN_USER ]] && secret-tool clear "${SECRET[@]}" "$WIN_USER"
@@ -81,7 +91,8 @@ case "${1:-}" in
       jq -e '[.apps[]? | select(.kind == "vm" or .engine == "vm")] | length > 0' "$apps" >/dev/null 2>&1 || exit 0
     fi
     vm_running && exit 0
-    systemctl start --no-block "$UNIT" 2>/dev/null
+    # At login no password is asked: where polkit would need one, the VM starts with the first app instead.
+    systemctl start --no-block --no-ask-password "$UNIT" 2>/dev/null
     exit 0 ;;
   --app)
     APP_PATH=${2:-}; APP_NAME=${3:-Windows app}; APP_ID=${4:-app}; APP_FILE=${5:-}
@@ -175,9 +186,19 @@ sync_geometry() {
       jq -e '[.[].scale] | unique | length == 1' >/dev/null 2>&1 <<<"$mon" || continue
       ox=$(jq '(map(select((.name | startswith("hypr-rdp")) | not)) as $o | if ($o | length) > 0 then $o else . end) | map(.x) | min // 0' <<<"$mon")
       oy=$(jq '(map(select((.name | startswith("hypr-rdp")) | not)) as $o | if ($o | length) > 0 then $o else . end) | map(.y) | min // 0' <<<"$mon")
-      cur=$(hyprctl clients -j 2>/dev/null | jq -r --argjson ox "$ox" --argjson oy "$oy" --argjson p "${PIXEL:-1}" '.[]
+      # Only windows on a workspace shown now: during a workspace switch the others are off screen, and Windows
+      # moved them there too
+      ws=$(jq -c '[.[] | .activeWorkspace.id, .specialWorkspace.id]' <<<"$mon")
+      cur=$(hyprctl clients -j 2>/dev/null | jq -r --argjson ox "$ox" --argjson oy "$oy" --argjson p "${PIXEL:-1}" --argjson ws "$ws" '.[]
         | select((.class | startswith("oe-winapp")) and .mapped and (.hidden | not) and (.title != ""))
+        | select(.workspace.id as $w | any($ws[]; . == $w))
         | "\(((.at[0] - $ox) * $p) | floor)\t\(((.at[1] - $oy) * $p) | floor)\t\((.size[0] * $p) | floor)\t\((.size[1] * $p) | floor)\t\(.title | gsub("[\t\r\n]"; " "))"') || continue
+      # Helper windows of the RemoteApp session (rdpinit, ShellAppRuntime) are 0x0 in Windows but became an empty
+      # tile in Omarchy: they go to a hidden special workspace (they must stay open for the session)
+      for a in $(hyprctl clients -j 2>/dev/null | jq -r '.[] | select((.class | test("^oe-winapp-(rdpinit|shellappruntime)$"))
+          and (.workspace.name != "special:oe-winapp-hidden")) | .address'); do
+        [[ $a =~ ^0x[0-9a-f]+$ ]] && hyprctl eval "hl.dispatch(hl.dsp.window.move({ workspace = \"special:oe-winapp-hidden\", follow = false, window = \"address:$a\" }))" >/dev/null 2>&1
+      done
       [[ $cur == "$prev" ]] && continue
       printf '%s\n' "$cur" > "$QUEUE/geometry.tmp" && mv -f "$QUEUE/geometry.tmp" "$QUEUE/geometry.txt" && prev=$cur
     done
@@ -264,7 +285,7 @@ fi
 if ! vm_running; then
   port_busy=no; port_open && port_busy=yes
   note "Starting the Windows VM…"
-  if ! systemctl start "$UNIT"; then
+  if ! manage start "$UNIT"; then
     note "Could not start the Windows VM (permission denied or Docker unavailable)"
     exit 1
   fi

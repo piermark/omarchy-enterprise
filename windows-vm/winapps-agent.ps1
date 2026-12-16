@@ -36,8 +36,11 @@ function G{
  $g=@();try{$g=[IO.File]::ReadAllLines("$q\geometry.txt",[Text.Encoding]::UTF8)}catch{return}
  $want=@{};$dup=@{};foreach($l in $g){$f=$l -split "`t",5;if($f.Count -eq 5 -and $f[4]){if($want.ContainsKey($f[4])){$dup[$f[4]]=1}else{$want[$f[4]]=$f}}}
  $have=[OE.W]::Titled();$n=0
- foreach($k in $want.Keys){if($dup.ContainsKey($k) -or -not $have.ContainsKey($k)){continue};$n++
-  $f=$want[$k];$h=$have[$k];$tg="$($f[0]),$($f[1]) $($f[2])x$($f[3])"
+ foreach($k in $want.Keys){if($dup.ContainsKey($k)){continue};$w=$k
+  # Long titles (Edge: page title + profile + browser) reach Omarchy cut by RemoteApp: the one Windows title that
+  # starts with the cut title is the same window
+  if(-not $have.ContainsKey($k)){if($k.Length -lt 100){continue};$p=@($have.Keys|?{$_.StartsWith($k,[StringComparison]::Ordinal)});if($p.Count -ne 1){continue};$w=$p[0]}
+  $n++;$f=$want[$k];$h=$have[$w];$tg="$($f[0]),$($f[1]) $($f[2])x$($f[3])"
   if($last["$h"] -ne $tg){$last["$h"]=$tg;if([OE.W]::IsZoomed($h)){[void][OE.W]::ShowWindow($h,9)}
    # Omarchy shows the visible frame: the invisible Windows 10/11 border is added back (else a floating window
    # moved 7 pixels at each round)
@@ -73,7 +76,10 @@ while($true){
   if($p -eq '#scan'){S;$scanned=$true;$start=Get-Date}
   elseif($p -match '^[A-Za-z]:\\[^"<>|*?\x00-\x1f]+\.[Ee][Xx][Ee]$' -and $p -notmatch '\.\.'){
    if($a -eq ''){try{Start-Process -FilePath $p;L "run $p"}catch{L "fail $p $($_.Exception.Message)"}}
-   elseif($a -match '^\\\\tsclient\\home\\[^"\x00-\x1f]+$' -and $a -notmatch '\\\.\.\\'){try{Start-Process -FilePath $p -ArgumentList ('"'+$a+'"');L "run $p with a file"}catch{L "fail $p $($_.Exception.Message)"}}
+   elseif($a -match '^\\\\tsclient\\home\\[^"\x00-\x1f]+$' -and $a -notmatch '\\\.\.\\'){
+    # a PowerShell script runs with -File (execution policy applies) in a window that stays open
+    $r=@('"'+$a+'"');if([IO.Path]::GetFileName($p) -ieq 'powershell.exe'){$r=@('-NoExit','-File','"'+$a+'"')}
+    try{Start-Process -FilePath $p -ArgumentList $r;L "run $p with a file"}catch{L "fail $p $($_.Exception.Message)"}}
    else{L 'refused file'}}
   else{L 'refused request'}}
  $w=@(Get-Process -ErrorAction SilentlyContinue|Where-Object{$_.SessionId -eq $me.SessionId -and $_.Id -ne $me.Id -and $_.MainWindowHandle -ne 0})
