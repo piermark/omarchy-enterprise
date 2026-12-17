@@ -34,4 +34,14 @@ if [[ -e /run/omarchy-splash-hold/adopt ]]; then
   export AQ_SPLASH_ADOPT=1
 fi
 
+# A logout during an RDP connection can leave the monitor switched off via DDC/CI by Omarchy Enterprise Remote
+# Desktop (some monitors then wake only by command or their own button, not by the keyboard): switch the
+# displays on again. A display that is on is left as it is; in the background, so the screen is not delayed.
+if [[ -x /usr/lib/oe-rdp/oe-rdp-console-privacy ]] && command -v ddcutil >/dev/null 2>&1; then
+  setsid -f bash -c 'sleep 2
+    for bus in $(timeout 20 ddcutil detect --brief 2>/dev/null | sed -n "s|.*I2C bus:.*/dev/i2c-\([0-9]*\).*|\1|p"); do
+      timeout 10 ddcutil --bus "$bus" --noverify setvcp D6 01 >/dev/null 2>&1
+    done' >/dev/null 2>&1 </dev/null
+fi
+
 exec systemd-cat --identifier=omarchy-enterprise-greeter Hyprland --config /usr/lib/omarchy-enterprise/greeter/greeter.lua

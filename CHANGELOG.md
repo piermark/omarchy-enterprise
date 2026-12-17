@@ -1,5 +1,20 @@
 # Changelog
 
+## Omarchy Enterprise 1.2.3
+
+Packages `omarchy-enterprise 1.2.3-1` and `omarchy-enterprise-rdp 1.2.3-1`. Tested on Omarchy 4.6.1. Fixes only.
+
+### Remote Desktop
+
+- **Back into the workstation session**: with the workstation shown at the client's resolution (the default since
+  1.2.0) the agent of the physical session never started ("output layout not initialized"), so every mstsc
+  connection got a separate remote session. Its keyboard and pointer now wait on the physical monitor and move to the
+  virtual screen when a client connects.
+- **Exit during a connection**: logging out of the workstation session from RDP no longer leaves the physical monitor
+  switched off; the login screen also switches the monitors on.
+- The workstation agent no longer retries every two seconds for users with no session at the screen.
+- No "started without start-hyprland" banner in separate remote sessions.
+
 ## Omarchy Enterprise 1.2.2
 
 Packages `omarchy-enterprise 1.2.2-19` and `omarchy-enterprise-rdp 1.2.2-7`. Tested on Omarchy 4.6.1.

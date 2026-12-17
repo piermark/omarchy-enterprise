@@ -35,7 +35,7 @@ workstation joined to Active Directory, and sign in with a domain account — li
 ## Install and configure
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-1.2.2-7-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --mode workstation --sssd-gpo
 ```
 

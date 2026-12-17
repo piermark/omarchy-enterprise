@@ -23,7 +23,7 @@ Active Directory ed entra con l'account di dominio, come su un PC Windows.
 ## Installazione
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-1.2.2-7-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
 ```
 
