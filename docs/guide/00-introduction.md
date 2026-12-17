@@ -5,8 +5,10 @@ independent MIT-licensed project; it is not affiliated with or endorsed by Omarc
 Libadwaita **Control Center** (English and Italian) shows the live state of the workstation and applies
 changes with administrator authorization, a backup of every file and a check before activation.
 
-## What Omarchy Enterprise 1.2.2 does
+## What Omarchy Enterprise 1.2.3 does
 
+- **Remote Desktop fixes:** `mstsc` enters the session of the user at the workstation again (1.2.0–1.2.2 always
+  opened a separate session), and *Log out* during a connection no longer leaves the physical monitor switched off.
 - **The client's printers and microphone over Remote Desktop:** connect with `mstsc`, print from Omarchy on the
   printers of the Windows PC and use its microphone in calls.
 - **Windows apps catalog:** 7-Zip, PuTTY, Notepad++, WinMerge and Sumatra PDF in one click from the official sites
@@ -40,7 +42,7 @@ changes with administrator authorization, a backup of every file and a check bef
 
 ## Requirements
 
-- An x86_64 workstation running Omarchy 4.6 or 4.5 (Arch Linux based). Version 1.2.2 was tested on
+- An x86_64 workstation running Omarchy 4.6 or 4.5 (Arch Linux based). Version 1.2.3 was tested on
   Omarchy 4.6.1 (Hyprland 0.57).
 - Bash and Python. The Control Center needs PyGObject, GTK 4.8 or later and Libadwaita 1.4 or later.
 - For the directory features, a workstation joined to an Active Directory domain with working DNS and
@@ -50,8 +52,8 @@ changes with administrator authorization, a backup of every file and a check bef
 
 | Package | Version | Contents |
 | --- | --- | --- |
-| `omarchy-enterprise` (any) | 1.2.2-19 | Control Center, command-line tools, Enterprise Guard, Active Directory tools, login screen, Windows VM launcher |
-| `omarchy-enterprise-rdp` (x86_64, optional) | 1.2.2-7 | Remote Desktop service, session agent, aquamarine update check |
+| `omarchy-enterprise` (any) | 1.2.3-1 | Control Center, command-line tools, Enterprise Guard, Active Directory tools, login screen, Windows VM launcher |
+| `omarchy-enterprise-rdp` (x86_64, optional) | 1.2.3-1 | Remote Desktop service, session agent, aquamarine update check |
 
 Both packages are signed with the project key and served by a signed pacman repository.
 
@@ -61,7 +63,7 @@ The guide starts with installation and a first evaluation, then covers the Contr
 Directory, domain administration, the login screen and SSH, the proxy, Remote Desktop, the Windows
 VM, the migration from Windows and VMware. It ends with security, recovery, troubleshooting and the feature availability matrix.
 
-> **Tested, and what is not yet verified.** 1.2.2 was tested on Omarchy 4.6.1 on a workstation joined to a
+> **Tested, and what is not yet verified.** 1.2.3 was tested on Omarchy 4.6.1 on a workstation joined to a
 > real Active Directory domain. Several features have not yet been verified live; they are listed
 > plainly in the last chapters. Evaluate on a disposable workstation first and keep a local
 > administrator account and a tested backup.
