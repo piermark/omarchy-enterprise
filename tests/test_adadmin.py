@@ -647,6 +647,30 @@ class Catalog(unittest.TestCase):
             self.assertIn("Name[it]", entry)
 
 
+
+class PackagingAndLintRegressionTests(unittest.TestCase):
+    def test_pkgbuild_has_autostart_backup_jq_and_no_duplicate_optdepends(self):
+        import re
+        repo = Path(__file__).resolve().parent.parent
+        pkg = (repo / "packaging/PKGBUILD").read_text(encoding="utf-8")
+        self.assertIn("backup=('etc/xdg/autostart/omarchy-enterprise-windows-prestart.desktop')", pkg)
+        m = re.search(r"optdepends=\((.*?)\)\n", pkg, re.S)
+        self.assertIsNotNone(m)
+        names = [line.split(":")[0].strip().strip("'") for line in m.group(1).splitlines() if ":" in line]
+        self.assertIn("jq", names)
+        self.assertEqual(len(names), len(set(names)), f"duplicate optdepends: {names}")
+
+    def test_adadmin_app_has_no_import_time_translation_default(self):
+        repo = Path(__file__).resolve().parent.parent
+        src = (repo / "oe/adadmin/app.py").read_text(encoding="utf-8")
+        self.assertNotIn('def form(parent, heading, fields, on_ok, *, ok=_("OK")', src)
+
+    def test_italian_po_contains_ad_account_prompts(self):
+        repo = Path(__file__).resolve().parent.parent
+        po = (repo / "locale/it/LC_MESSAGES/omarchy-enterprise.po").read_text(encoding="utf-8")
+        self.assertIn('msgid "Account (DOMAIN\\\\name or Everyone)"', po)
+        self.assertIn('msgid "An account is expected (DOMAIN\\\\name or Everyone)"', po)
+
 if __name__ == "__main__":
     unittest.main()
 
