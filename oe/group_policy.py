@@ -31,7 +31,7 @@ import os
 import re
 import time
 
-from . import browser_sso, enterprise_services as es, network_drives, password_expiry, screen_lock
+from . import browser_sso, enterprise_services as es, network_drives, password_expiry, screen_lock, update_policy
 from . import firewall, laps, login_screen, os_report, proxy, remote_shell, wine_apps
 from . import workstation_setup as ws
 
@@ -42,7 +42,7 @@ TEMPLATES = "/usr/share/omarchy-enterprise/group-policy"
 GPO_LABEL = "gpo rdp"
 GUID = re.compile(r"\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}")
 DOMAIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?")
-AREAS = ("rdp", "ssh", "proxy", "firewall", "admins", "login_screen", "browser_sso", "password_expiry", "screen_lock", "network_drives", "winapps")
+AREAS = ("rdp", "ssh", "proxy", "firewall", "admins", "login_screen", "browser_sso", "password_expiry", "screen_lock", "network_drives", "update_policy", "winapps")
 
 
 class Unavailable(RuntimeError):
@@ -240,6 +240,18 @@ def settings(keys, domain):
             "timeout_seconds": _number(ndrives, "TimeoutSeconds") or network_drives.DEFAULTS["timeout_seconds"],
             "drives": _list(keys, "NetworkDrives\\Drives"),
         }
+    upol = _section(keys, "UpdatePolicy")
+    if upol and _flag(upol, "Enabled") is not None:
+        out["update_policy"] = {
+            "enabled": _flag(upol, "Enabled"),
+            "mode": (_string(upol, "Mode") or "notify").lower(),
+            "window_start": _string(upol, "WindowStart") or update_policy.DEFAULTS["window_start"],
+            "window_end": _string(upol, "WindowEnd") or update_policy.DEFAULTS["window_end"],
+            "days": _string(upol, "Days") or ",".join(update_policy.DAYS_ORDER),
+            "snapshot_before_apply": _flag(upol, "SnapshotBeforeApply") is not False,
+            "allow_domain_critical": bool(_flag(upol, "AllowDomainCritical")),
+            "extra_excluded": _list(keys, "UpdatePolicy\\ExtraExcluded"),
+        }
     return out
 
 
@@ -413,6 +425,23 @@ def _apply_network_drives(host, wanted, lines):
     return True
 
 
+def _apply_update_policy(host, wanted, lines):
+    current = update_policy.read_config(host.root)
+    desired = update_policy.validate(wanted)
+    st = update_policy.status(host.root)
+    if not desired["enabled"]:
+        if not current["enabled"] and not st["timer_installed"]:
+            lines.append("Update policy: off (unchanged)")
+            return False
+        lines += ["Update policy:"] + [f"  {line}" for line in update_policy.disable(root=host.root)]
+        return True
+    if current == desired and st["timer_enabled"]:
+        lines.append("Update policy: unchanged")
+        return False
+    lines += ["Update policy:"] + [f"  {line}" for line in update_policy.apply(desired, root=host.root)]
+    return True
+
+
 def _apply_winapps(host, write, wanted, lines):
     """Writes (or removes, when no GPO configures it any more) the Windows apps policy read by every user."""
     path = host.path(wine_apps.POLICY)
@@ -448,7 +477,8 @@ def apply(host, write, restore, ok, configured, previous=(), dry_run=False):
              ("browser_sso", lambda w: _apply_browser_sso(host, w, lines)),
              ("password_expiry", lambda w: _apply_password_expiry(host, w, lines)),
              ("screen_lock", lambda w: _apply_screen_lock(host, w, lines)),
-             ("network_drives", lambda w: _apply_network_drives(host, w, lines)))
+             ("network_drives", lambda w: _apply_network_drives(host, w, lines)),
+             ("update_policy", lambda w: _apply_update_policy(host, w, lines)))
     for area, step in steps:
         if area not in configured:
             continue

@@ -5803,3 +5803,42 @@ msgstr "Nessuna unità idonea da montare (o nessun ticket Kerberos)."
 
 msgid "Mount eligible drives now"
 msgstr "Monta ora le unità idonee"
+
+msgid "Update policy"
+msgstr "Policy aggiornamenti"
+
+msgid "Off by default. Schedules update checks or unattended apply inside a maintenance window, takes a snapper snapshot before applying, excludes domain-critical packages (samba, sssd, krb5, omarchy-enterprise, oe-rdp) unless explicitly allowed, and never auto-reboots."
+msgstr "Spento per impostazione predefinita. Pianifica il controllo o l'applicazione degli aggiornamenti in una finestra di manutenzione, crea uno snapshot snapper prima di applicare, esclude i pacchetti critici di dominio (samba, sssd, krb5, omarchy-enterprise, oe-rdp) se non consentiti esplicitamente e non riavvia mai in automatico."
+
+msgid "Active ({mode}, {start}–{end})"
+msgstr "Attivo ({mode}, {start}–{end})"
+
+msgid "Enable scheduled update policy"
+msgstr "Attiva policy aggiornamenti pianificata"
+
+msgid "Notify only"
+msgstr "Solo notifica"
+
+msgid "Apply updates (no auto-reboot)"
+msgstr "Applica aggiornamenti (senza riavvio automatico)"
+
+msgid "Window start (HH:MM)"
+msgstr "Inizio finestra (HH:MM)"
+
+msgid "Window end (HH:MM)"
+msgstr "Fine finestra (HH:MM)"
+
+msgid "Days (mon,tue,wed,thu,fri,sat,sun)"
+msgstr "Giorni (mon,tue,wed,thu,fri,sat,sun)"
+
+msgid "Take snapper snapshot before applying updates"
+msgstr "Crea snapshot snapper prima di applicare gli aggiornamenti"
+
+msgid "Allow updating domain-critical packages automatically"
+msgstr "Consenti aggiornamento automatico dei pacchetti critici di dominio"
+
+msgid "Off by default: excludes samba, sssd, krb5, omarchy-enterprise and oe-rdp."
+msgstr "Spento di default: esclude samba, sssd, krb5, omarchy-enterprise e oe-rdp."
+
+msgid "Additional excluded packages (comma-separated)"
+msgstr "Pacchetti aggiuntivi esclusi (separati da virgola)"

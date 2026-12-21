@@ -173,5 +173,28 @@
         <list id="Drives" key="Software\Policies\OmarchyEnterprise\NetworkDrives\Drives" valuePrefix=""/>
       </elements>
     </policy>
+    <policy name="UpdatePolicy" class="Machine" displayName="$(string.UpdatePolicy)" explainText="$(string.UpdatePolicy_Help)"
+            presentation="$(presentation.UpdatePolicy)" key="Software\Policies\OmarchyEnterprise\UpdatePolicy" valueName="Enabled">
+      <parentCategory ref="OmarchyEnterprise"/>
+      <supportedOn ref="SUPPORTED_OmarchyEnterprise20"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+      <elements>
+        <enum id="Mode" valueName="Mode">
+          <item displayName="$(string.UpdateModeNotify)"><value><string>notify</string></value></item>
+          <item displayName="$(string.UpdateModeApply)"><value><string>apply</string></value></item>
+        </enum>
+        <text id="WindowStart" valueName="WindowStart" maxLength="5"/>
+        <text id="WindowEnd" valueName="WindowEnd" maxLength="5"/>
+        <text id="Days" valueName="Days" maxLength="40"/>
+        <boolean id="SnapshotBeforeApply" valueName="SnapshotBeforeApply">
+          <trueValue><decimal value="1"/></trueValue><falseValue><decimal value="0"/></falseValue>
+        </boolean>
+        <boolean id="AllowDomainCritical" valueName="AllowDomainCritical">
+          <trueValue><decimal value="1"/></trueValue><falseValue><decimal value="0"/></falseValue>
+        </boolean>
+        <list id="ExtraExcluded" key="Software\Policies\OmarchyEnterprise\UpdatePolicy\ExtraExcluded" valuePrefix=""/>
+      </elements>
+    </policy>
   </policies>
 </policyDefinitions>

@@ -214,6 +214,7 @@ class Center(Adw.Application):
             self.body.append(label(_("Use the trusted administrator console for Guard checks, compliance, audit status and certificate management.")))
         elif self.route == "updates":
             self.body.append(services_page.compat_section(self))
+            self.body.append(services_page.update_policy_section(self))
             self.body.append(button(_("Check installed package files"), lambda: self.update_result(
                 view, _("Package integrity"), self.backend.package_integrity)))
             self.body.append(button(_("Check repository updates"), lambda: dialog(

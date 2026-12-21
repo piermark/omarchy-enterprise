@@ -1448,6 +1448,70 @@ def network_drives_section(center):
     return box
 
 
+def update_policy_section(center):
+    """Updates & Recovery page: opt-in scheduled update policy (no auto-reboot)."""
+    from .. import update_policy
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(
+        box,
+        _("Update policy"),
+        _("Off by default. Schedules update checks or unattended apply inside a maintenance window, takes a snapper "
+          "snapshot before applying, excludes domain-critical packages (samba, sssd, krb5, omarchy-enterprise, oe-rdp) "
+          "unless explicitly allowed, and never auto-reboots."),
+    )
+    st = update_policy.status()
+    summary = (_("Active ({mode}, {start}–{end})").format(mode=st["mode"], start=st["window_start"], end=st["window_end"])
+               if st["enabled"] else _("Off"))
+    rows.add(Adw.ActionRow(title=_("Current state"), subtitle=summary))
+    enabled = _switch(rows, _("Enable scheduled update policy"), bool(st["enabled"]))
+
+    modes = ("notify", "apply")
+    mode_row = Adw.ActionRow(title=_("Mode"))
+    mode_drop = Gtk.DropDown.new_from_strings([_("Notify only"), _("Apply updates (no auto-reboot)")])
+    mode_drop.set_valign(Gtk.Align.CENTER)
+    mode_drop.set_selected(modes.index(st["mode"]) if st["mode"] in modes else 0)
+    mode_row.add_suffix(mode_drop)
+    rows.add(mode_row)
+
+    w_start = _text(rows, _("Window start (HH:MM)"), st["window_start"])
+    w_end = _text(rows, _("Window end (HH:MM)"), st["window_end"])
+    days = _text(rows, _("Days (mon,tue,wed,thu,fri,sat,sun)"), ",".join(st["days"]))
+    snap_sw = _switch(rows, _("Take snapper snapshot before applying updates"), bool(st["snapshot_before_apply"]))
+    crit_sw = _switch(
+        rows,
+        _("Allow updating domain-critical packages automatically"),
+        bool(st["allow_domain_critical"]),
+        _("Off by default: excludes samba, sssd, krb5, omarchy-enterprise and oe-rdp."),
+    )
+    extra = _text(rows, _("Additional excluded packages (comma-separated)"), ", ".join(st["extra_excluded"]))
+
+    def on_apply():
+        if not enabled.get_active():
+            _run_oe_admin(center, _("Update policy"), ["update-policy", "disable"])
+            return
+        cmd = [
+            "update-policy", "apply",
+            "--mode", modes[mode_drop.get_selected()],
+            "--window-start", w_start.get_text().strip() or "02:00",
+            "--window-end", w_end.get_text().strip() or "05:00",
+            "--days", days.get_text().strip() or "mon,tue,wed,thu,fri,sat,sun",
+        ]
+        if not snap_sw.get_active():
+            cmd.append("--no-snapshot")
+        if crit_sw.get_active():
+            cmd.append("--allow-domain-critical")
+        if extra.get_text().strip():
+            cmd += ["--extra-excluded", extra.get_text().strip()]
+        _run_oe_admin(center, _("Update policy"), cmd)
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Apply"), on_apply))
+    actions.append(button(_("Disable"), lambda: _run_oe_admin(
+        center, _("Update policy"), ["update-policy", "disable"])))
+    box.append(actions)
+    return box
+
+
 def _admin_action(center, title, args):
     def operation(_token):
         return run_admin(args, timeout=300)

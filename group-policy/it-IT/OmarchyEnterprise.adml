@@ -91,6 +91,10 @@ Disattivato o Non configurato: ogni utente sceglie (Automatico come predefinito)
       <string id="ScreenLock_Help">Imposta il blocco schermo per inattività (hypridle/hyprlock) sulle sessioni locali (escluse le sessioni oe-rdp) e un avviso legale opzionale sulla schermata di accesso Enterprise. Spento per impostazione predefinita.</string>
       <string id="NetworkDrives">Unità di rete al login</string>
       <string id="NetworkDrives_Help">Monta in modo asincrono dopo l'accesso le unità di rete SMB per gruppo AD tramite Kerberos (senza modificare PAM). Un montaggio lento o fallito non blocca mai il login. Spento per impostazione predefinita.</string>
+      <string id="UpdatePolicy">Policy aggiornamenti</string>
+      <string id="UpdatePolicy_Help">Configura una finestra oraria per gli aggiornamenti (solo notifica o applicazione con snapshot snapper prima di aggiornare). I pacchetti critici di dominio sono esclusi dall'applicazione automatica se non consentiti esplicitamente. Non riavvia mai in automatico. Spento per impostazione predefinita.</string>
+      <string id="UpdateModeNotify">Solo notifica</string>
+      <string id="UpdateModeApply">Applica aggiornamenti (senza riavvio automatico)</string>
     </stringTable>
     <presentationTable>
       <presentation id="RemoteDesktop">
@@ -145,6 +149,15 @@ Disattivato o Non configurato: ogni utente sceglie (Automatico come predefinito)
       <presentation id="NetworkDrives">
         <decimalTextBox refId="TimeoutSeconds" defaultValue="10">Timeout per unità (secondi)</decimalTextBox>
         <listBox refId="Drives">Unità (Nome | smb://server/share | gruppo1, gruppo2)</listBox>
+      </presentation>
+      <presentation id="UpdatePolicy">
+        <dropdownList refId="Mode" defaultItem="0" noSort="true">Modalità</dropdownList>
+        <textBox refId="WindowStart"><label>Inizio finestra (HH:MM)</label></textBox>
+        <textBox refId="WindowEnd"><label>Fine finestra (HH:MM)</label></textBox>
+        <textBox refId="Days"><label>Giorni (mon,tue,wed,thu,fri,sat,sun)</label></textBox>
+        <checkBox refId="SnapshotBeforeApply" defaultChecked="true">Crea snapshot snapper prima di applicare gli aggiornamenti</checkBox>
+        <checkBox refId="AllowDomainCritical" defaultChecked="false">Consenti applicazione automatica dei pacchetti critici di dominio (samba, sssd, krb5, omarchy-enterprise, oe-rdp)</checkBox>
+        <listBox refId="ExtraExcluded">Pacchetti aggiuntivi esclusi</listBox>
       </presentation>
     </presentationTable>
   </resources>

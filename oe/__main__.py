@@ -321,6 +321,20 @@ def parser():
     ndrives_sub.add_parser("disable", help="disable network drives at login")
     ndrives_mount = ndrives_sub.add_parser("mount", help="mount eligible drives for the current user (non-blocking)")
     ndrives_mount.add_argument("--force", action="store_true", help="mount even if login auto-mount is off")
+    upol = commands.add_parser("update-policy", help="opt-in scheduled update policy (no auto-reboot)")
+    upol_sub = upol.add_subparsers(dest="upol_action", required=True)
+    upol_sub.add_parser("status", help="show update policy configuration and last run state")
+    upol_apply = upol_sub.add_parser("apply", help="enable and configure update policy")
+    upol_apply.add_argument("--mode", choices=("notify", "apply"), default="notify")
+    upol_apply.add_argument("--window-start", default="02:00")
+    upol_apply.add_argument("--window-end", default="05:00")
+    upol_apply.add_argument("--days", default="mon,tue,wed,thu,fri,sat,sun")
+    upol_apply.add_argument("--no-snapshot", action="store_true", help="do not require snapper snapshot before apply")
+    upol_apply.add_argument("--allow-domain-critical", action="store_true", help="allow auto-applying samba/sssd/krb5/oe packages")
+    upol_apply.add_argument("--extra-excluded", default="", help="comma-separated extra excluded packages")
+    upol_sub.add_parser("disable", help="disable update policy and remove timer")
+    upol_run = upol_sub.add_parser("run", help="run update policy once (never reboots)")
+    upol_run.add_argument("--ignore-window", action="store_true", help="run even outside schedule window")
     receive = commands.add_parser("migrate-receive", help=argparse.SUPPRESS)  # run by the migration as the user
     receive.add_argument("what", choices=("files", "settings"))
     receive.add_argument("kind", nargs="?")
@@ -901,6 +915,33 @@ def main():
                 print("\n".join(network_drives.apply(doc)))
         except (network_drives.Invalid, OSError) as error:
             print(f"omarchy-enterprise network-drives: {error}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "update-policy":
+        from . import update_policy
+        try:
+            if args.upol_action == "status":
+                print(json.dumps(update_policy.status(), indent=2))
+            elif args.upol_action == "disable":
+                print("\n".join(update_policy.disable()))
+            elif args.upol_action == "run":
+                res = update_policy.run_policy(ignore_window=bool(args.ignore_window))
+                print(json.dumps(res, indent=2))
+                return 0 if res.get("status") in ("ok", "applied", "disabled", "outside_window") else 1
+            else:
+                doc = {
+                    "enabled": True,
+                    "mode": args.mode,
+                    "window_start": args.window_start,
+                    "window_end": args.window_end,
+                    "days": args.days,
+                    "snapshot_before_apply": not bool(args.no_snapshot),
+                    "allow_domain_critical": bool(args.allow_domain_critical),
+                    "extra_excluded": args.extra_excluded,
+                }
+                print("\n".join(update_policy.apply(doc)))
+        except (update_policy.Invalid, OSError) as error:
+            print(f"omarchy-enterprise update-policy: {error}", file=sys.stderr)
             return 1
         return 0
     if args.command == "gpresult":
