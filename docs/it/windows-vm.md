@@ -91,6 +91,10 @@ Un'app appena aperta entra nella disposizione affiancata (le sue finestre di dia
 La finestra Windows segue la dimensione data da Omarchy (affiancata, flottante, ridimensionata) se tutti i monitor
 hanno la stessa scala. Problema noto (1.2.0): dopo aver spostato la finestra di Edge, una parte può apparire tagliata;
 chiudere e riaprire Edge la mostra di nuovo intera.
+I menu di Windows 11 (per esempio *File* nel Blocco note) sono traslucidi e in RemoteApp apparivano come un rettangolo
+grigio vuoto: a ogni connessione il PowerShell nascosto disattiva gli *Effetti di trasparenza* dell'account Windows
+(Impostazioni → Personalizzazione → Colori; `EnableTransparency=0` nel suo registro), se sono attivi. Anche il desktop
+Windows completo dello stesso account resta senza trasparenze.
 
 ### Sospensione, avvio all'accesso, riconnessione
 

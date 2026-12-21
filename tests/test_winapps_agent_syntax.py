@@ -67,6 +67,25 @@ class AgentSyntaxTests(unittest.TestCase):
         # The file must be under the shared home and must not climb out of it, at the end of the path either
         self.assertIn(r"""elseif($a -match '^\\\\tsclient\\home\\[^"\x00-\x1f]+$' -and $a -notmatch '\\\.\.(\\|$)'){""", agent)
 
+    def test_transparency_is_turned_off_once_before_the_first_app(self):
+        agent = (SCRIPTS / "winapps-agent.ps1").read_text(encoding="utf-8")
+        loop = agent.index("while($true){")
+        self.assertIn(r"$th='HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'", agent[:loop])
+        check = agent.index(".EnableTransparency -eq 0){L 'transparency effects already off'}")
+        write = agent.index("-Name EnableTransparency -PropertyType DWord -Value 0 -Force")
+        self.assertLess(check, agent.index("else{", check))
+        self.assertLess(agent.index("else{", check), write)  # written only when it is not 0 already
+        self.assertLess(write, loop)
+        # New-Item -Force empties an existing key: only when the key is missing
+        self.assertIn("if(-not (Test-Path -LiteralPath $th)){[void](New-Item -Path $th -Force)}", agent)
+        # One log line: already off, turned off or failed; the broadcast, sent once and only after a change, logs nothing
+        block = agent[agent.index("$th="):loop]
+        self.assertEqual(block.count("L 'transparency") + block.count('L "transparency'), 3)
+        self.assertEqual(agent.count("transparency effects"), 4)  # the three messages and the comment
+        self.assertEqual(agent.count("$tell=$true"), 1)
+        self.assertIn("if($tell){$tell=$false;try{Add-Type -Namespace OE -Name T ", agent[loop:])
+        self.assertIn("SendMessageTimeout([IntPtr]0xffff,0x1A,[UIntPtr]::Zero,'ImmersiveColorSet',2,500,[ref]$r)", agent)
+
     @unittest.skipUnless(shutil.which("pwsh"), "PowerShell is not installed")
     def test_powershell_parses_the_scripts(self):
         for name in ("winapps-agent.ps1", "winapps-bootstrap.ps1"):

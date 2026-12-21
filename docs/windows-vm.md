@@ -90,6 +90,10 @@ app joins the tiling (its dialogs float); Super+T floats it.
 The Windows window follows the size Omarchy gives it (tiled, floating, resized) when every monitor has the same
 scale. Known issue (1.2.0): after Edge's window is moved, part of it can look cut; closing and reopening Edge shows it
 whole again.
+Windows 11 menus (for example *File* in Notepad) are translucent, and RemoteApp showed them as an empty grey rectangle:
+at each connection the hidden PowerShell turns off the *Transparency effects* of the Windows account (Settings →
+Personalization → Colors; `EnableTransparency=0` in its registry), if they are on. The full Windows desktop of the same
+account has no transparency either.
 
 ### Suspension, start at login, reconnection
 

@@ -65,6 +65,8 @@ Package `omarchy-enterprise 1.2.4-1`. The Remote Desktop package does not change
   password. It runs at the start of every desktop session, at the screen and over Remote Desktop, also when the user's
   systemd manager was still running from an earlier sign-in. A GVfs that still uses another ticket cache is restarted, and
   its network shares are mounted again.
+- **Windows 11 menus in the Windows apps**: menus such as *File* in Notepad were an empty grey rectangle. The starter in the
+  VM turns off the transparency effects of the Windows account at each connection, if they are on.
 - **`omarchy-enterprise kerberos-smb-check`** finds that ticket too, and no longer passes `--no-pass` to `smbclient`,
   which made Samba ignore the ticket: it failed even when Kerberos worked.
   *Kerberos session cache* in the AD diagnostics finds it as well, instead of reporting `NO_VALID_CACHE`.
