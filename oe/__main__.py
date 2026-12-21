@@ -332,6 +332,11 @@ def parser():
     winapp_gpu_enable.add_argument("--mode", choices=("vfio", "sriov"), required=True, help="passthrough mode")
     winapp_gpu_enable.add_argument("--pci", default=None, help="PCI address (0000:xx:yy.z), or omit to auto-pick")
     winapp_gpu_actions.add_parser("disable", help="disable GPU passthrough and restore the host driver (requires root)")
+    winapp_suspend = winapp_actions.add_parser("suspend", help="inspect or configure automatic suspension of the Windows VM")
+    winapp_suspend_actions = winapp_suspend.add_subparsers(dest="suspend_action", required=True)
+    winapp_suspend_actions.add_parser("status", help="show automatic suspension settings and idle state")
+    winapp_suspend_set = winapp_suspend_actions.add_parser("set", help="set minutes before automatic suspension (0 = off; requires root)")
+    winapp_suspend_set.add_argument("minutes", type=int, help="minutes without connections before suspending (0 = off)")
     work = commands.add_parser("workstation", help="join the domain and configure this PC like a reference workstation")
     work.add_argument("action", choices=("export", "apply", "status"))
     work.add_argument("--profile", help="workstation profile (TOML) to apply")
@@ -731,6 +736,23 @@ def main():
                     res = windows_gpu.disable()
                     restored = f" (restored {res['restored_pci']})" if res.get("restored_pci") else ""
                     print(f"disabled GPU passthrough{restored}")
+            elif args.winapp_action == "suspend":
+                from . import winapp_doctor
+                if args.suspend_action == "status":
+                    conf = winapp_doctor.read_conf()
+                    minutes = conf.get("SUSPEND_AFTER_MINUTES", "15")
+                    timer = winapp_doctor._active(winapp_doctor.IDLE_TIMER, subprocess.run)
+                    elapsed = winapp_doctor.idle_elapsed_minutes()
+                    print(f"SUSPEND_AFTER_MINUTES={minutes}")
+                    print(f"idle_timer={timer}")
+                    if elapsed is not None:
+                        print(f"idle_minutes={elapsed}")
+                else:
+                    value = winapp_doctor.set_suspend_minutes(args.minutes)
+                    if value == 0:
+                        print("automatic suspension of the Windows VM is now off (SUSPEND_AFTER_MINUTES=0)")
+                    else:
+                        print(f"automatic suspension set to {value} minutes (SUSPEND_AFTER_MINUTES={value})")
             elif args.winapp_action == "window-watch":
                 from . import winapp_watch as watcher
                 watcher.watch(args.run_dir, args.owner_pid)

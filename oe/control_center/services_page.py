@@ -866,7 +866,7 @@ def _web_app_button(profile_id, row):
 
 
 def windows_launcher(center):
-    """Windows VM page: open the VM with the launcher (starts it if needed, same domain account)."""
+    """Windows VM page: open, suspend/resume, and configure automatic suspension of the Windows VM."""
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
     rows = _section(box, _("Windows VM launcher"),
                     _("Opens the Windows virtual machine: starts it when it is off, then connects. Every user "
@@ -885,26 +885,62 @@ def windows_launcher(center):
     conf = winapp_doctor.read_conf(WINDOWS_CONF)
     vm_state = winapp_doctor._active(winapp_doctor.START_UNIT, subprocess.run)
     vm_paused = vm_state == "active" and winapp_doctor._active(winapp_doctor.PAUSE_UNIT, subprocess.run) == "active"
-    state_label = (_("Suspended (resumes in under a second)") if vm_paused else
-                   _("Running") if vm_state == "active" else
-                   _("Failed") if vm_state == "failed" else _("Stopped"))
-    rows.add(Adw.ActionRow(title=_("State"), subtitle=state_label))
-    from .. import windows_gpu
-    gpu_info = windows_gpu.detect()
-    gpu_mode = conf.get("GPU_PASSTHROUGH", "off") or "off"
-    gpu_pci = conf.get("GPU_PCI", "")
-    gpu_sub = ((_("Off") if gpu_mode == "off" else f"{gpu_mode}" + (f" ({gpu_pci})" if gpu_pci else ""))
-               + f" — {gpu_info['verdict']}")
-    rows.add(Adw.ActionRow(title=_("GPU passthrough"), subtitle=gpu_sub))
-    minutes = conf.get("SUSPEND_AFTER_MINUTES", "15")
-    if minutes == "0":
-        rows.add(Adw.ActionRow(title=_("Automatic suspension"), subtitle=_("Off")))
+    idle_min = winapp_doctor.idle_elapsed_minutes() if (vm_state == "active" and not vm_paused) else None
+    if vm_paused:
+        state_label = _("Suspended (resumes in under a second)")
+    elif vm_state == "active":
+        state_label = (_("Running (idle for %d min)") % idle_min) if idle_min is not None else _("Running")
+    elif vm_state == "failed":
+        state_label = _("Failed")
     else:
-        timer_active = winapp_doctor._active(winapp_doctor.IDLE_TIMER, subprocess.run) == "active"
-        rows.add(Adw.ActionRow(
-            title=_("Automatic suspension"),
-            subtitle=(_("After %s min without connections") % minutes if timer_active
-                      else _("After %s min without connections (timer inactive)") % minutes)))
+        state_label = _("Stopped")
+    rows.add(Adw.ActionRow(title=_("State"), subtitle=state_label))
+
+    # Automatic suspension controls (managed via polkit/pkexec, no terminal needed)
+    raw_minutes = conf.get("SUSPEND_AFTER_MINUTES", "15")
+    try:
+        cur_minutes = max(0, int(raw_minutes))
+    except ValueError:
+        cur_minutes = 15
+    timer_active = winapp_doctor._active(winapp_doctor.IDLE_TIMER, subprocess.run) == "active"
+    auto_row = Adw.ActionRow(
+        title=_("Automatic suspension"),
+        subtitle=(_("Suspends the VM when no RDP or web viewer session is open")
+                  if (cur_minutes == 0 or timer_active)
+                  else _("Timer inactive: save to enable automatic suspension")),
+    )
+    auto_switch = Gtk.Switch(active=cur_minutes > 0, valign=Gtk.Align.CENTER)
+    auto_row.add_suffix(auto_switch)
+    rows.add(auto_row)
+
+    minutes_row = Adw.ActionRow(
+        title=_("Minutes before suspend"),
+        subtitle=_("Time without active connections before the VM is paused"),
+    )
+    adj = Gtk.Adjustment(value=cur_minutes if cur_minutes > 0 else 15, lower=1, upper=240, step_increment=1, page_increment=5)
+    spin = Gtk.SpinButton(adjustment=adj, numeric=True, valign=Gtk.Align.CENTER)
+    spin.set_sensitive(cur_minutes > 0)
+    auto_switch.connect("notify::active", lambda s, _p: spin.set_sensitive(s.get_active()))
+    minutes_row.add_suffix(spin)
+    rows.add(minutes_row)
+
+    def save_suspend():
+        target_min = int(spin.get_value()) if auto_switch.get_active() else 0
+
+        def operation(_token):
+            try:
+                done = admin_auth.run(["/usr/bin/omarchy-enterprise", "winapp", "suspend", "set", str(target_min)], timeout=30)
+            except (OSError, subprocess.SubprocessError) as error:
+                return False, str(error)
+            if done.returncode in (126, 127):
+                return False, _("Administrator authorization was cancelled or refused.")
+            return done.returncode == 0, (done.stdout + done.stderr).strip()
+
+        def finished(value):
+            _result(center, _("Automatic suspension"), *value)
+            center.refresh()
+
+        center.work(operation, finished, cancellable=False)
 
     def run(*args):
         try:
@@ -919,11 +955,140 @@ def windows_launcher(center):
         actions.append(button(_("Resume"), lambda: run("--resume")))
     elif vm_state == "active":
         actions.append(button(_("Suspend now"), lambda: run("--pause")))
+    actions.append(button(_("Save suspension settings"), save_suspend))
     actions.append(button(_("Shut down the VM"), lambda: dialog(
         center.window, _("Shut down the Windows VM?"), _("Windows is shut down for every user connected to it."),
         _("Shut down"), lambda: run("--stop"))))
     actions.append(button(_("Forget my Windows password"), lambda: run("--forget-password")))
     box.append(actions)
+    return box
+
+
+def windows_gpu_section(center):
+    """Windows VM page: opt-in experimental GPU acceleration (VFIO / Intel SR-IOV)."""
+    from .. import winapp_doctor, windows_gpu
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(box, _("GPU acceleration (experimental)"),
+                    _("Off by default and not needed for office or administrative apps. Intended only for Windows "
+                      "programs that require hardware graphics (not gaming: use Steam with Proton from the Omarchy "
+                      "menu). Experimental and untested on real hardware."))
+    if not Path(WINDOWS_CONF).exists():
+        rows.add(Adw.ActionRow(title=_("GPU passthrough"), subtitle=_("Configure the Windows VM launcher first.")))
+        return box
+
+    conf = winapp_doctor.read_conf(WINDOWS_CONF)
+    info = windows_gpu.detect()
+    st = windows_gpu.ui_state(info, conf)
+
+    current_label = (_("Off") if st["current_mode"] == "off"
+                     else f"{st['current_mode']}" + (f" ({st['current_pci']})" if st["current_pci"] else ""))
+    rows.add(Adw.ActionRow(title=_("Current state"), subtitle=current_label))
+    rows.add(Adw.ActionRow(title=_("Detected capability"), subtitle=st["summary"], subtitle_lines=3))
+
+    modes = ("off", "vfio", "sriov")
+    mode_labels = [_("Off"), _("Second GPU (VFIO)"), _("Intel SR-IOV (experimental)")]
+    mode_row = Adw.ActionRow(title=_("Mode"))
+    mode_drop = Gtk.DropDown.new_from_strings(mode_labels)
+    mode_drop.set_valign(Gtk.Align.CENTER)
+    mode_drop.set_selected(modes.index(st["current_mode"]))
+    mode_row.add_suffix(mode_drop)
+    rows.add(mode_row)
+
+    dev_row = Adw.ActionRow(title=_("Eligible device"))
+    dev_drop = Gtk.DropDown.new_from_strings([_("None")])
+    dev_drop.set_valign(Gtk.Align.CENTER)
+    dev_row.add_suffix(dev_drop)
+    rows.add(dev_row)
+
+    note_row = Adw.ActionRow(title=_("Status"), subtitle="", subtitle_lines=3)
+    rows.add(note_row)
+
+    actions = Gtk.Box(spacing=8)
+    enable_btn = Gtk.Button(label=_("Enable GPU passthrough"))
+    disable_btn = Gtk.Button(label=_("Disable and restore host driver"))
+    disable_btn.set_sensitive(st["can_disable"])
+    actions.append(enable_btn)
+    actions.append(disable_btn)
+    box.append(actions)
+
+    active_devices = []
+
+    def refresh_controls(*_args):
+        nonlocal active_devices
+        sel = modes[mode_drop.get_selected()]
+        if sel == "off":
+            active_devices = []
+            dev_drop.set_model(Gtk.StringList.new([_("None")]))
+            dev_drop.set_sensitive(False)
+            enable_btn.set_sensitive(False)
+            note_row.set_subtitle(_("Software rendering is used (recommended default; compatible with automatic suspension)."))
+        elif sel == "vfio":
+            active_devices = st["vfio_devices"]
+            labels = [d["label"] for d in active_devices] or [_("None available")]
+            dev_drop.set_model(Gtk.StringList.new(labels))
+            dev_drop.set_sensitive(st["vfio_available"])
+            enable_btn.set_sensitive(st["vfio_available"])
+            note_row.set_subtitle(st["vfio_reason"] if st["vfio_reason"] else _("Ready to bind the selected secondary GPU to vfio-pci."))
+        else:
+            active_devices = st["sriov_devices"]
+            labels = [d["label"] for d in active_devices] or [_("None available")]
+            dev_drop.set_model(Gtk.StringList.new(labels))
+            dev_drop.set_sensitive(st["sriov_available"])
+            enable_btn.set_sensitive(st["sriov_available"])
+            note_row.set_subtitle(st["sriov_reason"] if st["sriov_reason"] else _(
+                "Requires an SR-IOV-capable host driver (such as i915-sriov-dkms); Omarchy Enterprise does not install DKMS modules."))
+
+    mode_drop.connect("notify::selected", refresh_controls)
+    refresh_controls()
+
+    def do_enable():
+        sel = modes[mode_drop.get_selected()]
+        idx = dev_drop.get_selected()
+        pci = active_devices[idx]["pci"] if 0 <= idx < len(active_devices) else ""
+        cmd = ["/usr/bin/omarchy-enterprise", "winapp", "gpu", "enable", "--mode", sel]
+        if pci:
+            cmd.extend(["--pci", pci])
+
+        def operation(_token):
+            try:
+                done = admin_auth.run(cmd, timeout=60)
+            except (OSError, subprocess.SubprocessError) as error:
+                return False, str(error)
+            if done.returncode in (126, 127):
+                return False, _("Administrator authorization was cancelled or refused.")
+            return done.returncode == 0, (done.stdout + done.stderr).strip()
+
+        def finished(value):
+            _result(center, _("GPU acceleration (experimental)"), *value)
+            center.refresh()
+
+        center.work(operation, finished, cancellable=False)
+
+    def do_disable():
+        def operation(_token):
+            try:
+                done = admin_auth.run(["/usr/bin/omarchy-enterprise", "winapp", "gpu", "disable"], timeout=60)
+            except (OSError, subprocess.SubprocessError) as error:
+                return False, str(error)
+            if done.returncode in (126, 127):
+                return False, _("Administrator authorization was cancelled or refused.")
+            return done.returncode == 0, (done.stdout + done.stderr).strip()
+
+        def finished(value):
+            _result(center, _("GPU acceleration (experimental)"), *value)
+            center.refresh()
+
+        center.work(operation, finished, cancellable=False)
+
+    enable_btn.connect("clicked", lambda _b: dialog(
+        center.window,
+        _("Enable experimental GPU passthrough?"),
+        _("GPU passthrough is experimental and untested on real hardware. Automatic VM suspension (docker pause) "
+          "is incompatible with VFIO devices, and out-of-tree SR-IOV drivers can break on kernel updates. "
+          "You can undo this at any time with 'Disable and restore host driver'."),
+        _("Enable"), do_enable,
+    ))
+    disable_btn.connect("clicked", lambda _b: do_disable())
     return box
 
 

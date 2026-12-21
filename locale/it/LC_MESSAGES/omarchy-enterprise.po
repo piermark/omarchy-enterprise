@@ -5617,3 +5617,90 @@ msgstr "Avvio…"
 #, python-format
 msgid "%d min"
 msgstr "%d min"
+
+msgid "Automatic suspension"
+msgstr "Sospensione automatica"
+
+msgid "Configure the Windows VM launcher first."
+msgstr "Configura prima il launcher della VM Windows."
+
+msgid "Current state"
+msgstr "Stato attuale"
+
+msgid "Detected capability"
+msgstr "Capacità rilevata"
+
+msgid "Disable and restore host driver"
+msgstr "Disattiva e ripristina il driver host"
+
+msgid "Eligible device"
+msgstr "Dispositivo idoneo"
+
+msgid "Enable GPU passthrough"
+msgstr "Attiva passthrough GPU"
+
+msgid "Enable experimental GPU passthrough?"
+msgstr "Attivare il passthrough GPU sperimentale?"
+
+msgid "GPU acceleration (experimental)"
+msgstr "Accelerazione GPU (sperimentale)"
+
+msgid "GPU passthrough"
+msgstr "Passthrough GPU"
+
+msgid "GPU passthrough is experimental and untested on real hardware. Automatic VM suspension (docker pause) is incompatible with VFIO devices, and out-of-tree SR-IOV drivers can break on kernel updates. You can undo this at any time with 'Disable and restore host driver'."
+msgstr "Il passthrough GPU è sperimentale e non testato su hardware reale. La sospensione automatica della VM (docker pause) è incompatibile con i dispositivi VFIO, e i driver SR-IOV esterni possono rompersi con gli aggiornamenti del kernel. Puoi annullare in qualsiasi momento con «Disattiva e ripristina il driver host»."
+
+msgid "Intel SR-IOV (experimental)"
+msgstr "Intel SR-IOV (sperimentale)"
+
+msgid "Minutes before suspend"
+msgstr "Minuti prima della sospensione"
+
+msgid "Mode"
+msgstr "Modalità"
+
+msgid "None available"
+msgstr "Nessuno disponibile"
+
+msgid "Off by default and not needed for office or administrative apps. Intended only for Windows programs that require hardware graphics (not gaming: use Steam with Proton from the Omarchy menu). Experimental and untested on real hardware."
+msgstr "Disattivata per impostazione predefinita e non necessaria per le app da ufficio o di amministrazione. Pensata solo per programmi Windows che richiedono grafica hardware (non per il gaming: usa Steam con Proton dal menu di Omarchy). Sperimentale e non testata su hardware reale."
+
+msgid "Ready to bind the selected secondary GPU to vfio-pci."
+msgstr "Pronto ad associare la GPU secondaria selezionata a vfio-pci."
+
+msgid "Requires an SR-IOV-capable host driver (such as i915-sriov-dkms); Omarchy Enterprise does not install DKMS modules."
+msgstr "Richiede un driver host compatibile con SR-IOV (come i915-sriov-dkms); Omarchy Enterprise non installa moduli DKMS."
+
+msgid "Resume"
+msgstr "Riprendi"
+
+msgid "Running (idle for %d min)"
+msgstr "In esecuzione (inattiva da %d min)"
+
+msgid "Save suspension settings"
+msgstr "Salva impostazioni di sospensione"
+
+msgid "Second GPU (VFIO)"
+msgstr "Seconda GPU (VFIO)"
+
+msgid "Software rendering is used (recommended default; compatible with automatic suspension)."
+msgstr "Viene usato il rendering software (scelta predefinita consigliata; compatibile con la sospensione automatica)."
+
+msgid "Status"
+msgstr "Stato"
+
+msgid "Suspend now"
+msgstr "Sospendi ora"
+
+msgid "Suspended (resumes in under a second)"
+msgstr "Sospesa (riprende in meno di un secondo)"
+
+msgid "Suspends the VM when no RDP or web viewer session is open"
+msgstr "Sospende la VM quando non ci sono sessioni RDP o web viewer aperte"
+
+msgid "Time without active connections before the VM is paused"
+msgstr "Tempo senza connessioni attive prima di mettere in pausa la VM"
+
+msgid "Timer inactive: save to enable automatic suspension"
+msgstr "Timer inattivo: salva per attivare la sospensione automatica"

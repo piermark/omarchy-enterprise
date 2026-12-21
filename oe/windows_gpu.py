@@ -418,3 +418,48 @@ def disable(*, sys_root: Path | str = Path("/sys"),
         _update_conf(conf_file, {"GPU_PASSTHROUGH": "off", "GPU_PCI": ""})
 
     return {"mode": "off", "restored_pci": pci, "restored_driver": prev_driver}
+
+def ui_state(info: dict, conf: dict) -> dict:
+    """Compute Control Center UI state for the GPU acceleration section (eligible devices, reasons, sensitivity)."""
+    current_mode = conf.get("GPU_PASSTHROUGH", "off") or "off"
+    if current_mode not in GPU_MODES:
+        current_mode = "off"
+    current_pci = conf.get("GPU_PCI", "")
+
+    vfio_devices = [
+        {"pci": g["pci"], "label": f"{g['vendor_name']} ({g['pci']})"}
+        for g in info["second_gpu_candidates"]
+    ]
+    sriov_devices = [
+        {"pci": v["pci"], "label": f"{v['vendor_name']} VF ({v['pci']})"}
+        for v in info["vfs"]
+    ]
+    if not sriov_devices and info["intel_sriov_pfs"]:
+        pf = info["intel_sriov_pfs"][0]
+        sriov_devices = [{"pci": "", "label": f"Auto-pick VF on {pf['vendor_name']} ({pf['pci']})"}]
+
+    iommu_hint = _iommu_hint(info)
+    if not info["iommu_enabled"]:
+        vfio_reason = (f"IOMMU is off. Enable VT-d / AMD-Vi in UEFI and add {iommu_hint} "
+                       "to your kernel command line manually, then reboot.")
+        sriov_reason = vfio_reason
+    else:
+        vfio_reason = "" if vfio_devices else "No dedicated second GPU found (cannot pass through the host display GPU)."
+        sriov_reason = "" if sriov_devices else "No Intel SR-IOV-capable GPU found on this PC."
+
+    return {
+        "current_mode": current_mode,
+        "current_pci": current_pci,
+        "iommu_enabled": info["iommu_enabled"],
+        "iommu_groups": info["iommu_groups"],
+        "iommu_hint": iommu_hint,
+        "verdict": info["verdict"],
+        "summary": summary_line(info),
+        "vfio_devices": vfio_devices,
+        "sriov_devices": sriov_devices,
+        "vfio_available": info["iommu_enabled"] and bool(vfio_devices),
+        "sriov_available": info["iommu_enabled"] and bool(sriov_devices),
+        "vfio_reason": vfio_reason,
+        "sriov_reason": sriov_reason,
+        "can_disable": current_mode != "off",
+    }

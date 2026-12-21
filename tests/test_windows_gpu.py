@@ -225,5 +225,84 @@ class DoctorGpuInfoOnlyTests(unittest.TestCase):
             self.assertIn("not available", gpu_checks[0][2])
 
 
+
+class SuspendSettingsAndControlCenterUiTests(unittest.TestCase):
+    def test_set_suspend_minutes_updates_conf_and_enables_timer(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            conf = Path(tmp, "windows-vm.conf")
+            conf.write_text("CONTAINER=windows\nHOST=127.0.0.1\n")
+            calls = []
+
+            def fake_run(args, **kw):
+                calls.append(args)
+                return subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+
+            self.assertEqual(winapp_doctor.set_suspend_minutes(10, conf_path=conf, run=fake_run), 10)
+            self.assertIn("SUSPEND_AFTER_MINUTES=10", conf.read_text())
+            self.assertIn("CONTAINER=windows", conf.read_text())
+            self.assertEqual(calls, [["systemctl", "enable", "--now", winapp_doctor.IDLE_TIMER]])
+
+            # Turning off (0) updates conf and does not need to re-enable timer
+            calls.clear()
+            self.assertEqual(winapp_doctor.set_suspend_minutes(0, conf_path=conf, run=fake_run), 0)
+            self.assertIn("SUSPEND_AFTER_MINUTES=0", conf.read_text())
+            self.assertEqual(calls, [])
+
+            with self.assertRaises(ValueError):
+                winapp_doctor.set_suspend_minutes(-1, conf_path=conf, run=fake_run)
+            with self.assertRaises(ValueError):
+                winapp_doctor.set_suspend_minutes(2000, conf_path=conf, run=fake_run)
+
+    def test_gpu_ui_state_iommu_off_single_gpu_and_dual_gpu(self):
+        # Case 1: IOMMU off on Intel SR-IOV iGPU -> both modes unavailable with kernel params hint
+        with tempfile.TemporaryDirectory() as tmp:
+            sys_root = Path(tmp)
+            _make_pci_dev(sys_root, "0000:00:02.0", vendor="0x8086", device="0x4680",
+                          boot_vga=1, driver="i915", sriov_totalvfs=7)
+            st = windows_gpu.ui_state(windows_gpu.detect(sys_root), dict(winapp_doctor.DEFAULTS))
+            self.assertFalse(st["vfio_available"])
+            self.assertFalse(st["sriov_available"])
+            self.assertFalse(st["can_disable"])
+            self.assertIn("intel_iommu=on", st["vfio_reason"])
+            self.assertIn("intel_iommu=on", st["sriov_reason"])
+
+        # Case 2: IOMMU on, dual GPU -> only non-boot secondary GPU is eligible for VFIO
+        with tempfile.TemporaryDirectory() as tmp:
+            sys_root = Path(tmp)
+            _make_pci_dev(sys_root, "0000:00:02.0", vendor="0x8086", boot_vga=1, driver="i915", iommu_group="1")
+            _make_pci_dev(sys_root, "0000:01:00.0", vendor="0x10de", boot_vga=0, driver="nouveau", iommu_group="12")
+            st = windows_gpu.ui_state(windows_gpu.detect(sys_root),
+                                      dict(winapp_doctor.DEFAULTS, GPU_PASSTHROUGH="vfio", GPU_PCI="0000:01:00.0"))
+            self.assertTrue(st["vfio_available"])
+            self.assertEqual([d["pci"] for d in st["vfio_devices"]], ["0000:01:00.0"])
+            self.assertTrue(st["can_disable"])
+
+    def test_control_center_mounts_gpu_section_and_has_italian_translations(self):
+        import ast
+        root = Path(__file__).resolve().parents[1]
+        app_src = (root / "oe/control_center/app.py").read_text(encoding="utf-8")
+        self.assertIn("services_page.windows_gpu_section(self)", app_src)
+        po_text = (root / "locale/it/LC_MESSAGES/omarchy-enterprise.po").read_text(encoding="utf-8")
+        msgids = set()
+        cur, in_id = None, False
+        for line in po_text.splitlines():
+            if line.startswith("msgid "):
+                if cur is not None:
+                    msgids.add(cur)
+                cur, in_id = ast.literal_eval(line[6:].strip()), True
+            elif line.startswith("msgstr "):
+                if cur is not None:
+                    msgids.add(cur)
+                cur, in_id = None, False
+            elif in_id and line.startswith('"'):
+                cur += ast.literal_eval(line.strip())
+        svc_src = (root / "oe/control_center/services_page.py").read_text(encoding="utf-8")
+        strings = {node.args[0].value for node in ast.walk(ast.parse(svc_src))
+                   if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_"
+                   and node.args and isinstance(node.args[0], ast.Constant) and isinstance(node.args[0].value, str)}
+        missing = strings - msgids
+        self.assertEqual(missing, set(), f"Missing Italian translations: {sorted(missing)}")
+
+
 if __name__ == "__main__":
     unittest.main()

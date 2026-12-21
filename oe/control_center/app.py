@@ -164,6 +164,7 @@ class Center(Adw.Application):
             self.body.append(overview_hero(rows))
         if self.route == "windows":
             self.body.append(services_page.windows_launcher(self))
+            self.body.append(services_page.windows_gpu_section(self))
             self.body.append(services_page.windows_apps_section(self))
         self.body.append(group(rows))
         if view.advanced is not None and self.route not in ("access", "proxy", "firewall", "grouppolicy", "vmware"):

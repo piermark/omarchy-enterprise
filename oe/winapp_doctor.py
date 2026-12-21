@@ -221,3 +221,45 @@ def diagnose(*, run=subprocess.run, env=None, conf=None, port_open=_port_open, w
 
 def report(checks):
     return "\n".join(f"{level:<5} {name}: {detail}" for level, name, detail in checks)
+
+def idle_elapsed_minutes(idle_state=IDLE_STATE):
+    """Return elapsed idle minutes from the idle state file, or None if not idle."""
+    if idle_state is None:
+        return None
+    try:
+        since = int(Path(idle_state).read_text(encoding="utf-8").strip())
+        return max(0, int((time.time() - since) // 60))
+    except (OSError, ValueError):
+        return None
+
+
+def set_suspend_minutes(minutes, *, conf_path=None, run=subprocess.run):
+    """Update SUSPEND_AFTER_MINUTES in windows-vm.conf (0 = off, 1..1440 = minutes) and enable the idle timer."""
+    try:
+        value = int(minutes)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("SUSPEND_AFTER_MINUTES must be a non-negative integer") from exc
+    if not 0 <= value <= 1440:
+        raise ValueError("SUSPEND_AFTER_MINUTES must be between 0 and 1440")
+    target = Path(conf_path or windows_apps.VM_CONF)
+    lines = target.read_text(encoding="utf-8").splitlines() if target.exists() else []
+    out, seen = [], False
+    for line in lines:
+        key, sep, _val = line.partition("=")
+        if sep and key == "SUSPEND_AFTER_MINUTES":
+            out.append(f"SUSPEND_AFTER_MINUTES={value}")
+            seen = True
+        else:
+            out.append(line)
+    if not seen:
+        out.append(f"SUSPEND_AFTER_MINUTES={value}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(target.suffix + ".tmp")
+    tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
+    tmp.replace(target)
+    if value > 0:
+        res = run(["systemctl", "enable", "--now", IDLE_TIMER], capture_output=True, text=True, timeout=15)
+        if res.returncode != 0:
+            raise RuntimeError(f"Saved SUSPEND_AFTER_MINUTES={value}, but could not enable {IDLE_TIMER}: "
+                               f"{(res.stderr or res.stdout).strip()}")
+    return value

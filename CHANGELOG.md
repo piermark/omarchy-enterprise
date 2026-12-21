@@ -10,15 +10,20 @@ Packages `omarchy-enterprise 1.2.4-1` and `omarchy-enterprise-rdp 1.2.4-1`.
   errors (never suspending an active session), validates boot timestamps, writes its idle state file atomically,
   logs state transitions, and also counts active browser sessions on the `dockur/windows` noVNC viewer port
   (`WEB_PORT=8006` by default, `0` to ignore). Outgoing RDP connections to other machines are never counted.
-- **Manual pause, resume and status controls**: new `omarchy-enterprise-windows --pause | --resume | --status`
-  commands, Control Center state/auto-pause rows with *Suspend now* / *Resume* buttons, a resume guard on the
+- **Control Center & CLI suspension controls**: automatic suspension (on/off, minutes before suspend, idle
+  time, *Suspend now* / *Resume*) is now fully manageable from Control Center → Windows VM (via polkit, no
+  terminal needed), alongside `omarchy-enterprise-windows --pause | --resume | --status`,
+  `omarchy-enterprise winapp suspend status|set`, a resume guard on the
   RemoteApp enqueue path, and `winapp doctor` checks for `SUSPEND_AFTER_MINUTES`, `ss` availability, and
   current idle elapsed time.
 - **Read-only GPU capability detection**: `omarchy-enterprise winapp doctor`, `winapp gpu status`, and the
   Control Center Windows VM page report IOMMU state, PCI display devices, SR-IOV `totalvfs`, and a one-line
   passthrough verdict from `/sys` (INFO-level only, no `lspci` dependency).
-- **Opt-in experimental GPU passthrough**: `omarchy-enterprise winapp gpu enable|disable` and
-  `GPU_PASSTHROUGH=off|vfio|sriov` / `GPU_PCI` in `windows-vm.conf` (off by default; container configuration
+- **Opt-in experimental GPU passthrough (Control Center + CLI)**: new *GPU acceleration (experimental)*
+  section in Control Center → Windows VM (mode selector, eligible device picker, confirmation dialog, inline
+  refusal explanations, and *Disable and restore host driver*), backed by `omarchy-enterprise winapp gpu
+  status|enable|disable` and `GPU_PASSTHROUGH=off|vfio|sriov` / `GPU_PCI` in `windows-vm.conf` (off by default;
+  container configuration
   is unchanged when off). Includes strict safety guards (refuses when IOMMU is off without touching the
   bootloader, refuses to unbind `boot_vga=1` or the only GPU, never installs DKMS modules, and rolls back to
   the previous host driver on failure). **Experimental and untested on real hardware** (verified with offline

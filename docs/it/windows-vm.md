@@ -279,7 +279,7 @@ lettura i gruppi IOMMU, le GPU PCI presenti e il supporto SR-IOV.
 
 1. Abilita VT-d / AMD-Vi nel BIOS UEFI e aggiungi manualmente `intel_iommu=on iommu=pt` (o
    `amd_iommu=on iommu=pt`) ai parametri del kernel, poi riavvia.
-2. Attiva il passthrough come root:
+2. Attiva il passthrough dal **Centro di controllo → VM Windows → Accelerazione GPU (sperimentale)**, oppure da riga di comando come root:
    ```sh
    sudo omarchy-enterprise winapp gpu enable --mode vfio [--pci 0000:xx:yy.z]
    # oppure, con driver SR-IOV già installato e configurato:

@@ -273,7 +273,7 @@ PCI display devices, and SR-IOV capability read-only.
 
 1. Enable VT-d / AMD-Vi in UEFI and add `intel_iommu=on iommu=pt` (or `amd_iommu=on iommu=pt`) to your
    kernel command line manually, then reboot.
-2. Enable passthrough as root:
+2. Enable passthrough from **Control Center → Windows VM → GPU acceleration (experimental)**, or as root from the command line:
    ```sh
    sudo omarchy-enterprise winapp gpu enable --mode vfio [--pci 0000:xx:yy.z]
    # or, if an SR-IOV driver is already installed and configured:
