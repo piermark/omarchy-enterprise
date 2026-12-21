@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: MIT
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.13"
+      - name: Install gettext
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends gettext
+      - name: Run unit tests
+        run: python3 -B -m unittest discover -s tests -v
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.13"
+      - name: Install ruff and shellcheck
+        run: |
+          python3 -m pip install --no-cache-dir ruff
+          sudo apt-get update
+          sudo apt-get install --yes --no-install-recommends shellcheck
+      - name: Ruff bug checks
+        run: |
+          ruff check --select E9,F63,F7,F82,B023,PLW1509 oe
+          ruff check --select E9,F63,F7,F82,PLW1509 oe tests tools packaging
+      - name: ShellCheck (warning severity)
+        shell: bash
+        run: |
+          set -euo pipefail
+          while IFS= read -r script; do
+            [[ -f "$script" ]] || continue
+            head -n 1 "$script" | grep -qE '^#!.*(ba)?sh' || continue
+            if [[ "$script" == "windows-vm/omarchy-enterprise-windows" ]]; then
+              shellcheck -S warning -e SC2174 "$script"
+            else
+              shellcheck -S warning "$script"
+            fi
+          done < <(git ls-files '*.sh' 'bin/*' 'cups/*' 'greeter/*' 'windows-vm/*' 'tools/*.sh' | sort -u)
