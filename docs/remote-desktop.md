@@ -46,6 +46,25 @@ section of `/etc/sssd/sssd.conf` when SSSD enforces GPO access control: SSSD the
 right *Allow log on through Remote Desktop Services*, exactly like Windows (backup kept; the change is
 rolled back if `sssctl config-check` fails).
 
+### The option *Incoming Remote Desktop (RDP)*
+
+It is on when `omarchy-enterprise-rdp` is installed. Control Center → **Remote Desktop**, step *Remote Desktop* of
+**Configure this PC**, `./install.sh --bootstrap … --rdp-package ARCHIVE`, or:
+
+```sh
+sudo omarchy-enterprise services-apply incoming-rdp enable --package omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst
+sudo omarchy-enterprise services-apply incoming-rdp disable
+```
+
+- **On** (already installed): nothing is touched, and *Configure this PC* keeps the settings in `/etc/oe-rdp`.
+- **Turning it off** removes the package: **Remote Desktop connections to this PC stop working**. The Windows VM and its
+  apps keep working, and `hyprland`, `aquamarine` and `hyprutils` no longer hold scheduled updates back. The settings
+  and the firewall rules stay, for when it is turned on again. It is refused while a Remote Desktop session is open or
+  disconnected: close it first, and turn the option off at the PC itself.
+- **Turning it on again** installs the package and starts the service with the previous settings. The first time
+  `oe-rdp-setup` is still needed (*Configure this PC* runs it). Without `--package`, a configured pacman repository is
+  used.
+
 Users get the agent at their next graphical login. Afterwards manage everything from the
 **Omarchy Enterprise Control Center → Remote Desktop** (mode, groups, limits, sessions).
 

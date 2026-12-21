@@ -12,9 +12,11 @@ import shutil
 import sys
 
 from . import __version__, installation, operational
+from .update_policy import rdp_installed
 
 PACMAN = "/usr/bin/pacman"
 PACKAGE = "omarchy-enterprise"
+RDP_PACKAGE = "omarchy-enterprise-rdp"
 VERSION = f"{__version__}-1"
 REQUIRED = ("bash", "python", "python-gobject", "gtk4>=4.8", "libadwaita>=1.4")
 INSTALLER = ("/usr/bin/omarchy-enterprise", "provision-wizard", "--native")
@@ -48,7 +50,7 @@ def preflight(root=Path("/"), *, run=operational.command, machine=platform.machi
     raise ValueError("Pacman could not determine the installed Enterprise package version")
 
 
-def verify(archive, keyring, fingerprint, *, run=operational.command):
+def verify(archive, keyring, fingerprint, *, package=PACKAGE, run=operational.command):
     if not re.fullmatch(r"[A-F0-9]{40}|[A-F0-9]{64}", fingerprint):
         raise ValueError("Provide the independently verified release signing fingerprint")
     signature = Path(str(archive) + ".sig")
@@ -66,8 +68,11 @@ def verify(archive, keyring, fingerprint, *, run=operational.command):
             for line in output.splitlines()):
         raise ValueError("Package authenticity verification failed")
     code, output = run((PACMAN, "-Qp", "--", str(archive)))
-    if code or output.strip() != f"{PACKAGE} {VERSION}":
-        raise ValueError(f"Expected the reviewed {PACKAGE} {VERSION} archive")
+    # The Remote Desktop package has versions of its own.
+    expected = f"{PACKAGE} {VERSION}" if package == PACKAGE else package
+    found = output.strip() if package == PACKAGE else output.strip().split(" ")[0]
+    if code or found != expected:
+        raise ValueError(f"Expected the reviewed {expected} archive")
     with archive.open("rb") as stream:
         if digest != hashlib.file_digest(stream, "sha256").hexdigest():
             raise ValueError("Package changed during review")
@@ -77,6 +82,8 @@ def verify(archive, keyring, fingerprint, *, run=operational.command):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--package", type=Path)
+    parser.add_argument("--rdp-package", type=Path,
+                        help="Incoming Remote Desktop (RDP): also install this omarchy-enterprise-rdp archive (default: off)")
     parser.add_argument("--keyring", type=Path)
     parser.add_argument("--fingerprint")
     parser.add_argument("--launch", action="store_true", help="open the installed native GTK wizard")
@@ -89,7 +96,7 @@ def main(argv=None):
         if missing:
             print("Administrator prerequisite review: " + ", ".join(missing))
         if args.launch:
-            if any((args.package, args.keyring, args.fingerprint)):
+            if any((args.package, args.rdp_package, args.keyring, args.fingerprint)):
                 raise ValueError("Launch is a separate step after package installation")
             if installed != VERSION or missing:
                 raise ValueError("Install the reviewed Omarchy Enterprise package and graphical prerequisites first")
@@ -101,10 +108,19 @@ def main(argv=None):
         archive = args.package.resolve(strict=True)
         digest = verify(archive, args.keyring.resolve(strict=True), args.fingerprint.upper())
         print(f"Verified SHA-256 {digest}")
-        if installed == VERSION:
+        archives = [] if installed == VERSION else [archive]
+        if args.rdp_package:
+            rdp = args.rdp_package.resolve(strict=True)
+            digest = verify(rdp, args.keyring.resolve(strict=True), args.fingerprint.upper(), package=RDP_PACKAGE)
+            print(f"Incoming Remote Desktop (RDP): on. Verified SHA-256 {digest}")
+            archives.append(rdp)
+        elif not rdp_installed():
+            print("Incoming Remote Desktop (RDP): off. This computer will not accept Remote Desktop connections; the "
+                  "Windows VM and its apps work without it. Add --rdp-package ARCHIVE to turn it on.")
+        if not archives:
             print("The Omarchy Enterprise package is already installed. Rerun with --launch.")
             return 0
-        if installed:
+        if installed and installed != VERSION:
             code, ordering = operational.command(("/usr/bin/vercmp", installed, VERSION))
             if code or ordering.strip() != "-1":
                 raise ValueError("Automatic downgrade is unavailable; use administrator recovery")
@@ -115,7 +131,7 @@ def main(argv=None):
         print("Review the same archive and SHA-256 before handing it to Pacman.")
         if missing:
             print("Resolve the missing prerequisites from trusted repositories first.")
-        print(shlex.join((PACMAN, "-U", "--", str(archive))))
+        print(shlex.join((PACMAN, "-U", "--", *map(str, archives))))
         print("After installation rerun ./install.sh --bootstrap --launch as your desktop user.")
         return 0
     except KeyboardInterrupt:

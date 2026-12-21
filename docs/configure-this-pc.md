@@ -28,4 +28,7 @@ omarchy-enterprise workstation status
   (`TERMSRV/name`), registers the PC in DNS and writes `/etc/krb5.keytab`; then SSSD, the AD PAM
   stacks and nsswitch. If the join fails, the domain files written for it are restored.
 - A PC already in the domain keeps its trust: the join is skipped and the other steps are applied.
+- *Incoming Remote Desktop (RDP)* installs `omarchy-enterprise-rdp` when it is missing. A PC that already has Remote
+  Desktop settings keeps them, also when a profile is applied again; turning it off removes the package
+  ([details](remote-desktop.md#the-option-incoming-remote-desktop-rdp)).
 - Who may sign in is decided by Group Policy (SSSD GPO access control), as on Windows.

@@ -140,6 +140,7 @@ class UpdatePolicyTests(unittest.TestCase):
     errors = {}  # what the failing commands write, when it matters
     installs = False  # whether `pacman -Su` gets as far as changing a package
     kernel_replaced = False
+    RDP = "var/lib/pacman/local/omarchy-enterprise-rdp-1.2.3-1"
     snapshot = 42
     SYNC, CHECK = ["/usr/bin/pacman", "-Sy", "--noconfirm"], ["/usr/bin/pacman", "-Qu"]
     UPGRADE = ["/usr/bin/systemd-inhibit", "--what=shutdown:sleep", "--mode=block", "--who=Omarchy Enterprise",
@@ -193,7 +194,22 @@ class UpdatePolicyTests(unittest.TestCase):
             (other / "pkgbase").write_text("linux-omarchy\n")
             self.assertTrue(update_policy.reboot_required(self.root))
 
+    def test_without_incoming_remote_desktop_hyprland_is_updated(self):
+        res, calls, _notices = self._run("hyprland 1-1 -> 2-1\naquamarine 1-1 -> 2-1\nhyprutils 1-1 -> 2-1\n")
+        self.assertEqual((res["status"], calls[3]), ("applied", self.UPGRADE))
+
+    def test_held_hyprland_is_forgotten_when_remote_desktop_is_removed(self):
+        package = self.root / self.RDP
+        package.mkdir(parents=True)
+        with self.assertLogs("oe.update_policy", "WARNING"):
+            self._run("hyprland 1-1 -> 2-1\n")
+        self.assertEqual(self.status["held"], ["hyprland"])
+        package.rmdir()
+        self._run(now=self.DAY, installed="hyprland 1-1\n")
+        self.assertEqual(self.status["held"], [])
+
     def test_critical_updates_install_nothing_and_warn_each_user_once(self):
+        (self.root / self.RDP).mkdir(parents=True)
         for name in ("hyprland", "aquamarine", "hyprutils", "samba", "sssd", "krb5", "omarchy", "omarchy-settings"):
             with self.assertLogs("oe.update_policy", "WARNING"):
                 res, calls, notices = self._run(f"linux-omarchy 1-1 -> 2-1\n{name} 1-1 -> 2-1\n", bus=(1000,))
@@ -384,7 +400,8 @@ class UpdatePolicyTests(unittest.TestCase):
         with patch("oe.update_policy.shutil.which", return_value="/usr/bin/notify-send"), \
              patch("oe.control_center.localization._", side_effect=lambda text: text):
             self.assertTrue(update_policy.send_notice("kernel", run=fake_run))
-            self.assertTrue(update_policy.send_notice("held", ["hyprland", "samba"], run=fake_run))
+            (self.root / self.RDP).mkdir(parents=True)
+            self.assertTrue(update_policy.send_notice("held", ["hyprland", "samba"], root=self.root, run=fake_run))
             self.assertTrue(update_policy.send_notice("failed", ["failed", "42"], run=fake_run))
             self.assertTrue(update_policy.send_notice("failed", ["check_failed"], run=fake_run))
         self.assertEqual(calls[2][-1], "The system update failed. Tell an administrator. Snapshot to go back to: 42.")
@@ -392,6 +409,11 @@ class UpdatePolicyTests(unittest.TestCase):
         self.assertEqual(calls[0][-1], "Restart to use the new kernel")
         self.assertIn("hyprland, samba must be updated by hand", calls[1][-1])
         self.assertIn("checks Remote Desktop", calls[1][-1])
+        (self.root / self.RDP).rmdir()
+        with patch("oe.update_policy.shutil.which", return_value="/usr/bin/notify-send"), \
+             patch("oe.control_center.localization._", side_effect=lambda text: text):
+            self.assertTrue(update_policy.send_notice("held", ["samba"], root=self.root, run=fake_run))
+        self.assertNotIn("Remote Desktop", calls[-1][-1])
 
     def test_gpo_update_policy_integration(self):
         K = "Software\\Policies\\OmarchyEnterprise"

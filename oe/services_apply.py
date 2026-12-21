@@ -18,7 +18,7 @@ from pathlib import Path
 
 from . import enterprise_services as es
 from . import login_screen
-from . import firewall, group_policy, proxy
+from . import firewall, group_policy, incoming_rdp, proxy
 from . import remote_shell
 from . import vmware_clients
 from . import workstation_setup as ws
@@ -223,6 +223,9 @@ def add_parser(commands):
     parser = commands.add_parser("services-apply", help="write managed RDP/LDAP/Thunderbird files (root)")
     actions = parser.add_subparsers(dest="service", required=True)
     actions.add_parser("rdp").add_argument("document")
+    inc = actions.add_parser("incoming-rdp", help="incoming Remote Desktop: install or remove omarchy-enterprise-rdp")
+    inc.add_argument("action", choices=("enable", "disable", "status"))
+    inc.add_argument("--package", help="enable: package file (default: from the configured repositories)")
     ldap = actions.add_parser("ldap", help="the bind password, if any, is read from standard input")
     ldap.add_argument("document")
     tb = actions.add_parser("thunderbird")
@@ -245,6 +248,9 @@ def add_parser(commands):
     wk.add_argument("--output", help="export: write the profile here (default: standard output)")
     wk.add_argument("--account", default="", help="apply: account allowed to join computers (password on standard input)")
     wk.add_argument("--computer", help="apply: NetBIOS name (default: this PC's host name)")
+    wk.add_argument("--rdp-package", help="apply: package file of omarchy-enterprise-rdp, when Remote Desktop is on and "
+                    "the package is not installed yet")
+    wk.add_argument("--remove-rdp", action="store_true", help="apply: turn incoming Remote Desktop off (removes the package)")
     px = actions.add_parser("proxy", help="HTTP proxy for every account (/etc/environment, kept through sudo)")
     px.add_argument("action", choices=("enable", "disable", "status"))
     px.add_argument("--host")
@@ -285,6 +291,9 @@ def main(args, host=None, stdin=None):
     try:
         if args.service == "status":
             print(json.dumps(status(host), indent=2))
+            return 0
+        if args.service == "incoming-rdp" and args.action == "status":
+            print(json.dumps(incoming_rdp.status(host), indent=2))
             return 0
         if args.service == "login-screen" and args.action == "status":
             print(json.dumps(login_screen.status(host), indent=2))
@@ -330,6 +339,8 @@ def main(args, host=None, stdin=None):
                 return 2
         if args.service == "rdp":
             lines = apply_rdp(host, _read_document(args.document))
+        elif args.service == "incoming-rdp":
+            lines = incoming_rdp.enable(host, args.package) if args.action == "enable" else incoming_rdp.disable(host)
         elif args.service == "ldap":
             password = (stdin or sys.stdin).read(4096).rstrip("\n")
             lines = apply_ldap(host, _read_document(args.document), password)
@@ -407,7 +418,8 @@ def main(args, host=None, stdin=None):
                     profile = ws.parse(Path(args.profile).read_text(encoding="utf-8")[:ws.MAX_PROFILE + 1])
                     password = (stdin or sys.stdin).readline(1024).rstrip("\n") if args.account else ""
                     lines = ws.apply(wh, _write, _restore, _ok, profile, account=args.account,
-                                     password=password, computer=args.computer)
+                                     password=password, computer=args.computer,
+                                     rdp_package=args.rdp_package, remove_rdp=args.remove_rdp)
                     password = ""
             except ws.Invalid as error:
                 raise es.Invalid(str(error)) from error

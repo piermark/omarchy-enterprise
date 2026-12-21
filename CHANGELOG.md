@@ -54,6 +54,26 @@ Package `omarchy-enterprise 1.2.4-1`. The Remote Desktop package does not change
   `oe/adadmin/app.py`; added `backup=()` for the autostart `.desktop` file, deduplicated `smbclient`, and added
   `jq` to `optdepends` in `packaging/PKGBUILD`.
 
+### Fixes after the live tests
+
+- **Enterprise Guard after an upgrade**: files that are exactly as the installed `omarchy-enterprise` package delivered
+  them (content, mode and owner, from pacman's record) are shown as `[PACKAGE]` and refresh the baseline by themselves,
+  so the Pacman hook no longer ends with an error after every upgrade. Any other change is still reported as
+  `[CHANGED]`; the previous baseline is kept.
+- **SMB bookmarks at every sign-in**: also with network drives off, a user service tells the user's systemd and D-Bus
+  where SSSD keeps the Kerberos ticket (`/tmp/krb5cc_<uid>_<random>`), so GVfs mounts the bookmarks without asking for a
+  password. GVfs is restarted only when it has no mounts.
+- **`omarchy-enterprise kerberos-smb-check`** finds that ticket too, and no longer passes `--no-pass` to `smbclient`,
+  which made Samba ignore the ticket: it failed even when Kerberos worked.
+  *Kerberos session cache* in the AD diagnostics finds it as well, instead of reporting `NO_VALID_CACHE`.
+- **Option *Incoming Remote Desktop (RDP)*** (Control Center → Remote Desktop, *Configure this PC*, bootstrap
+  `--rdp-package`, `services-apply incoming-rdp enable|disable`): on when `omarchy-enterprise-rdp` is installed. When it is
+  on nothing is changed. Turning it off removes the package after a clear warning: Remote Desktop connections to the PC
+  stop working, the Windows apps of the VM do not; the settings stay. It is refused while a Remote Desktop session is open.
+- **`hyprland`, `aquamarine` and `hyprutils` hold scheduled updates back only when `omarchy-enterprise-rdp` is installed.**
+- *Configure this PC* no longer overwrites Remote Desktop settings that the PC already has, and Group Policy no longer fails on
+  the Remote Desktop settings of a PC without the package: `gpupdate` says that they are not applied.
+
 ### Enterprise Policies, CI & Documentation
 
 All new enterprise policy features below are **off by default** (an upgraded installation behaves identically to

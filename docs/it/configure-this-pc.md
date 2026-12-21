@@ -29,4 +29,7 @@ omarchy-enterprise workstation status
   stack PAM di AD e nsswitch. Se l'unione fallisce, i file del dominio scritti per l'unione vengono
   ripristinati.
 - Un PC già nel dominio mantiene la relazione di trust: l'unione viene saltata e si applicano gli altri passi.
+- *Desktop remoto in entrata (RDP)* installa `omarchy-enterprise-rdp` se manca. Un PC che ha già le impostazioni del
+  Desktop remoto le mantiene, anche riapplicando un profilo; disattivarlo rimuove il pacchetto
+  ([dettagli](remote-desktop.md#lopzione-desktop-remoto-in-entrata-rdp)).
 - Chi può accedere lo decidono i Criteri di gruppo (controllo d'accesso GPO di SSSD), come in Windows.

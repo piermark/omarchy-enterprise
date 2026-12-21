@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: MIT
 """Unit tests for oe.ad_diagnostics."""
 
+import os
+from pathlib import Path
 from subprocess import CompletedProcess, TimeoutExpired
+import tempfile
 import unittest
 from unittest.mock import mock_open, patch
 
@@ -54,6 +57,21 @@ class AdDiagnosticsRoleAndReportTests(unittest.TestCase):
             self.assertEqual(ad_diagnostics.report(machine=False), {"Kerberos session cache": "PASS"})
         with patch("oe.ad_diagnostics.execute", return_value=("FAILED", "")):
             self.assertEqual(ad_diagnostics.report(machine=False), {"Kerberos session cache": "NO_VALID_CACHE"})
+
+    def test_user_report_finds_the_sssd_ticket_without_krb5ccname(self):
+        """The sign-in ticket is in /tmp/krb5cc_<uid>_<random>, which plain klist -s does not look at."""
+        with tempfile.TemporaryDirectory() as folder:
+            cache = f"FILE:{folder}/krb5cc_1000_AbCdEf"
+            klist = Path(folder, "klist")
+            klist.write_text(f'#!/bin/sh\n[ "$1" = -s ] && [ "$KRB5CCNAME" = "{cache}" ]\n')
+            klist.chmod(0o700)
+            environ = {key: value for key, value in os.environ.items() if key != "KRB5CCNAME"}
+            for found, expected in ((cache, "PASS"), (None, "NO_VALID_CACHE")):
+                with self.subTest(found=found), patch.dict(os.environ, environ, clear=True), \
+                        patch("oe.ad_diagnostics.shutil.which", return_value=str(klist)), \
+                        patch("oe.kerberos_ticket.own_ticket_cache", return_value=found):
+                    self.assertEqual(ad_diagnostics.report(), {"Kerberos session cache": expected})
+                    self.assertNotIn("KRB5CCNAME", os.environ)
 
     def test_user_report_rejects_explicit_controllers(self):
         with self.assertRaises(ValueError):

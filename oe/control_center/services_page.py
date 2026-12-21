@@ -16,7 +16,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from gi.repository import Adw, Gio, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk
 
 from .. import enterprise_services as es
 from . import admin_auth
@@ -136,9 +136,82 @@ FIELD_NAMES = {
 }
 
 
+RDP_OFF_WARNING = _("Remote Desktop connections to this computer will stop working: nobody will be able to reach it with mstsc. "
+                    "The Windows apps of the VM keep working.")
+
+
+def incoming_rdp_installed():
+    from .. import update_policy
+    return update_policy.rdp_installed()
+
+
+def choose_rdp_package(center, chosen):
+    """Asks for the package file of omarchy-enterprise-rdp; chosen(path), or chosen(None) when cancelled."""
+    chooser = Gtk.FileDialog(title=_("Package omarchy-enterprise-rdp (.pkg.tar.zst)"))
+    filters = Gio.ListStore.new(Gtk.FileFilter)
+    packages = Gtk.FileFilter(name=_("Remote Desktop package"))
+    packages.add_pattern("omarchy-enterprise-rdp-*.pkg.tar.zst")
+    filters.append(packages)
+    chooser.set_filters(filters)
+
+    def done(widget, outcome):
+        try:
+            path = widget.open_finish(outcome).get_path()
+        except GLib.Error:
+            path = None
+        chosen(path)
+    chooser.open(center.window, None, done)
+
+
+def incoming_rdp_option(center, installed):
+    """The option itself: on when omarchy-enterprise-rdp is installed."""
+    from .. import incoming_rdp, services_apply
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(box, _("Remote Desktop"))
+    option = _switch(rows, _("Incoming Remote Desktop (RDP)"), installed,
+                     _("On: this computer accepts connections from Windows Remote Desktop (mstsc)") if installed else
+                     _("Off: the package omarchy-enterprise-rdp is not installed. The Windows apps of the VM work without it."))
+
+    def confirm(heading, body, action, args, *, destructive=False):
+        def answered(_widget, response):
+            if response == "confirm":
+                _admin_action(center, _("Incoming Remote Desktop (RDP)"), ["incoming-rdp", *args], timeout=1800)
+            else:
+                center.refresh()  # the switch goes back to the real state
+        dialog(center.window, heading, body, action, destructive=destructive).connect("response", answered)
+
+    def turn_on(package):
+        confirm(_("Turn on incoming Remote Desktop?"),
+                _("Installs omarchy-enterprise-rdp. Settings of a previous installation are kept. From then on hyprland, "
+                  "aquamarine and hyprutils hold scheduled updates back.")
+                + (("\n\n" + os.path.basename(package)) if package else ""),
+                _("Turn on"), ["enable", *(["--package", package] if package else [])])
+
+    def changed(*_args):
+        if option.get_active() == installed:
+            return
+        if installed:
+            confirm(_("Turn off incoming Remote Desktop?"),
+                    RDP_OFF_WARNING + "\n\n" + _("The package omarchy-enterprise-rdp is removed; its settings are kept for when "
+                                                 "it is turned on again. Updates of hyprland, aquamarine and hyprutils are no "
+                                                 "longer held back."),
+                    _("Turn off"), ["disable"], destructive=True)
+            return
+        center.work(lambda _token: incoming_rdp.in_repository(services_apply.Host()),
+                    lambda found: turn_on(None) if found else choose_rdp_package(
+                        center, lambda path: turn_on(path) if path else center.refresh()), cancellable=False)
+
+    option.connect("notify::active", changed)
+    return box
+
+
 def rdp_service(center):
     """The live oe-rdp service: state, settings written to /etc/oe-rdp/oe-rdp.toml, sessions."""
+    installed = incoming_rdp_installed()
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+    box.append(incoming_rdp_option(center, installed))
+    if not installed:
+        return box
     status = read_status() or {}
     current = status.get("document") or load_draft("rdp") or es.RDP_DEFAULTS
     rows = _section(box, _("Access"),
@@ -1461,7 +1534,7 @@ def update_policy_section(center):
         _("Update policy"),
         _("Off by default. Schedules update checks or unattended apply inside a maintenance window, takes a snapper "
           "snapshot before applying, and never auto-reboots. The whole system is updated, the kernel included, or "
-          "nothing: when hyprland, aquamarine, hyprutils, samba, sssd, krb5 or omarchy are waiting, users are only told. "
+          "nothing: when a critical package is waiting, users are only told. "
           "Nothing is installed while a Remote Desktop session is open."),
     )
     st = update_policy.status()
@@ -1495,7 +1568,9 @@ def update_policy_section(center):
     if st["held"]:
         rows.add(Adw.ActionRow(
             title=_("Updates not installed: critical packages are waiting"),
-            subtitle=_("{packages}. Update this computer by hand (omarchy update), then check Remote Desktop.").format(
+            subtitle=(_("{packages}. Update this computer by hand (omarchy update), then check Remote Desktop.")
+                      if incoming_rdp_installed() else
+                      _("{packages}. Update this computer by hand (omarchy update).")).format(
                 packages=", ".join(st["held"]))))
     enabled = _switch(rows, _("Enable scheduled update policy"), bool(st["enabled"]))
 
@@ -1515,7 +1590,8 @@ def update_policy_section(center):
         rows,
         _("Install updates even with critical packages among them"),
         bool(st["allow_domain_critical"]),
-        _("Off by default: with hyprland, aquamarine, hyprutils, samba, sssd, krb5 or omarchy waiting, nothing is installed."),
+        _("Off by default: with one of these waiting, nothing is installed: {packages}").format(
+            packages=", ".join(update_policy.holding_packages({}))),
     )
     extra = _text(rows, _("Other packages that hold the updates back (comma-separated)"), ", ".join(st["extra_excluded"]))
 
@@ -1546,9 +1622,9 @@ def update_policy_section(center):
     return box
 
 
-def _admin_action(center, title, args):
+def _admin_action(center, title, args, *, timeout=300):
     def operation(_token):
-        return run_admin(args, timeout=300)
+        return run_admin(args, timeout=timeout)
 
     def done(value):
         _result(center, title, *value)

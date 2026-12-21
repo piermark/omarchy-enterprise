@@ -259,6 +259,10 @@ def settings(keys, domain):
 
 def _apply_rdp(host, write, restore, ok, wanted, lines):
     from . import services_apply as sa
+    if not update_policy.rdp_installed(host.root):
+        lines.append("Remote Desktop: " + ("not applied, omarchy-enterprise-rdp is not installed" if wanted["enabled"]
+                                           else "off (unchanged)"))
+        return False
     path = host.path(es.RDP_CONFIG)
     boot = ok(host.run("systemctl", "is-enabled", "--quiet", "oe-rdp"))
     try:

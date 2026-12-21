@@ -92,7 +92,7 @@ Disattivato o Non configurato: ogni utente sceglie (Automatico come predefinito)
       <string id="NetworkDrives">Unità di rete al login</string>
       <string id="NetworkDrives_Help">Monta in modo asincrono dopo l'accesso le unità di rete SMB per gruppo AD tramite Kerberos (senza modificare PAM). Un montaggio lento o fallito non blocca mai il login. Spento per impostazione predefinita.</string>
       <string id="UpdatePolicy">Policy aggiornamenti</string>
-      <string id="UpdatePolicy_Help">Configura una finestra oraria per gli aggiornamenti (solo notifica o applicazione con snapshot snapper prima di aggiornare). Si aggiorna tutto il sistema, kernel compreso, o niente: se sono in attesa hyprland, aquamarine, hyprutils (il motore del Desktop remoto è legato alle loro versioni), samba, sssd, krb5 o omarchy non viene installato nulla e gli utenti vengono avvisati che il computer va aggiornato a mano, verificando poi il Desktop remoto, salvo consenso esplicito. Dopo un aggiornamento del kernel viene chiesto di riavviare. Non si installa niente finché è aperta una sessione di Desktop remoto e gli utenti vengono avvisati se un aggiornamento fallisce. Non riavvia mai in automatico. Spento per impostazione predefinita.</string>
+      <string id="UpdatePolicy_Help">Configura una finestra oraria per gli aggiornamenti (solo notifica o applicazione con snapshot snapper prima di aggiornare). Si aggiorna tutto il sistema, kernel compreso, o niente: se sono in attesa samba, sssd, krb5, omarchy o, solo sui PC con omarchy-enterprise-rdp (Desktop remoto in entrata) installato, hyprland, aquamarine o hyprutils non viene installato nulla e gli utenti vengono avvisati che il computer va aggiornato a mano, salvo consenso esplicito. Dopo un aggiornamento del kernel viene chiesto di riavviare. Non si installa niente finché è aperta una sessione di Desktop remoto e gli utenti vengono avvisati se un aggiornamento fallisce. Non riavvia mai in automatico. Spento per impostazione predefinita.</string>
       <string id="UpdateModeNotify">Solo notifica</string>
       <string id="UpdateModeApply">Applica aggiornamenti (senza riavvio automatico)</string>
     </stringTable>
@@ -156,7 +156,7 @@ Disattivato o Non configurato: ogni utente sceglie (Automatico come predefinito)
         <textBox refId="WindowEnd"><label>Fine finestra (HH:MM)</label></textBox>
         <textBox refId="Days"><label>Giorni (mon,tue,wed,thu,fri,sat,sun)</label></textBox>
         <checkBox refId="SnapshotBeforeApply" defaultChecked="true">Crea snapshot snapper prima di applicare gli aggiornamenti</checkBox>
-        <checkBox refId="AllowDomainCritical" defaultChecked="false">Installa gli aggiornamenti anche se includono pacchetti critici (hyprland, aquamarine, hyprutils, samba, sssd, krb5, omarchy, omarchy-settings)</checkBox>
+        <checkBox refId="AllowDomainCritical" defaultChecked="false">Installa gli aggiornamenti anche se includono pacchetti critici (samba, sssd, krb5, omarchy, omarchy-settings; con il Desktop remoto in entrata installato anche hyprland, aquamarine, hyprutils)</checkBox>
         <listBox refId="ExtraExcluded">Altri pacchetti che bloccano gli aggiornamenti</listBox>
       </presentation>
     </presentationTable>

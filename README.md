@@ -481,7 +481,8 @@ sha256sum -c --ignore-missing SHA256SUMS                  # every downloaded fil
 
    Alternatively, the project's bootstrap reviews compatibility, the digest and the
    signer before handing off to Pacman:
-   `./install.sh --bootstrap --package ARCHIVE --keyring ./release-keyring.gpg --fingerprint CDBB05E013F4F1E8BBE8F0006E3D9649B45ADEC7`.
+   `./install.sh --bootstrap --package ARCHIVE --keyring ./release-keyring.gpg --fingerprint CDBB05E013F4F1E8BBE8F0006E3D9649B45ADEC7`
+   (add `--rdp-package ARCHIVE` to turn on *Incoming Remote Desktop (RDP)*).
 3. **First launch:** as the regular desktop user, open **Omarchy Enterprise** from the
    menu (or run `omarchy-enterprise desktop`), start with Overview, then open
    **Omarchy Enterprise Installer** (`omarchy-enterprise provision-wizard`) to stage and

@@ -5,8 +5,11 @@ set -euo pipefail
 usage() {
     cat <<'TEXT'
 Usage:
-  ./install.sh --bootstrap --package ARCHIVE --keyring KEYRING --fingerprint FINGERPRINT
+  ./install.sh --bootstrap --package ARCHIVE [--rdp-package ARCHIVE] --keyring KEYRING --fingerprint FINGERPRINT
   ./install.sh --bootstrap --launch
+
+--rdp-package turns on "Incoming Remote Desktop (RDP)" (omarchy-enterprise-rdp). Without it
+this computer accepts no Remote Desktop connections; the Windows VM and its apps still work.
 
 Offline staging:
   ./install.sh [--root PRIVATE_DIRECTORY] [--dry-run]

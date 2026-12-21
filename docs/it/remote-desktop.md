@@ -27,6 +27,24 @@ sudo pacman -U omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
 ```
 
+### L'opzione *Desktop remoto in entrata (RDP)*
+
+È attiva quando `omarchy-enterprise-rdp` è installato. Centro di controllo → **Desktop remoto**, passo *Desktop remoto*
+di **Configura questo PC**, `./install.sh --bootstrap … --rdp-package ARCHIVIO`, oppure:
+
+```sh
+sudo omarchy-enterprise services-apply incoming-rdp enable --package omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst
+sudo omarchy-enterprise services-apply incoming-rdp disable
+```
+
+- **Attiva** (già installato): non viene toccato niente, e *Configura questo PC* lascia le impostazioni di `/etc/oe-rdp`.
+- **Disattivarla** rimuove il pacchetto: **le connessioni Desktop remoto verso questo PC smettono di funzionare**. La VM
+  Windows e le sue app continuano a funzionare, e `hyprland`, `aquamarine` e `hyprutils` non bloccano più gli
+  aggiornamenti pianificati. Restano le impostazioni e le regole del firewall, per quando la riattiverai. Viene rifiutata
+  se una sessione Desktop remoto è aperta o scollegata: chiudila prima, e disattiva l'opzione stando davanti al PC.
+- **Riattivarla** installa il pacchetto e avvia il servizio con le impostazioni di prima. La prima volta serve ancora
+  `oe-rdp-setup` (lo esegue *Configura questo PC*). Senza `--package` si usa un repository pacman configurato.
+
 Prima, sulla postazione unita al dominio: nome DNS registrato (`net ads dns register -P`) e SPN
 TERMSRV nel keytab:
 

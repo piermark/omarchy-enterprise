@@ -254,27 +254,6 @@ def eligible_drives(doc: dict, user_groups: set[str]) -> list[dict]:
     return [d for d in doc.get("drives", []) if _group_matches(d.get("groups") or [], user_groups)]
 
 
-def _prepare_gvfs(env: dict, gio: str, *, run=subprocess.run) -> None:
-    """GVfs mounts with the environment of its own daemon, not of 'gio mount': tell the user's systemd and D-Bus
-    where the ticket is, and restart the daemon only when it has no mounts."""
-    cache = env.get("KRB5CCNAME")
-    if not cache or cache == os.environ.get("KRB5CCNAME"):
-        return
-
-    def step(*cmd):
-        try:
-            return run(list(cmd), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10,
-                       check=False, env=dict(env, LC_ALL="C"))
-        except (OSError, subprocess.SubprocessError):
-            return None
-
-    step("systemctl", "--user", "set-environment", f"KRB5CCNAME={cache}")
-    step("dbus-update-activation-environment", f"KRB5CCNAME={cache}")
-    mounts = step(gio, "mount", "-l")
-    if mounts is not None and mounts.returncode == 0 and not re.search(r"^\s*Mount\(", mounts.stdout, re.MULTILINE):
-        step("systemctl", "--user", "try-restart", "gvfs-daemon.service")
-
-
 def mount_all(*, root: Path = Path("/"), run=subprocess.run, user_groups: set[str] | None = None,
               force: bool = False) -> list[dict]:
     """Attempt to mount all eligible drives with bounded timeouts. Never raises or blocks login."""
@@ -298,7 +277,7 @@ def mount_all(*, root: Path = Path("/"), run=subprocess.run, user_groups: set[st
     results: list[dict] = []
     gio = shutil.which("gio")
     if gio and any(d.get("backend", "gio") == "gio" for d in selected):
-        _prepare_gvfs(env, gio, run=run)
+        kerberos_ticket.publish(env, run=run)
 
     for drive in selected:
         uri = drive["uri"]

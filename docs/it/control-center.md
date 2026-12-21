@@ -101,9 +101,11 @@ un file `.vcf` e apre l'importazione della rubrica di Thunderbird.
   servizio utente systemd, senza modificare PAM).
 - **Aggiornamenti e ripristino**: include **Policy aggiornamenti** (finestra pianificata in sola notifica o
   applicazione con snapshot `snapper` prima di aggiornare e nessun riavvio automatico; si aggiorna tutto il sistema,
-  kernel compreso, e dopo un nuovo kernel compare *Riavvia per usare il nuovo kernel*). Se sono in attesa `hyprland`,
-  `aquamarine`, `hyprutils`, `samba`, `sssd`, `krb5`, `omarchy` o `omarchy-settings` non si installa niente e gli utenti vengono avvisati: aggiorna a
-  mano con `omarchy update`, poi verifica il Desktop remoto (`oe-rdp-compat check` e una connessione vera).
+  kernel compreso, e dopo un nuovo kernel compare *Riavvia per usare il nuovo kernel*). Se sono in attesa `samba`,
+  `sssd`, `krb5`, `omarchy` o `omarchy-settings` non si installa niente e gli utenti vengono avvisati: aggiorna a
+  mano con `omarchy update`. Con *Desktop remoto in entrata (RDP)* attivo bloccano gli aggiornamenti anche `hyprland`,
+  `aquamarine` e `hyprutils`: dopo l'aggiornamento a mano verifica il Desktop remoto (`oe-rdp-compat check` e una
+  connessione vera).
   Non si installa niente finché è aperta una sessione di Desktop remoto, anche scollegata: ci riprova l'esecuzione
   dell'ora successiva dentro la finestra. Se succede da più di 7 giorni la pagina mostra un avviso, senza chiudere o
   installare niente forzatamente. Durante l'installazione dei pacchetti il computer rifiuta di spegnersi, riavviarsi o

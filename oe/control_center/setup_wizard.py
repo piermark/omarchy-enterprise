@@ -15,9 +15,11 @@ from pathlib import Path
 
 from gi.repository import Adw, Gio, GLib, Gtk
 
+from .. import enterprise_services as es
 from .. import workstation_setup as ws
 from .localization import _
-from .services_page import _items, _section, _switch, _text, drafts_dir, run_admin
+from .services_page import (RDP_OFF_WARNING, _items, _section, _switch, _text, choose_rdp_package, drafts_dir,
+                            incoming_rdp_installed, run_admin)
 from .widgets import button, dialog, label, scrolled_text
 
 STEPS = ("profile", "domain", "admins", "login", "rdp", "ssh", "proxy", "summary")
@@ -38,6 +40,9 @@ class Wizard:
         self.center = center
         self.profile = ws.default_profile()
         self.step = 0
+        self.rdp_installed = incoming_rdp_installed()
+        self.remove_rdp = False
+        self.rdp_package = None
         self.box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         self.content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         self.error = label("", "error")
@@ -148,20 +153,61 @@ class Wizard:
 
     def step_rdp(self):
         rdp = self.profile["rdp"]
+        existing = self._rdp_settings()
         rows = _section(self.content, _("Remote Desktop"),
                         _("Windows Remote Desktop (mstsc) to this PC with domain accounts."))
-        enabled = _switch(rows, _("Turn on Remote Desktop"), rdp["enabled"])
-        groups = _text(rows, _("Allowed AD groups (comma-separated, e.g. domain users@example.com)"),
-                       ", ".join(rdp["allowed_groups"]))
-        multi = _switch(rows, _("A separate desktop for each user (multisession)"),
-                        rdp["session_mode"] == "multisession")
-        by_ip = _switch(rows, _("Allow connections by IP address"), rdp["allow_ip_logon"])
+        enabled = _switch(rows, _("Incoming Remote Desktop (RDP)"),
+                          (rdp["enabled"] or self.rdp_installed) and not self.remove_rdp,
+                          _("When off, this PC accepts no Remote Desktop connections. The Windows apps of the VM work without it."))
+        warning = label(RDP_OFF_WARNING, "error")
+        self.content.append(warning)
+        if not self.rdp_installed:
+            package = Adw.ActionRow(title=_("Package omarchy-enterprise-rdp (.pkg.tar.zst)"), use_markup=False)
+            in_repository = _("From the configured repositories, or choose the file of the release")
+
+            def show_package():
+                package.set_subtitle(os.path.basename(self.rdp_package) if self.rdp_package else in_repository)
+
+            def chosen(path):
+                self.rdp_package = path or self.rdp_package
+                show_package()
+            show_package()
+            package.add_suffix(button(_("Choose…"), lambda: choose_rdp_package(self.center, chosen)))
+            rows.add(package)
+
+        if existing:
+            rows.add(Adw.ActionRow(title=_("Settings"), subtitle=_("This PC already has Remote Desktop settings: they are kept. "
+                                                                   "Change them on the Remote Desktop page.")))
+        else:
+            groups = _text(rows, _("Allowed AD groups (comma-separated, e.g. domain users@example.com)"),
+                           ", ".join(rdp["allowed_groups"]))
+            multi = _switch(rows, _("A separate desktop for each user (multisession)"),
+                            rdp["session_mode"] == "multisession")
+            by_ip = _switch(rows, _("Allow connections by IP address"), rdp["allow_ip_logon"])
+
+        def show_warning(*_args):
+            warning.set_visible(self.rdp_installed and not enabled.get_active())
+        enabled.connect("notify::active", show_warning)
+        show_warning()
 
         def read():
-            rdp.update(enabled=enabled.get_active(), allowed_groups=_items(groups.get_text()),
-                       session_mode="multisession" if multi.get_active() else "workstation",
-                       allow_ip_logon=by_ip.get_active())
+            active = enabled.get_active()
+            self.remove_rdp = self.rdp_installed and not active
+            if existing:
+                rdp.update(existing, enabled=active)
+            else:
+                rdp.update(enabled=active, allowed_groups=_items(groups.get_text()),
+                           session_mode="multisession" if multi.get_active() else "workstation",
+                           allow_ip_logon=by_ip.get_active())
         self.read = read
+
+    @staticmethod
+    def _rdp_settings():
+        """The settings already on this PC, which the wizard never changes."""
+        try:
+            return es.rdp_parse(Path(es.RDP_CONFIG).read_text(encoding="utf-8"))
+        except (OSError, ValueError, es.Invalid):
+            return None
 
     def step_ssh(self):
         ssh = self.profile["ssh"]
@@ -205,7 +251,8 @@ class Wizard:
             (_("Computer name"), getattr(self, "computer", "")),
             (_("Administrators"), ", ".join(profile["access"]["admin_groups"])),
             (_("Login screen"), on if profile["login_screen"]["enabled"] else off),
-            (_("Remote Desktop"), (on + ": " + ", ".join(profile["rdp"]["allowed_groups"])) if profile["rdp"]["enabled"] else off),
+            (_("Incoming Remote Desktop (RDP)"), (on + ": " + ", ".join(profile["rdp"]["allowed_groups"]))
+             if profile["rdp"]["enabled"] else off + (". " + RDP_OFF_WARNING if self.remove_rdp else "")),
             (_("SSH for domain accounts"), (on + ": " + ", ".join(profile["ssh"]["groups"])) if profile["ssh"]["enabled"] else off),
             (_("Proxy server"), f"{profile['proxy']['host']}:{profile['proxy']['port']}" if profile["proxy"]["enabled"] else off),
         )
@@ -230,6 +277,10 @@ class Wizard:
             password.set_text("")
             if name:
                 args += ["--account", name]
+            if self.remove_rdp:
+                args.append("--remove-rdp")
+            elif profile["rdp"]["enabled"] and self.rdp_package:
+                args += ["--rdp-package", self.rdp_package]
 
             def operation(_token):
                 return run_admin(args, stdin_text=(secret + "\n") if name else None, timeout=1800)

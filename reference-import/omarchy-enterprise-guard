@@ -6,6 +6,7 @@ set -euo pipefail
 umask 077
 
 BASE="/var/lib/omarchy-enterprise/backups"
+PACMAN_DB="/var/lib/pacman/local"
 
 FILES=(
     /etc/sssd/sssd.conf
@@ -68,6 +69,52 @@ fi
 
 install -d -o root -g root -m 700 "$BASE"
 
+# "digest mode:uid:gid" of every file, as recorded by pacman for the installed omarchy-enterprise package
+declare -A PACKAGED=()
+
+load_packaged() {
+    local records=("$PACMAN_DB"/omarchy-enterprise-[0-9]*/mtree) path digest owner
+
+    [[ ${#records[@]} -eq 1 && -f "${records[0]}" ]] || return 0
+    while read -r path digest owner; do
+        PACKAGED["$path"]="$digest $owner"
+    done < <(gzip -dc -- "${records[0]}" | awk '
+        function take(values, first,    i, at) {
+            for (i = first; i <= NF; i++)
+                if (at = index($i, "=")) values[substr($i, 1, at - 1)] = substr($i, at + 1)
+        }
+        $1 == "/set" { take(common, 2); next }
+        $1 == "/unset" { for (i = 2; i <= NF; i++) delete common[$i]; next }
+        /^\.\// {
+            split("", own)
+            for (key in common) own[key] = common[key]
+            take(own, 2)
+            if (own["type"] == "file" && own["sha256digest"] != "")
+                print substr($1, 2), own["sha256digest"], own["mode"] ":" own["uid"] ":" own["gid"]
+        }')
+}
+
+# True only for a file that is exactly as the installed package delivered it
+from_package() {
+    local file=$1 digest
+
+    [[ -n "${PACKAGED[$file]:-}" && -f "$file" && ! -L "$file" ]] || return 1
+    digest=$(sha256sum < "$file") || return 1
+    [[ "${digest%% *} $(stat -c '%a:%u:%g' "$file")" == "${PACKAGED[$file]}" ]]
+}
+
+# A new baseline: the current one, with only the given files replaced. The previous one is kept.
+record_packaged() {
+    local dest file
+
+    dest=$(mktemp -d "$BASE/backup-$(date +%Y%m%d-%H%M%S)-XXXXXX")
+    cp -a -- "$BASE/latest/." "$dest/"
+    for file in "$@"; do
+        cp -a --parents -- "$file" "$dest"
+    done
+    ln -sfn "$(basename "$dest")" "$BASE/latest"
+}
+
 echo "========================================"
 echo "      OMARCHY ENTERPRISE GUARD"
 echo "              v0.1.0"
@@ -108,6 +155,8 @@ case "${1:-check}" in
         OK=0
         CHANGED=0
         SKIPPED=0
+        UPDATED=()
+        load_packaged
 
         for FILE in "${FILES[@]}"; do
             SAVED="$BASE/latest$FILE"
@@ -123,14 +172,22 @@ case "${1:-check}" in
 
                 echo "[OK] $FILE"
                 ((OK+=1))
+            elif from_package "$FILE"; then
+                echo "[PACKAGE] $FILE"
+                UPDATED+=("$FILE")
             else
                 echo "[CHANGED] $FILE"
                 ((CHANGED+=1))
             fi
         done
 
+        if (( ${#UPDATED[@]} )); then
+            record_packaged "${UPDATED[@]}"
+        fi
+
         echo
         echo "Unchanged: $OK"
+        echo "Package:   ${#UPDATED[@]} (updated by omarchy-enterprise, baseline refreshed)"
         echo "Changed:   $CHANGED"
         echo "Skipped:   $SKIPPED"
 

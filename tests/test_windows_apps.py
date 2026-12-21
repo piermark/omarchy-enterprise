@@ -174,6 +174,10 @@ class SharedConnectionTests(unittest.TestCase):
                 fake.mkdir()
                 (fake / "xfreerdp3").write_text("#!/bin/sh\nexit 0\n")
                 (fake / "xfreerdp3").chmod(0o755)
+                # Never the real units: with the VM of this PC suspended, the launcher would try to resume it
+                (fake / "systemctl").write_text(
+                    '#!/bin/sh\n[ "$*" = "is-active --quiet omarchy-enterprise-windows-start.service" ]\n')
+                (fake / "systemctl").chmod(0o755)
                 env = {"PATH": f"{fake}:/usr/bin", "HOME": runtime, "USER": "u", "XDG_RUNTIME_DIR": runtime, "DISPLAY": ":99"}
                 # A connection opened by a search is the shared connection too
                 text = launcher.read_text()

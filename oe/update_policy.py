@@ -3,9 +3,9 @@
 
 Off by default. Never auto-reboots and never upgrades only part of the system: either
 the whole update is installed (after a snapper snapshot), the kernel included, or, when
-one of CRITICAL_PACKAGES is waiting (the libraries the Remote Desktop engine is tied to,
-samba, sssd, krb5, Omarchy itself), nothing is installed and the users are told, unless
-an administrator explicitly allowed it. After a kernel update the users are asked to
+one of CRITICAL_PACKAGES is waiting (samba, sssd, krb5, Omarchy itself and, only when
+omarchy-enterprise-rdp is installed, the libraries its engine is tied to), nothing is
+installed and the users are told, unless an administrator explicitly allowed it. After a kernel update the users are asked to
 restart. Nothing is installed while a Remote Desktop session is open, the computer does not
 shut down while pacman installs, and a failure is told to the users with the snapshot to go
 back to. When nothing is installed the package databases are put back as they were:
@@ -37,7 +37,9 @@ SYSTEM_SERVICE = "/etc/systemd/system/omarchy-enterprise-updates.service"
 SYSTEM_TIMER = "/etc/systemd/system/omarchy-enterprise-updates.timer"
 SYSTEM_TIMER_WANT = "/etc/systemd/system/timers.target.wants/omarchy-enterprise-updates.timer"
 
+RDP_PACKAGE = "omarchy-enterprise-rdp"
 # The Remote Desktop engine works with specific versions of these: after an update it must be checked by hand.
+# They hold the updates back only when RDP_PACKAGE is installed.
 RDP_ENGINE_PACKAGES = ("hyprland", "aquamarine", "hyprutils")
 DOMAIN_PACKAGES = ("samba", "sssd", "krb5")
 # Their updates come with migrations that only `omarchy update` runs.
@@ -154,9 +156,15 @@ def validate(document: dict) -> dict:
     }
 
 
-def holding_packages(doc: dict) -> list[str]:
+def rdp_installed(root: Path = Path("/")) -> bool:
+    """Whether incoming Remote Desktop is installed, from pacman's local database (folders "name-version-release")."""
+    return any(entry.rsplit("-", 2)[0] == RDP_PACKAGE for entry in _installed(root))
+
+
+def holding_packages(doc: dict, root: Path = Path("/")) -> list[str]:
     """Packages that hold the whole update back when a new version of one of them is waiting."""
-    pkgs = [] if doc.get("allow_domain_critical", False) else list(CRITICAL_PACKAGES)
+    pkgs = [] if doc.get("allow_domain_critical", False) else [
+        pkg for pkg in CRITICAL_PACKAGES if pkg not in RDP_ENGINE_PACKAGES or rdp_installed(root)]
     return pkgs + [pkg for pkg in doc.get("extra_excluded", []) if pkg not in pkgs]
 
 
@@ -224,8 +232,11 @@ def held_versions(root: Path = Path("/"), *, run=subprocess.run) -> dict:
     held = state.get("held_versions")
     if state.get("status") != "held_critical" or not isinstance(held, dict) or not held:
         return {}
+    if not rdp_installed(root):  # removed since then: these no longer hold anything back
+        extra = read_config(root)["extra_excluded"]
+        held = {name: version for name, version in held.items() if name not in RDP_ENGINE_PACKAGES or name in extra}
     pacman = shutil.which("pacman")
-    if not pacman:
+    if not pacman or not held:
         return held
     try:
         proc = run([pacman, "-Q", "--", *held], capture_output=True, text=True, timeout=30, check=False)
@@ -440,16 +451,19 @@ def _record_state(root: Path, payload: dict) -> None:
     _write_text(_path(root, STATE), json.dumps(payload, indent=2, sort_keys=True) + "\n", 0o644)
 
 
-def send_notice(kind: str, packages=(), *, run=subprocess.run) -> bool:
+def send_notice(kind: str, packages=(), *, root: Path = Path("/"), run=subprocess.run) -> bool:
     """Runs as the signed-in user, so that the text is in the language of that user."""
     from .control_center.localization import _
     if kind == "kernel":
         text = _("Restart to use the new kernel")
     elif kind == "failed":
         text = failure_text(*packages[:2])
-    else:
+    elif rdp_installed(root):
         text = _("Updates not installed: {packages} must be updated by hand by an administrator (omarchy update), who "
                  "then checks Remote Desktop.").format(packages=", ".join(packages))
+    else:
+        text = _("Updates not installed: {packages} must be updated by hand by an administrator (omarchy update).").format(
+            packages=", ".join(packages))
     notifier = shutil.which("notify-send")
     if not notifier:
         return False
@@ -615,9 +629,10 @@ def _run_policy(*, root: Path, run, now_dt: datetime | None, ignore_window: bool
     count = sum(not line.rstrip().endswith("[ignored]") for line in lines)
     if not count:
         return finish("up_to_date")
-    held = sorted(set(waiting).intersection(holding_packages(cfg)))
+    held = sorted(set(waiting).intersection(holding_packages(cfg, root)))
     if held:
-        LOGGER.warning("updates not installed: %s must be updated by hand, then check Remote Desktop", ", ".join(held))
+        LOGGER.warning("updates not installed: %s must be updated by hand%s", ", ".join(held),
+                       ", then check Remote Desktop" if rdp_installed(root) else "")
         return stop("held_critical", pending_count=count, held=held,
                     held_versions={name: waiting[name] for name in held})
 

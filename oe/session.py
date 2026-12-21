@@ -2,10 +2,11 @@
 """Propagate shared per-user Kerberos collections without exposing credentials."""
 
 import os
+import shutil
 import subprocess
 from urllib.parse import urlsplit
 
-from . import ad_diagnostics, policy
+from . import ad_diagnostics, kerberos_ticket, policy
 
 
 def shared_collection(name, uid):
@@ -34,11 +35,12 @@ def smb_status(uri):
     if (not policy.HOST.fullmatch(parsed.netloc) or not policy.SHARE.fullmatch(share)
             or uri != f"smb://{parsed.netloc}/{share}"):
         raise ValueError("Specify smb:// followed by a fully qualified host and one share name")
-    cache = ad_diagnostics.report()["Kerberos session cache"]
-    if cache != "PASS":
-        return cache
+    ticket = kerberos_ticket.environment()
+    if ticket is None:
+        return "NO_VALID_CACHE" if shutil.which("klist") else "UNAVAILABLE"
+    # Not --no-pass: for smbclient it is a password given by hand (an empty one), and the ticket is ignored
     status, _ = ad_diagnostics.execute("smbclient", f"//{parsed.netloc}/{share}",
-                                       "--use-kerberos=required", "--no-pass", "-c", "quit")
+                                       "--use-kerberos=required", "-c", "quit", ticket=ticket)
     return status
 
 

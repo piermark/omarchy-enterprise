@@ -98,7 +98,9 @@ la postazione Linux resta disattivato (OFF).
 Enterprise Guard confronta la baseline della configurazione gestita. Esamina
 l'[hook Pacman di esempio](../../templates/90-omarchy-enterprise-guard.hook.example)
 e il suo ambito gestito prima di adottarlo. Preserva la baseline corrente ed esamina le
-divergenze prima di aggiornarla. Mantieni un accesso amministratore locale indipendente
+divergenze prima di aggiornarla. I file consegnati da un aggiornamento di `omarchy-enterprise` vengono
+confrontati con il registro di pacman e aggiornano la baseline da soli (`[PACKAGE]`); ogni altra modifica viene
+segnalata. Mantieni un accesso amministratore locale indipendente
 e segui la [guida su filesystem e backup](installation.md#filesystem-e-ripristino).
 Dopo un'interruzione, ispeziona il journal del flusso interessato ed esamina il relativo
 piano di ripristino prima di emettere una nuova approvazione. Vedi

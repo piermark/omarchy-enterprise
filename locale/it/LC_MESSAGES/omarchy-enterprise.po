@@ -4501,9 +4501,6 @@ msgstr "Questo PC è configurato"
 msgid "This PC must be in a domain."
 msgstr "Questo PC deve essere in un dominio."
 
-msgid "Turn on Remote Desktop"
-msgstr "Attiva Desktop remoto"
-
 msgid "Turn on SSH for domain accounts"
 msgstr "Attiva SSH per gli account di dominio"
 
@@ -5807,8 +5804,8 @@ msgstr "Monta ora le unità idonee"
 msgid "Update policy"
 msgstr "Policy aggiornamenti"
 
-msgid "Off by default. Schedules update checks or unattended apply inside a maintenance window, takes a snapper snapshot before applying, and never auto-reboots. The whole system is updated, the kernel included, or nothing: when hyprland, aquamarine, hyprutils, samba, sssd, krb5 or omarchy are waiting, users are only told. Nothing is installed while a Remote Desktop session is open."
-msgstr "Spento per impostazione predefinita. Pianifica il controllo o l'applicazione degli aggiornamenti in una finestra di manutenzione, crea uno snapshot snapper prima di applicare e non riavvia mai in automatico. Si aggiorna tutto il sistema, kernel compreso, o niente: se sono in attesa hyprland, aquamarine, hyprutils, samba, sssd, krb5 o omarchy, gli utenti vengono solo avvisati. Non si installa niente finché è aperta una sessione di Desktop remoto."
+msgid "Off by default. Schedules update checks or unattended apply inside a maintenance window, takes a snapper snapshot before applying, and never auto-reboots. The whole system is updated, the kernel included, or nothing: when a critical package is waiting, users are only told. Nothing is installed while a Remote Desktop session is open."
+msgstr "Spento per impostazione predefinita. Pianifica il controllo o l'applicazione degli aggiornamenti in una finestra di manutenzione, crea uno snapshot snapper prima di applicare e non riavvia mai in automatico. Si aggiorna tutto il sistema, kernel compreso, o niente: se è in attesa un pacchetto critico, gli utenti vengono solo avvisati. Non si installa niente finché è aperta una sessione di Desktop remoto."
 
 msgid "Active ({mode}, {start}–{end})"
 msgstr "Attivo ({mode}, {start}–{end})"
@@ -5837,8 +5834,8 @@ msgstr "Crea snapshot snapper prima di applicare gli aggiornamenti"
 msgid "Install updates even with critical packages among them"
 msgstr "Installa gli aggiornamenti anche se includono pacchetti critici"
 
-msgid "Off by default: with hyprland, aquamarine, hyprutils, samba, sssd, krb5 or omarchy waiting, nothing is installed."
-msgstr "Spento di default: se sono in attesa hyprland, aquamarine, hyprutils, samba, sssd, krb5 o omarchy, non viene installato niente."
+msgid "Off by default: with one of these waiting, nothing is installed: {packages}"
+msgstr "Spento di default: se è in attesa uno di questi, non viene installato niente: {packages}"
 
 msgid "Other packages that hold the updates back (comma-separated)"
 msgstr "Altri pacchetti che bloccano gli aggiornamenti (separati da virgola)"
@@ -5896,3 +5893,54 @@ msgstr "Aggiornamenti rimandati: era aperta una sessione di Desktop remoto"
 
 msgid "Idle lock not available: {programs} not installed"
 msgstr "Blocco per inattività non disponibile: {programs} non installati"
+
+msgid "Remote Desktop connections to this computer will stop working: nobody will be able to reach it with mstsc. The Windows apps of the VM keep working."
+msgstr "Le connessioni Desktop remoto verso questo PC smetteranno di funzionare: nessuno potrà più raggiungerlo con mstsc. Le app Windows della VM continuano a funzionare."
+
+msgid "Package omarchy-enterprise-rdp (.pkg.tar.zst)"
+msgstr "Pacchetto omarchy-enterprise-rdp (.pkg.tar.zst)"
+
+msgid "Remote Desktop package"
+msgstr "Pacchetto del Desktop remoto"
+
+msgid "Incoming Remote Desktop (RDP)"
+msgstr "Desktop remoto in entrata (RDP)"
+
+msgid "On: this computer accepts connections from Windows Remote Desktop (mstsc)"
+msgstr "Attivo: questo PC accetta connessioni dal Desktop remoto di Windows (mstsc)"
+
+msgid "Off: the package omarchy-enterprise-rdp is not installed. The Windows apps of the VM work without it."
+msgstr "Spento: il pacchetto omarchy-enterprise-rdp non è installato. Le app Windows della VM funzionano anche senza."
+
+msgid "When off, this PC accepts no Remote Desktop connections. The Windows apps of the VM work without it."
+msgstr "Se spento, questo PC non accetta connessioni Desktop remoto. Le app Windows della VM funzionano anche senza."
+
+msgid "Turn on incoming Remote Desktop?"
+msgstr "Attivare il Desktop remoto in entrata?"
+
+msgid "Installs omarchy-enterprise-rdp. Settings of a previous installation are kept. From then on hyprland, aquamarine and hyprutils hold scheduled updates back."
+msgstr "Installa omarchy-enterprise-rdp. Le impostazioni di un'installazione precedente restano. Da quel momento hyprland, aquamarine e hyprutils bloccano gli aggiornamenti pianificati."
+
+msgid "Turn off incoming Remote Desktop?"
+msgstr "Disattivare il Desktop remoto in entrata?"
+
+msgid "The package omarchy-enterprise-rdp is removed; its settings are kept for when it is turned on again. Updates of hyprland, aquamarine and hyprutils are no longer held back."
+msgstr "Il pacchetto omarchy-enterprise-rdp viene rimosso; le impostazioni restano per quando lo riattiverai. Gli aggiornamenti di hyprland, aquamarine e hyprutils non vengono più bloccati."
+
+msgid "{packages}. Update this computer by hand (omarchy update)."
+msgstr "{packages}. Aggiorna questo computer a mano (omarchy update)."
+
+msgid "Updates not installed: {packages} must be updated by hand by an administrator (omarchy update)."
+msgstr "Aggiornamenti non installati: {packages} va aggiornato a mano da un amministratore (omarchy update)."
+
+msgid "From the configured repositories, or choose the file of the release"
+msgstr "Dai repository configurati, oppure scegli il file della release"
+
+msgid "Choose…"
+msgstr "Scegli…"
+
+msgid "Settings"
+msgstr "Impostazioni"
+
+msgid "This PC already has Remote Desktop settings: they are kept. Change them on the Remote Desktop page."
+msgstr "Questo PC ha già impostazioni del Desktop remoto: restano come sono. Si cambiano nella pagina Desktop remoto."

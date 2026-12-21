@@ -98,9 +98,10 @@ address book import.
   systemd user service, without modifying PAM).
 - **Updates & Recovery**: includes **Update policy** (scheduled notify-only or apply window with `snapper`
   pre-update snapshot and no auto-reboot; the whole system is updated, the kernel included, and after a kernel
-  update users see *Restart to use the new kernel*). When `hyprland`, `aquamarine`, `hyprutils`, `samba`, `sssd`,
-  `krb5`, `omarchy` or `omarchy-settings` are waiting, nothing is installed and users are told: update by hand with `omarchy update`, then check
-  Remote Desktop (`oe-rdp-compat check` and a real connection).
+  update users see *Restart to use the new kernel*). When `samba`, `sssd`, `krb5`, `omarchy` or `omarchy-settings` are waiting, nothing is installed and users are
+  told: update by hand with `omarchy update`. With *Incoming Remote Desktop (RDP)* on, `hyprland`, `aquamarine` and
+  `hyprutils` hold the updates back too: after updating by hand check Remote Desktop (`oe-rdp-compat check` and a
+  real connection).
   Nothing is installed while a Remote Desktop session is open, a disconnected one included: the next hourly run in
   the window tries again. After more than 7 days of this the page shows a warning; nothing is closed or installed by
   force. While packages are being installed the computer refuses to shut down, restart or suspend; if this

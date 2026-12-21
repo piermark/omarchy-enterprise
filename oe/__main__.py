@@ -321,6 +321,8 @@ def parser():
     ndrives_sub.add_parser("disable", help="disable network drives at login")
     ndrives_mount = ndrives_sub.add_parser("mount", help="mount eligible drives for the current user (non-blocking)")
     ndrives_mount.add_argument("--force", action="store_true", help="mount even if login auto-mount is off")
+    ticket = commands.add_parser("kerberos-ticket", help="tell the user's services where the sign-in ticket is")
+    ticket.add_argument("action", choices=("publish",))
     upol = commands.add_parser("update-policy", help="opt-in scheduled update policy (no auto-reboot)")
     upol_sub = upol.add_subparsers(dest="upol_action", required=True)
     upol_sub.add_parser("status", help="show update policy configuration and last run state")
@@ -330,7 +332,7 @@ def parser():
     upol_apply.add_argument("--window-end", default="05:00")
     upol_apply.add_argument("--days", default="mon,tue,wed,thu,fri,sat,sun")
     upol_apply.add_argument("--no-snapshot", action="store_true", help="do not require snapper snapshot before apply")
-    upol_apply.add_argument("--allow-domain-critical", action="store_true", help="install updates even when hyprland, aquamarine, hyprutils, samba, sssd, krb5, omarchy or omarchy-settings are among them")
+    upol_apply.add_argument("--allow-domain-critical", action="store_true", help="install updates even when samba, sssd, krb5, omarchy, omarchy-settings or, with omarchy-enterprise-rdp installed, hyprland, aquamarine or hyprutils are among them")
     upol_apply.add_argument("--extra-excluded", default="", help="comma-separated packages that also hold the updates back")
     upol_sub.add_parser("disable", help="disable update policy and remove timer")
     upol_run = upol_sub.add_parser("run", help="run update policy once (never reboots)")
@@ -916,6 +918,12 @@ def main():
         except (network_drives.Invalid, OSError) as error:
             print(f"omarchy-enterprise network-drives: {error}", file=sys.stderr)
             return 1
+        return 0
+    if args.command == "kerberos-ticket":
+        from . import kerberos_ticket
+        env = kerberos_ticket.environment()
+        if env is not None and kerberos_ticket.publish(env):
+            print("The Kerberos ticket was made known to the user's services.")
         return 0
     if args.command == "update-policy":
         from . import update_policy
