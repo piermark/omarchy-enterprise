@@ -121,5 +121,53 @@ class ServicesApply(unittest.TestCase):
         self.assertEqual(result["document"]["allowed_groups"], ["g"])
 
 
+    def test_write_creates_private_backups_and_ldap_removes_secret_backups(self):
+        # M4: backups created with target mode (0600) via O_EXCL; secret LDAP backups removed after success
+        host = FakeHost(self.root)
+        conf = host.path(es.SSSD_LDAP_SNIPPET)
+        conf.parent.mkdir(parents=True, exist_ok=True)
+        conf.write_text("ldap_default_authtok = old-secret\n", encoding="utf-8")
+        conf.chmod(0o600)
+
+        b1 = sa._write(host, es.SSSD_LDAP_SNIPPET, "mid-secret\n", 0o600)
+        b2 = sa._write(host, es.SSSD_LDAP_SNIPPET, "mid-secret-2\n", 0o600)
+        self.assertIsNotNone(b1)
+        self.assertIsNotNone(b2)
+        self.assertNotEqual(b1, b2)
+        self.assertEqual(b1.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(b2.stat().st_mode & 0o777, 0o600)
+        b1.unlink()
+        b2.unlink()
+
+        doc = {"servers": ["ldaps://ldap.example.com"], "search_base": "dc=example,dc=com",
+               "bind_dn": "cn=bind,dc=example,dc=com", "use_for_login": True, "ca_certificate": "",
+               "allowed_groups": ["users"]}
+        sa.apply_ldap(host, doc, "new-secret")
+        self.assertEqual(list(conf.parent.glob("*.bak-*")), [])
+
+        sa.apply_ldap(host, dict(doc, use_for_login=False), "")
+        self.assertFalse(conf.exists())
+        self.assertEqual(list(conf.parent.glob("*.bak-*")), [])
+
+    def test_cups_backend_unlinks_temp_file_on_io_error(self):
+        # L9: cups/oe-smb must never leak root-owned temp spool files on OSError
+        import importlib.machinery, importlib.util, io
+        from unittest import mock
+        backend_path = Path(__file__).resolve().parent.parent / "cups/oe-smb"
+        loader = importlib.machinery.SourceFileLoader("oe_smb_test", str(backend_path))
+        spec = importlib.util.spec_from_loader(loader.name, loader)
+        mod = importlib.util.module_from_spec(spec)
+        loader.exec_module(mod)
+
+        tmp_dir = Path(tempfile.mkdtemp())
+        class BrokenStream(io.RawIOBase):
+            def read(self, n=-1):
+                raise OSError("disk read failed")
+        fake_user = type("U", (), {"pw_name": "alice", "pw_gid": 1000, "pw_dir": str(tmp_dir)})()
+        with mock.patch.object(mod.sys, "argv", ["oe-smb", "1", "alice", "t", "1", ""]),              mock.patch.object(mod.sys, "stdin", type("S", (), {"buffer": BrokenStream()})()),              mock.patch.dict(mod.os.environ, {"DEVICE_URI": "oe-smb://srv/prt", "AUTH_UID": "1000"}, clear=False),              mock.patch.object(mod.pwd, "getpwuid", return_value=fake_user),              mock.patch.object(mod, "ticket_cache", return_value="/tmp/krb5cc_1000"),              mock.patch.object(mod.tempfile, "gettempdir", return_value=str(tmp_dir)):
+            rc = mod.main()
+        self.assertEqual(rc, mod.FAILED)
+        self.assertEqual(list(tmp_dir.glob("oe-smb-*")), [])
+
 if __name__ == "__main__":
     unittest.main()

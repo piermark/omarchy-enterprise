@@ -12,6 +12,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -22,7 +23,7 @@ from . import remote_shell
 from . import vmware_clients
 from . import workstation_setup as ws
 
-RDP_BINARY = os.environ.get("OE_RDP_BINARY", "/usr/lib/oe-rdp/hypr-rdp")
+RDP_BINARY = "/usr/lib/oe-rdp/hypr-rdp"
 MAX_INPUT = 64 * 1024
 
 
@@ -45,17 +46,36 @@ def _write(host, absolute, content, mode):
     target.parent.mkdir(parents=True, exist_ok=True)
     backup = None
     if target.exists():
-        backup = target.with_name(f"{target.name}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
-        backup.write_bytes(target.read_bytes())
-        os.chmod(backup, mode)
-    temporary = target.with_name(f".{target.name}.new")
-    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, mode)
-    with os.fdopen(fd, "w", encoding="utf-8") as stream:
-        stream.write(content)
-        stream.flush()
-        os.fsync(stream.fileno())
-    os.chmod(temporary, mode)
-    os.replace(temporary, target)
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        raw = target.read_bytes()
+        for seq in range(100):
+            suffix = stamp if seq == 0 else f"{stamp}-{seq}"
+            candidate = target.with_name(f"{target.name}.bak-{suffix}")
+            try:
+                bfd = os.open(candidate, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode)
+                break
+            except FileExistsError:
+                continue
+        else:
+            raise OSError(f"cannot create unique backup for {target}")
+        with os.fdopen(bfd, "wb") as bstream:
+            os.fchmod(bstream.fileno(), mode)
+            bstream.write(raw)
+            bstream.flush()
+            os.fsync(bstream.fileno())
+        backup = candidate
+    tfd, temp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".new", dir=str(target.parent))
+    temporary = Path(temp_name)
+    try:
+        with os.fdopen(tfd, "w", encoding="utf-8") as stream:
+            os.fchmod(stream.fileno(), mode)
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
     return backup
 
 
@@ -130,6 +150,8 @@ def apply_ldap(host, document, bind_password):
                 _restore(host, es.SSSD_LDAP_SNIPPET, backup)
                 host.run("systemctl", "restart", "sssd")
                 raise RuntimeError("sssd did not restart without the LDAP domain; previous file restored")
+            if backup is not None:
+                backup.unlink(missing_ok=True)
             return [f"removed {es.SSSD_LDAP_SNIPPET}", "systemctl restart sssd"]
         return ["LDAP logins not requested: SSSD unchanged"]
     if bind_password and ("\n" in bind_password or "\r" in bind_password):
@@ -145,6 +167,8 @@ def apply_ldap(host, document, bind_password):
         host.run("systemctl", "restart", "sssd")
         reason = check.stdout.strip() or check.stderr.strip() if not _ok(check) else restart.stderr.strip()
         raise RuntimeError(f"SSSD rejected the LDAP domain; previous configuration restored: {reason}")
+    if backup is not None:
+        backup.unlink(missing_ok=True)
     return [f"wrote {es.SSSD_LDAP_SNIPPET} (0600)", "sssctl config-check: ok", "systemctl restart sssd"]
 
 

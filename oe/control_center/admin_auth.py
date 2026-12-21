@@ -157,9 +157,9 @@ def _start(argv, stdin_text, as_user):
     # Held until the agent is registered for its pid; stdin is not a terminal, so systemctl starts no agent of its own.
     hold_r, hold_w = os.pipe()
     try:
-        process = subprocess.Popen(["/bin/sh", "-c", 'read _ <&3; exec 3<&-; exec "$@"', "sh", *argv],
+        process = subprocess.Popen(["/bin/sh", "-c", f'read _ <&{hold_r}; exec {hold_r}<&-; exec "$@"', "sh", *argv],
                                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                   pass_fds=(hold_r,), preexec_fn=lambda: os.dup2(hold_r, 3))
+                                   pass_fds=(hold_r,))
     finally:
         os.close(hold_r)
     try:
