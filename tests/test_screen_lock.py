@@ -2,6 +2,7 @@
 """Unit tests for oe.screen_lock and ScreenLock Group Policy integration."""
 
 from pathlib import Path
+from subprocess import CompletedProcess
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -13,6 +14,11 @@ class ScreenLockTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
+        self.programs = {"hypridle", "hyprlock"}
+        which = patch("oe.screen_lock.shutil.which",
+                      side_effect=lambda name: f"/usr/bin/{name}" if name in self.programs else None)
+        which.start()
+        self.addCleanup(which.stop)
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -60,6 +66,7 @@ class ScreenLockTests(unittest.TestCase):
         screen_lock.apply({"enabled": True, "idle_timeout_minutes": 5}, root=self.root)
         calls = []
         rdp_envs = [
+            {"OE_RDP_REMOTE_SESSION": "1"},
             {"OE_RDP_SESSION": "1"},
             {"OE_RDP_SESSION_ID": "abc"},
             {"XDG_SESSION_CLASS": "rdp"},
@@ -77,6 +84,66 @@ class ScreenLockTests(unittest.TestCase):
             screen_lock.run_idle(root=self.root, env={"WAYLAND_DISPLAY": "wayland-1"}, run=lambda c: calls.append(c) or 0)
             self.assertEqual(len(calls), 1)
             self.assertIn(str(self.root / screen_lock.HYPRIDLE_CONF.lstrip("/")), calls[0])
+
+    def test_missing_programs_are_reported_never_active(self):
+        for programs, missing in (({"hyprlock"}, ["hypridle"]), ({"hypridle"}, ["hyprlock"]), (set(), ["hypridle", "hyprlock"])):
+            self.programs = {"hypridle", "hyprlock"}
+            screen_lock.apply({"enabled": True}, root=self.root)
+            self.programs = programs  # removed after the policy was applied
+            st = screen_lock.status(self.root)
+            self.assertEqual((st["available"], st["active"], st["missing"]), (False, False, missing))
+            with self.assertLogs("oe.screen_lock", "WARNING"):
+                self.assertEqual(screen_lock.run_idle(root=self.root, env={}, run=self.fail), 0)
+            lines = screen_lock.apply({"enabled": True, "banner_enabled": True, "banner_text": "Notice"}, root=self.root)
+            self.assertIn("not available", lines[0])
+            st = screen_lock.status(self.root)
+            self.assertEqual((st["enabled"], st["service_enabled"], st["banner_present"]), (False, False, True))
+
+    def test_hyprland_of_the_screen_is_chosen_not_the_remote_one(self):
+        runtime, proc = self.root / "run", self.root / "proc"
+        cgroups = {"11": "0::/user.slice/user-1000.slice/user@1000.service/session.slice/wayland-wm@hyprland.service",
+                   "22": "0::/user.slice/user-1000.slice/session-7.scope"}
+        for pid, display in (("11", "wayland-1"), ("22", "wayland-2"), ("33", "wayland-3")):
+            folder = runtime / "hypr" / f"sig{pid}"
+            folder.mkdir(parents=True)
+            (folder / "hyprland.lock").write_text(f"{pid}\n{display}\n")
+            if pid in cgroups:
+                (proc / pid).mkdir(parents=True)
+                (proc / pid / "cgroup").write_text(cgroups[pid])
+
+        def service(name):
+            return lambda cmd, **_kwargs: CompletedProcess(cmd, 0, f"{name}\n", "")
+
+        env = {"XDG_RUNTIME_DIR": str(runtime), "WAYLAND_DISPLAY": "wayland-2"}
+        both = screen_lock.hyprland_instances(env, proc=proc, run=service("oe-rdp"))
+        self.assertEqual([(i["display"], i["remote"]) for i in both], [("wayland-1", False), ("wayland-2", True)])
+        tty = screen_lock.hyprland_instances(env, proc=proc, run=service("login"))
+        self.assertEqual([i["remote"] for i in tty], [False, False])
+
+        screen_lock.apply({"enabled": True}, root=self.root)
+        started = []
+
+        def start(cmd, env=None):
+            started.append((env["WAYLAND_DISPLAY"], env["HYPRLAND_INSTANCE_SIGNATURE"]))
+            return 0
+
+        screen_lock.run_idle(root=self.root, env=env, run=start, instances=both)
+        self.assertEqual(started, [("wayland-1", "sig11")])
+        screen_lock.run_idle(root=self.root, env=env, run=start, instances=both[1:])
+        self.assertEqual(len(started), 1)
+
+    def test_gpo_without_programs_reports_and_retries(self):
+        K = "Software\\Policies\\OmarchyEnterprise"
+        cfg = gp.settings(gp.merge([({"guid": "{SL}", "name": "SL", "link": "", "omarchy_settings": 1},
+                                     [(K + "\\ScreenLock", "Enabled", 1)])]), "example.com")
+        host = sa.Host(self.root)
+        self.programs = set()
+        lines, changed, errors = gp.apply(host, sa._write, sa._restore, sa._ok, cfg)
+        self.assertEqual((changed, errors), ([], []))
+        self.assertIn("not available", " ".join(lines))
+        self.programs = {"hypridle", "hyprlock"}
+        self.assertIn("screen_lock", gp.apply(host, sa._write, sa._restore, sa._ok, cfg)[1])
+        self.assertTrue(screen_lock.status(self.root)["active"])
 
     def test_validation_rejects_bad_values(self):
         with self.assertRaises(screen_lock.Invalid):

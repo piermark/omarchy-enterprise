@@ -6,7 +6,7 @@ with offline tests or simulated environments. Version 1.2.4 was tested on
 **Omarchy 4.6** (Hyprland 0.57, aquamarine 0.16) on that workstation. This matrix
 separates what was exercised there from what still needs acceptance for the
 released 1.2.4 packages (`omarchy-enterprise 1.2.4-1`,
-`omarchy-enterprise-rdp 1.2.4-1`).
+`omarchy-enterprise-rdp 1.2.3-1`).
 
 | Status | Meaning |
 | --- | --- |

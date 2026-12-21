@@ -95,10 +95,19 @@ un file `.vcf` e apre l'importazione della rubrica di Thunderbird.
 - **Active Directory**: include **SSO Kerberos nei browser** (lista domini SPNEGO per Firefox/Chromium) e
   **Avviso scadenza password** (notifica periodica di scadenza AD e avvio `kpasswd` dal desktop).
 - **Accesso e SSH**: include **Blocco schermo e banner legale al login** (policy gestita `hypridle`/`hyprlock`
-  solo per sessioni locali, escluse le sessioni `oe-rdp`, più un banner legale opzionale sulla schermata di
+  solo per sessioni locali, escluse le sessioni `oe-rdp`; non disponibile finché mancano i due programmi, più un banner legale opzionale sulla schermata di
   accesso Enterprise).
 - **File Server**: include **Unità di rete al login** (montaggio SMB asincrono dopo il login per gruppo AD tramite
   servizio utente systemd, senza modificare PAM).
 - **Aggiornamenti e ripristino**: include **Policy aggiornamenti** (finestra pianificata in sola notifica o
-  applicazione con snapshot `snapper` prima di aggiornare, esclusione dei pacchetti critici di dominio e nessun
-  riavvio automatico).
+  applicazione con snapshot `snapper` prima di aggiornare e nessun riavvio automatico; si aggiorna tutto il sistema,
+  kernel compreso, e dopo un nuovo kernel compare *Riavvia per usare il nuovo kernel*). Se sono in attesa `hyprland`,
+  `aquamarine`, `hyprutils`, `samba`, `sssd`, `krb5`, `omarchy` o `omarchy-settings` non si installa niente e gli utenti vengono avvisati: aggiorna a
+  mano con `omarchy update`, poi verifica il Desktop remoto (`oe-rdp-compat check` e una connessione vera).
+  Non si installa niente finché è aperta una sessione di Desktop remoto, anche scollegata: ci riprova l'esecuzione
+  dell'ora successiva dentro la finestra. Se succede da più di 7 giorni la pagina mostra un avviso, senza chiudere o
+  installare niente forzatamente. Durante l'installazione dei pacchetti il computer rifiuta di spegnersi, riavviarsi o
+  sospendersi; se non si può garantire, o se un altro programma sta installando pacchetti, non si installa niente, gli
+  utenti vengono avvisati e ci riprova l'esecuzione successiva. Se
+  falliscono il controllo, lo snapshot o l'aggiornamento, gli utenti vengono avvisati e la pagina mostra il motivo e il
+  numero dello snapshot per tornare indietro (`omarchy snapshot restore`).

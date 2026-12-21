@@ -53,7 +53,7 @@ changes with administrator authorization, a backup of every file and a check bef
 | Package | Version | Contents |
 | --- | --- | --- |
 | `omarchy-enterprise` (any) | 1.2.4-1 | Control Center, command-line tools, Enterprise Guard, Active Directory tools, login screen, Windows VM launcher |
-| `omarchy-enterprise-rdp` (x86_64, optional) | 1.2.4-1 | Remote Desktop service, session agent, aquamarine update check |
+| `omarchy-enterprise-rdp` (x86_64, optional) | 1.2.3-1 | Remote Desktop service, session agent, aquamarine update check |
 
 Both packages are signed with the project key and served by a signed pacman repository.
 

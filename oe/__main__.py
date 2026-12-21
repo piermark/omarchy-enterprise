@@ -330,11 +330,14 @@ def parser():
     upol_apply.add_argument("--window-end", default="05:00")
     upol_apply.add_argument("--days", default="mon,tue,wed,thu,fri,sat,sun")
     upol_apply.add_argument("--no-snapshot", action="store_true", help="do not require snapper snapshot before apply")
-    upol_apply.add_argument("--allow-domain-critical", action="store_true", help="allow auto-applying samba/sssd/krb5/oe packages")
-    upol_apply.add_argument("--extra-excluded", default="", help="comma-separated extra excluded packages")
+    upol_apply.add_argument("--allow-domain-critical", action="store_true", help="install updates even when hyprland, aquamarine, hyprutils, samba, sssd, krb5, omarchy or omarchy-settings are among them")
+    upol_apply.add_argument("--extra-excluded", default="", help="comma-separated packages that also hold the updates back")
     upol_sub.add_parser("disable", help="disable update policy and remove timer")
     upol_run = upol_sub.add_parser("run", help="run update policy once (never reboots)")
     upol_run.add_argument("--ignore-window", action="store_true", help="run even outside schedule window")
+    upol_notice = upol_sub.add_parser("notice")  # run by the policy as each signed-in user
+    upol_notice.add_argument("kind", choices=("kernel", "held", "failed"))
+    upol_notice.add_argument("packages", nargs="*")
     receive = commands.add_parser("migrate-receive", help=argparse.SUPPRESS)  # run by the migration as the user
     receive.add_argument("what", choices=("files", "settings"))
     receive.add_argument("kind", nargs="?")
@@ -862,10 +865,7 @@ def main():
                     print(json.dumps(res, indent=2))
             elif args.pexp_action == "change":
                 if sys.stdin.isatty():
-                    kpasswd = shutil.which("kpasswd")
-                    if not kpasswd:
-                        raise password_expiry.Invalid("kpasswd is not installed")
-                    return subprocess.call([kpasswd])
+                    return subprocess.call(password_expiry.change_command())
                 password_expiry.launch_password_change()
         except (password_expiry.Invalid, OSError) as error:
             print(f"omarchy-enterprise password-expiry: {error}", file=sys.stderr)
@@ -924,10 +924,13 @@ def main():
                 print(json.dumps(update_policy.status(), indent=2))
             elif args.upol_action == "disable":
                 print("\n".join(update_policy.disable()))
+            elif args.upol_action == "notice":
+                return 0 if update_policy.send_notice(args.kind, args.packages) else 1
             elif args.upol_action == "run":
                 res = update_policy.run_policy(ignore_window=bool(args.ignore_window))
                 print(json.dumps(res, indent=2))
-                return 0 if res.get("status") in ("ok", "applied", "disabled", "outside_window") else 1
+                return 0 if res.get("status") in ("ok", "applied", "up_to_date", "held_critical", "disabled", "outside_window",
+                                                "rdp_session_open", "already_running", *update_policy.RETRIES) else 1
             else:
                 doc = {
                     "enabled": True,

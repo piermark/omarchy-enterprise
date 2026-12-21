@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Unit tests for oe.network_drives and NetworkDrives Group Policy integration."""
 
+import os
 from pathlib import Path
 from subprocess import CompletedProcess, TimeoutExpired
 import tempfile
@@ -78,6 +79,57 @@ class NetworkDrivesTests(unittest.TestCase):
         by_name = {r["name"]: r["status"] for r in res}
         self.assertEqual(by_name, {"Finance": "timeout", "Public": "mounted"})
         self.assertNotIn("IT", by_name)
+
+    def test_groups_with_spaces_and_any_case(self):
+        out = "Domain Users@example.com\0EXAMPLE\\IT Staff\0wheel\0"
+
+        def fake_run(cmd, **_kwargs):
+            self.assertEqual(cmd[1:], ["-Gnz"])
+            return CompletedProcess(cmd, 1, out, "id: cannot find name for group ID 5000")
+
+        groups = network_drives.current_user_groups(run=fake_run)
+        self.assertEqual(groups, {"domain users@example.com", "example\\it staff", "wheel"})
+        for wanted in ("domain users", "DOMAIN USERS@example.com", "EXAMPLE\\Domain Users", "It Staff"):
+            self.assertTrue(network_drives._group_matches([wanted], groups), wanted)
+        for wanted in ("users", "domain", "domain admins", "staff"):
+            self.assertFalse(network_drives._group_matches([wanted], groups), wanted)
+
+    def test_real_id_output_is_understood(self):
+        self.assertTrue(network_drives.current_user_groups())
+
+    def _mount(self, ticket, mounts=""):
+        network_drives.apply({"enabled": True, "drives": ["Public | smb://fs.example.com/public"]}, root=self.root)
+        calls = []
+
+        def fake_run(cmd, env=None, **_kwargs):
+            calls.append((cmd, (env or {}).get("KRB5CCNAME")))
+            return CompletedProcess(cmd, 0, mounts if cmd[1:] == ["mount", "-l"] else "", "")
+
+        with patch("oe.network_drives.shutil.which", side_effect=lambda name: f"/usr/bin/{name}"), \
+             patch("oe.network_drives.kerberos_ticket.environment", return_value=ticket), \
+             patch.dict(os.environ):
+            os.environ.pop("KRB5CCNAME", None)
+            return network_drives.mount_all(root=self.root, run=fake_run, user_groups=set()), calls
+
+    def test_sssd_ticket_reaches_gvfs(self):
+        cache = "FILE:/tmp/krb5cc_1000_AbC123"
+        restart = ["systemctl", "--user", "try-restart", "gvfs-daemon.service"]
+        result, calls = self._mount({"KRB5CCNAME": cache})
+        self.assertEqual(result[0]["status"], "mounted")
+        commands = [cmd for cmd, _cache in calls]
+        self.assertIn(["systemctl", "--user", "set-environment", f"KRB5CCNAME={cache}"], commands)
+        self.assertIn(restart, commands)
+        self.assertEqual(calls[-1], (["/usr/bin/gio", "mount", "smb://fs.example.com/public"], cache))
+        # GVfs is never restarted under a mount in use
+        _result, calls = self._mount({"KRB5CCNAME": cache}, "Mount(0): data -> smb://fs.example.com/data/\n")
+        self.assertNotIn(restart, [cmd for cmd, _cache in calls])
+
+    def test_missing_ticket_is_logged(self):
+        with self.assertLogs("oe.network_drives", "WARNING") as log:
+            result, calls = self._mount(None)
+        self.assertEqual(result, [{"uri": "smb://fs.example.com/public", "status": "skipped_no_ticket"}])
+        self.assertEqual(calls, [])
+        self.assertIn("no valid Kerberos ticket", log.output[0])
 
     def test_validation_rejects_bad_uri_and_traversal(self):
         with self.assertRaises(network_drives.Invalid):

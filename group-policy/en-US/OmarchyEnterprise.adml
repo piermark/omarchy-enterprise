@@ -88,11 +88,11 @@ Disabled or Not configured: each user chooses (Automatic by default).</string>
       <string id="PasswordExpiry">Domain password expiry notice</string>
       <string id="PasswordExpiry_Help">Notifies signed-in domain users N days before their Active Directory password expires. Off by default.</string>
       <string id="ScreenLock">Screen lock and legal login banner</string>
-      <string id="ScreenLock_Help">Sets an idle screen-lock policy (hypridle/hyprlock) for local console sessions (excluding oe-rdp) and an optional legal notice on the Enterprise login screen. Off by default.</string>
+      <string id="ScreenLock_Help">Sets an idle screen-lock policy (needs hypridle and hyprlock on the computer; not available without them) for local console sessions (excluding oe-rdp) and an optional legal notice on the Enterprise login screen. Off by default.</string>
       <string id="NetworkDrives">Network drives at login</string>
       <string id="NetworkDrives_Help">Mounts SMB network drives asynchronously after login per AD group using Kerberos (no PAM modifications). Failed or slow mounts never block login. Off by default.</string>
       <string id="UpdatePolicy">Update policy</string>
-      <string id="UpdatePolicy_Help">Configures a scheduled update window (notify-only or apply with pre-update snapper snapshot). Domain-critical packages are excluded from automatic apply unless explicitly allowed. Never auto-reboots. Off by default.</string>
+      <string id="UpdatePolicy_Help">Configures a scheduled update window (notify-only or apply with pre-update snapper snapshot). The whole system is updated, the kernel included, or nothing: when hyprland, aquamarine, hyprutils (the Remote Desktop engine is tied to their versions), samba, sssd, krb5 or omarchy are waiting, nothing is installed and users are told that the computer must be updated by hand and Remote Desktop checked, unless explicitly allowed. After a kernel update users are asked to restart. Nothing is installed while a Remote Desktop session is open, and users are told when an update fails. Never auto-reboots. Off by default.</string>
       <string id="UpdateModeNotify">Notify only</string>
       <string id="UpdateModeApply">Apply updates (no auto-reboot)</string>
     </stringTable>
@@ -156,8 +156,8 @@ Disabled or Not configured: each user chooses (Automatic by default).</string>
         <textBox refId="WindowEnd"><label>Window end (HH:MM)</label></textBox>
         <textBox refId="Days"><label>Days (mon,tue,wed,thu,fri,sat,sun)</label></textBox>
         <checkBox refId="SnapshotBeforeApply" defaultChecked="true">Take snapper snapshot before applying updates</checkBox>
-        <checkBox refId="AllowDomainCritical" defaultChecked="false">Allow automatic apply of domain-critical packages (samba, sssd, krb5, omarchy-enterprise, oe-rdp)</checkBox>
-        <listBox refId="ExtraExcluded">Additional excluded packages</listBox>
+        <checkBox refId="AllowDomainCritical" defaultChecked="false">Install updates even with critical packages among them (hyprland, aquamarine, hyprutils, samba, sssd, krb5, omarchy, omarchy-settings)</checkBox>
+        <listBox refId="ExtraExcluded">Other packages that hold the updates back</listBox>
       </presentation>
     </presentationTable>
   </resources>

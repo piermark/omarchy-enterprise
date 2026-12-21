@@ -2,22 +2,27 @@
 """Screen lock / idle timeout policy (hypridle/hyprlock) and greeter legal login banner.
 
 Off by default. Never modifies or overwrites user ~/.config/hypr/hypridle.conf.
-Explicitly excludes oe-rdp remote desktop sessions. Disabling removes only
-Omarchy Enterprise's managed policy files and user service.
+Runs only on the user's Hyprland at the physical screen, never in oe-rdp remote
+desktop sessions. Without hypridle and hyprlock the lock is not available and is
+never shown as active. Disabling removes only Omarchy Enterprise's managed policy
+files and user service.
 """
 
 import json
+import logging
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 
+LOGGER = logging.getLogger(__name__)
+
 CONFIG = "/etc/omarchy-enterprise/screen-lock.json"
 HYPRIDLE_CONF = "/etc/omarchy-enterprise/hypridle-policy.conf"
 BANNER_CONF = "/etc/omarchy-enterprise/login-banner.conf"
 USER_SERVICE = "/etc/systemd/user/omarchy-enterprise-screen-lock.service"
-USER_SERVICE_WANT = "/etc/systemd/user/default.target.wants/omarchy-enterprise-screen-lock.service"
+USER_SERVICE_WANT = "/etc/systemd/user/graphical-session.target.wants/omarchy-enterprise-screen-lock.service"
 
 DEFAULTS = {
     "enabled": False,
@@ -30,6 +35,7 @@ DEFAULTS = {
 }
 
 _ALLOWED_LOCK_COMMANDS = {"hyprlock", "loginctl lock-session"}
+REQUIRED_PROGRAMS = ("hypridle", "hyprlock")
 _MAX_BANNER_TITLE = 120
 _MAX_BANNER_TEXT = 1000
 
@@ -103,10 +109,18 @@ def read_config(root: Path = Path("/")) -> dict:
         return dict(DEFAULTS)
 
 
+def missing_programs() -> list[str]:
+    return [name for name in REQUIRED_PROGRAMS if not shutil.which(name)]
+
+
 def status(root: Path = Path("/")) -> dict:
     cfg = read_config(root)
+    missing = missing_programs()
     return {
         **cfg,
+        "available": not missing,
+        "missing": missing,
+        "active": cfg["enabled"] and not missing,
         "hypridle_policy_present": _path(root, HYPRIDLE_CONF).exists(),
         "service_enabled": _path(root, USER_SERVICE_WANT).is_symlink(),
         "banner_present": _path(root, BANNER_CONF).exists(),
@@ -161,14 +175,14 @@ def _render_user_service() -> str:
         "Restart=on-failure\n"
         "RestartSec=5\n\n"
         "[Install]\n"
-        "WantedBy=default.target\n"
+        "WantedBy=graphical-session.target\n"
     )
 
 
 def is_rdp_session(env=None) -> bool:
     """Return True if the current environment belongs to an oe-rdp remote session."""
     environ = os.environ if env is None else env
-    if environ.get("OE_RDP_SESSION") or environ.get("OE_RDP_SESSION_ID"):
+    if environ.get("OE_RDP_REMOTE_SESSION") or environ.get("OE_RDP_SESSION") or environ.get("OE_RDP_SESSION_ID"):
         return True
     if (environ.get("XDG_SESSION_CLASS") or "").lower() == "rdp":
         return True
@@ -179,20 +193,73 @@ def is_rdp_session(env=None) -> bool:
     return False
 
 
-def run_idle(*, root: Path = Path("/"), env=None, run=subprocess.call) -> int:
+def _remote_process(pid: int, *, proc: Path, run) -> bool:
+    """True if the process belongs to a logind session opened by oe-rdp (PAM service "oe-rdp")."""
+    try:
+        cgroup = (proc / str(pid) / "cgroup").read_text(encoding="utf-8")
+    except OSError:
+        return True  # gone, or not readable: never lock what cannot be recognised
+    if "oe-rdp" in cgroup:
+        return True
+    match = re.search(r"/session-([A-Za-z0-9]+)\.scope", cgroup)
+    if not match:
+        return False  # started by uwsm in the user's systemd: the session at the screen
+    try:
+        res = run(["loginctl", "show-session", match.group(1), "-p", "Service", "--value"],
+                  capture_output=True, text=True, timeout=5, check=False)
+    except (OSError, subprocess.SubprocessError):
+        return True
+    return res.returncode != 0 or res.stdout.strip() == "oe-rdp"
+
+
+def hyprland_instances(env, *, proc: Path = Path("/proc"), run=subprocess.run) -> list[dict]:
+    """The user's running Hyprland instances. The systemd user environment is shared by the session at the screen
+    and the remote ones, so its WAYLAND_DISPLAY does not say which session it belongs to."""
+    runtime = env.get("XDG_RUNTIME_DIR")
+    found = []
+    for lock in sorted(Path(runtime, "hypr").glob("*/hyprland.lock")) if runtime else []:
+        try:
+            pid, display = lock.read_text(encoding="utf-8").split()[:2]
+            pid = int(pid)
+        except (OSError, ValueError):
+            continue
+        if (proc / str(pid)).exists():
+            found.append({"signature": lock.parent.name, "display": display,
+                          "remote": _remote_process(pid, proc=proc, run=run)})
+    return found
+
+
+def run_idle(*, root: Path = Path("/"), env=None, run=subprocess.call, instances=None) -> int:
     """Run hypridle with OE's managed policy on local console sessions only (never in oe-rdp)."""
     cfg = read_config(root)
     if not cfg["enabled"]:
         return 0
-    if is_rdp_session(env):
+    environ = dict(os.environ if env is None else env)
+    instances = hyprland_instances(environ) if instances is None else instances
+    local = [item for item in instances if not item["remote"]]
+    if not local and (instances or is_rdp_session(environ)):
+        LOGGER.info("screen lock policy: remote desktop session, nothing to do")
         return 0
     policy_path = _path(root, HYPRIDLE_CONF)
     if not policy_path.exists():
         return 0
-    hypridle = shutil.which("hypridle")
-    if not hypridle:
+    missing = missing_programs()
+    if missing:
+        LOGGER.warning("screen lock policy not active: %s not installed", ", ".join(missing))
         return 0
-    return int(run([hypridle, "-c", str(policy_path)]))
+    command = [shutil.which("hypridle"), "-c", str(policy_path)]
+    if not local:
+        return int(run(command))
+    return int(run(command, env=dict(environ, HYPRLAND_INSTANCE_SIGNATURE=local[0]["signature"],
+                                     WAYLAND_DISPLAY=local[0]["display"])))
+
+
+def without_unavailable_lock(doc: dict) -> tuple[dict, list[str]]:
+    """The lock is switched off in the settings when its programs are missing (the banner does not need them)."""
+    missing = missing_programs()
+    if not doc["enabled"] or not missing:
+        return doc, []
+    return dict(doc, enabled=False), [f"Idle screen lock: not available ({', '.join(missing)} not installed)"]
 
 
 def disable(*, root: Path = Path("/")) -> list[str]:
@@ -218,13 +285,13 @@ def disable(*, root: Path = Path("/")) -> list[str]:
 
 
 def apply(document: dict, *, root: Path = Path("/")) -> list[str]:
-    doc = validate(document)
+    doc, notes = without_unavailable_lock(validate(document))
     want_lock = doc["enabled"]
     want_banner = doc["banner_enabled"] and bool(doc["banner_text"])
     if not want_lock and not want_banner:
-        return disable(root=root)
+        return notes + disable(root=root)
 
-    lines: list[str] = []
+    lines: list[str] = list(notes)
     _write_text(_path(root, CONFIG), json.dumps(doc, indent=2, sort_keys=True) + "\n", 0o644)
     lines.append(f"wrote {CONFIG}")
 

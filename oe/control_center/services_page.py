@@ -1357,21 +1357,25 @@ def screen_lock_section(center):
     )
     st = screen_lock.status()
     parts = []
-    if st["enabled"]:
+    if not st["available"]:
+        parts.append(_("Idle lock not available: {programs} not installed").format(programs=", ".join(st["missing"])))
+    elif st["active"]:
         parts.append(_("Lock after {minutes} min").format(minutes=st["idle_timeout_minutes"]))
     if st["banner_enabled"] and st["banner_text"]:
         parts.append(_("Legal banner active"))
     rows.add(Adw.ActionRow(title=_("Current state"), subtitle=", ".join(parts) if parts else _("Off")))
 
-    lock_sw = _switch(rows, _("Enable idle screen lock policy"), bool(st["enabled"]))
+    lock_sw = _switch(rows, _("Enable idle screen lock policy"), bool(st["active"]))
     idle_min = _spin(rows, _("Idle timeout before lock (minutes)"), int(st["idle_timeout_minutes"]), 1, 240)
     dpms_min = _spin(rows, _("Display off timeout (minutes, 0 = off)"), int(st["dpms_off_minutes"]), 0, 480)
+    for row in (lock_sw, idle_min, dpms_min):
+        row.set_sensitive(st["available"])
     banner_sw = _switch(rows, _("Show legal banner on Enterprise login screen"), bool(st["banner_enabled"]))
     banner_title = _text(rows, _("Legal banner title"), st["banner_title"])
     banner_text = _text(rows, _("Legal banner text"), st["banner_text"])
 
     def on_apply():
-        want_lock = lock_sw.get_active()
+        want_lock = st["available"] and lock_sw.get_active()
         want_banner = banner_sw.get_active() and bool(banner_text.get_text().strip())
         if not want_lock and not want_banner:
             _run_oe_admin(center, _("Screen lock & legal login banner"), ["screen-lock", "disable"])
@@ -1456,13 +1460,43 @@ def update_policy_section(center):
         box,
         _("Update policy"),
         _("Off by default. Schedules update checks or unattended apply inside a maintenance window, takes a snapper "
-          "snapshot before applying, excludes domain-critical packages (samba, sssd, krb5, omarchy-enterprise, oe-rdp) "
-          "unless explicitly allowed, and never auto-reboots."),
+          "snapshot before applying, and never auto-reboots. The whole system is updated, the kernel included, or "
+          "nothing: when hyprland, aquamarine, hyprutils, samba, sssd, krb5 or omarchy are waiting, users are only told. "
+          "Nothing is installed while a Remote Desktop session is open."),
     )
     st = update_policy.status()
     summary = (_("Active ({mode}, {start}–{end})").format(mode=st["mode"], start=st["window_start"], end=st["window_end"])
                if st["enabled"] else _("Off"))
     rows.add(Adw.ActionRow(title=_("Current state"), subtitle=summary))
+    if st["failure"]:
+        failed = st["failure"]
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(failed["timestamp"] or 0))
+        title = (_("Last update run postponed ({when})") if failed["status"] in update_policy.RETRIES
+                 else _("Last update run failed ({when})"))
+        rows.add(Adw.ActionRow(
+            title=title.format(when=when), use_markup=False, subtitle_lines=0,
+            subtitle="\n".join(filter(None, (
+                update_policy.failure_text(failed["status"], failed["rollback_snapshot"]), failed["detail"])))))
+    if st["rdp_postponed_days"]:
+        postponed = Adw.ActionRow(
+            title=_("Updates postponed for {days} days by Remote Desktop sessions").format(days=st["rdp_postponed_days"]),
+            subtitle=_("Sessions that are open, or disconnected and never closed, hold the updates back. Close those that "
+                       "are no longer needed on the Remote Desktop page: nothing is closed or installed by force."),
+            subtitle_lines=0)
+        postponed.add_prefix(Gtk.Image.new_from_icon_name("dialog-warning-symbolic"))
+        rows.add(postponed)
+    elif st["rdp_skipped_at"]:
+        rows.add(Adw.ActionRow(
+            title=_("Updates waiting: a Remote Desktop session was open"),
+            subtitle=time.strftime("%Y-%m-%d %H:%M", time.localtime(st["rdp_skipped_at"]))))
+    if st["reboot_required"]:
+        rows.add(Adw.ActionRow(title=_("Restart to use the new kernel"),
+                               subtitle=_("The computer never restarts by itself.")))
+    if st["held"]:
+        rows.add(Adw.ActionRow(
+            title=_("Updates not installed: critical packages are waiting"),
+            subtitle=_("{packages}. Update this computer by hand (omarchy update), then check Remote Desktop.").format(
+                packages=", ".join(st["held"]))))
     enabled = _switch(rows, _("Enable scheduled update policy"), bool(st["enabled"]))
 
     modes = ("notify", "apply")
@@ -1479,11 +1513,11 @@ def update_policy_section(center):
     snap_sw = _switch(rows, _("Take snapper snapshot before applying updates"), bool(st["snapshot_before_apply"]))
     crit_sw = _switch(
         rows,
-        _("Allow updating domain-critical packages automatically"),
+        _("Install updates even with critical packages among them"),
         bool(st["allow_domain_critical"]),
-        _("Off by default: excludes samba, sssd, krb5, omarchy-enterprise and oe-rdp."),
+        _("Off by default: with hyprland, aquamarine, hyprutils, samba, sssd, krb5 or omarchy waiting, nothing is installed."),
     )
-    extra = _text(rows, _("Additional excluded packages (comma-separated)"), ", ".join(st["extra_excluded"]))
+    extra = _text(rows, _("Other packages that hold the updates back (comma-separated)"), ", ".join(st["extra_excluded"]))
 
     def on_apply():
         if not enabled.get_active():

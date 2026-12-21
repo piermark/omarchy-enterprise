@@ -3,17 +3,22 @@
 
 Off by default. When enabled, installs a systemd user timer that queries
 Active Directory (msDS-UserPasswordExpiryTimeComputed via the user's existing
-Kerberos ticket) and notifies N days before expiry. Silent no-op when disabled
-or when directory data is unavailable.
+Kerberos ticket) and notifies N days before expiry. Nothing happens when disabled;
+without a ticket or directory data the reason is logged.
 """
 
 import json
+import logging
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
 import time
+
+from . import kerberos_ticket
+
+LOGGER = logging.getLogger(__name__)
 
 CONFIG = "/etc/omarchy-enterprise/password-expiry.json"
 USER_SERVICE = "/etc/systemd/user/omarchy-enterprise-password-expiry.service"
@@ -168,34 +173,38 @@ def _escape_ldap_filter(value: str) -> str:
     return value
 
 
+def _unavailable(reason: str) -> dict:
+    LOGGER.warning("password expiry not checked: %s", reason)
+    return {"status": "unavailable"}
+
+
+def _principal(env: dict, *, run=subprocess.run) -> str:
+    try:
+        res = run([shutil.which("klist") or "klist"], capture_output=True, text=True, timeout=5, check=False,
+                  env=dict(env, LC_ALL="C"))
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    match = _PRINCIPAL_RE.search(res.stdout) if res.returncode == 0 else None
+    return match.group(1).strip() if match else ""
+
+
 def check_expiry(*, root: Path = Path("/"), run=subprocess.run, now=time.time, force: bool = False) -> dict:
-    """Check the current user's AD password expiry. Silent no-op when disabled or unavailable."""
+    """Check the current user's AD password expiry. No-op when disabled; logs why when unavailable."""
     cfg = read_config(root)
     if not cfg["enabled"] and not force:
         return {"status": "disabled"}
 
-    klist = shutil.which("klist")
     ldapsearch = shutil.which("ldapsearch")
-    if not klist or not ldapsearch:
-        return {"status": "unavailable"}
-
-    try:
-        kres = run([klist], capture_output=True, text=True, timeout=5, check=False)
-    except (OSError, subprocess.SubprocessError):
-        return {"status": "unavailable"}
-    if kres.returncode != 0:
-        return {"status": "unavailable"}
-
-    match = _PRINCIPAL_RE.search(kres.stdout)
-    if not match:
-        return {"status": "unavailable"}
-    principal = match.group(1).strip()
+    if not shutil.which("klist") or not ldapsearch:
+        return _unavailable("klist (krb5) and ldapsearch (openldap) are needed")
+    env = kerberos_ticket.environment(run=run)
+    if env is None:
+        return _unavailable("no valid Kerberos ticket (sign in with a domain account or run kinit)")
+    principal = _principal(env, run=run)
     user, _, realm = principal.partition("@")
-    if not user or not realm:
-        return {"status": "unavailable"}
     base_dn = _realm_to_base_dn(realm)
-    if not base_dn:
-        return {"status": "unavailable"}
+    if not user or not base_dn:
+        return _unavailable("the Kerberos ticket names no domain account")
 
     filt = f"(|(userPrincipalName={_escape_ldap_filter(principal)})(sAMAccountName={_escape_ldap_filter(user)}))"
     try:
@@ -203,16 +212,16 @@ def check_expiry(*, root: Path = Path("/"), run=subprocess.run, now=time.time, f
             [ldapsearch, "-Y", "GSSAPI", "-Q", "-LLL", "-o", "ldif-wrap=no",
              "-H", f"ldap://{realm.lower()}", "-b", base_dn, filt,
              "msDS-UserPasswordExpiryTimeComputed"],
-            capture_output=True, text=True, timeout=10, check=False,
+            capture_output=True, text=True, timeout=10, check=False, env=env,
         )
     except (OSError, subprocess.SubprocessError):
-        return {"status": "unavailable"}
+        return _unavailable("the domain controller did not answer")
     if lres.returncode != 0:
-        return {"status": "unavailable"}
+        return _unavailable(f"the directory search failed (ldapsearch exit {lres.returncode})")
 
     exp_match = _EXPIRY_RE.search(lres.stdout)
     if not exp_match:
-        return {"status": "unavailable"}
+        return _unavailable("the directory returned no expiry date for this account")
     raw_ft = int(exp_match.group(1))
     expiry_epoch = filetime_to_epoch(raw_ft)
     if expiry_epoch is None:
@@ -263,21 +272,29 @@ def notify(result: dict, *, run=subprocess.run) -> bool:
         return False
 
 
-def launch_password_change(*, run=subprocess.Popen) -> list[str]:
-    """Open kpasswd in a terminal window so the user changes their domain password interactively."""
+def change_command(*, run=subprocess.run) -> list[str]:
+    """kpasswd for the domain account of the user's ticket (without one, kpasswd uses its own default)."""
     kpasswd = shutil.which("kpasswd")
     if not kpasswd:
         raise Invalid("kpasswd is not installed (install krb5)")
+    env = kerberos_ticket.environment(run=run)
+    principal = _principal(env, run=run) if env else ""
+    return [kpasswd, principal] if principal else [kpasswd]
+
+
+def launch_password_change(*, run=subprocess.Popen) -> list[str]:
+    """Open kpasswd in a terminal window so the user changes their domain password interactively."""
+    change = change_command()
     for term in _TERMINALS:
         exe = shutil.which(term)
         if not exe:
             continue
         if term == "xdg-terminal-exec":
-            cmd = [exe, kpasswd]
+            cmd = [exe, *change]
         elif term in ("gnome-terminal",):
-            cmd = [exe, "--", kpasswd]
+            cmd = [exe, "--", *change]
         else:
-            cmd = [exe, "-e", kpasswd]
+            cmd = [exe, "-e", *change]
         run(cmd)
         return cmd
     raise Invalid("no supported terminal emulator found; run 'kpasswd' in a terminal")

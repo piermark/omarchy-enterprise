@@ -8,11 +8,16 @@ bookmarks (oe.bookmarks) remain untouched.
 """
 
 import json
+import logging
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
+
+from . import kerberos_ticket
+
+LOGGER = logging.getLogger(__name__)
 
 CONFIG = "/etc/omarchy-enterprise/network-drives.json"
 USER_SERVICE = "/etc/systemd/user/omarchy-enterprise-network-drives.service"
@@ -220,22 +225,17 @@ def apply(document: dict, *, root: Path = Path("/")) -> list[str]:
     return lines
 
 
+def _short_group(name: str) -> str:
+    """'Domain Users@example.com' and 'EXAMPLE\\Domain Users' -> 'domain users'."""
+    return name.strip().lower().rsplit("\\", 1)[-1].split("@", 1)[0]
+
+
 def _group_matches(required_groups: list[str], user_groups: set[str]) -> bool:
+    """Case-insensitive, with or without the domain; group names may contain spaces."""
     if not required_groups:
         return True
-    expanded: set[str] = set()
-    for g in user_groups:
-        gl = g.lower()
-        expanded.add(gl)
-        if "@" in gl:
-            expanded.add(gl.split("@", 1)[0])
-        if "\\" in gl:
-            expanded.add(gl.split("\\", 1)[-1])
-    for req in required_groups:
-        rl = req.lower()
-        if rl in expanded or rl.split("@", 1)[0] in expanded:
-            return True
-    return False
+    names = {_short_group(g) for g in user_groups}
+    return any(_short_group(req) in names for req in required_groups)
 
 
 def current_user_groups(*, run=subprocess.run) -> set[str]:
@@ -243,16 +243,36 @@ def current_user_groups(*, run=subprocess.run) -> set[str]:
     if not id_bin:
         return set()
     try:
-        res = run([id_bin, "-Gn"], capture_output=True, text=True, timeout=5, check=False)
+        res = run([id_bin, "-Gnz"], capture_output=True, text=True, timeout=5, check=False)
     except (OSError, subprocess.SubprocessError):
         return set()
-    if res.returncode != 0:
-        return set()
-    return {g.strip().lower() for g in res.stdout.split() if g.strip()}
+    # Names end with NUL: AD groups have spaces. A group without a name (exit 1) does not hide the others.
+    return {g.strip().lower() for g in res.stdout.split("\0") if g.strip()}
 
 
 def eligible_drives(doc: dict, user_groups: set[str]) -> list[dict]:
     return [d for d in doc.get("drives", []) if _group_matches(d.get("groups") or [], user_groups)]
+
+
+def _prepare_gvfs(env: dict, gio: str, *, run=subprocess.run) -> None:
+    """GVfs mounts with the environment of its own daemon, not of 'gio mount': tell the user's systemd and D-Bus
+    where the ticket is, and restart the daemon only when it has no mounts."""
+    cache = env.get("KRB5CCNAME")
+    if not cache or cache == os.environ.get("KRB5CCNAME"):
+        return
+
+    def step(*cmd):
+        try:
+            return run(list(cmd), stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10,
+                       check=False, env=dict(env, LC_ALL="C"))
+        except (OSError, subprocess.SubprocessError):
+            return None
+
+    step("systemctl", "--user", "set-environment", f"KRB5CCNAME={cache}")
+    step("dbus-update-activation-environment", f"KRB5CCNAME={cache}")
+    mounts = step(gio, "mount", "-l")
+    if mounts is not None and mounts.returncode == 0 and not re.search(r"^\s*Mount\(", mounts.stdout, re.MULTILINE):
+        step("systemctl", "--user", "try-restart", "gvfs-daemon.service")
 
 
 def mount_all(*, root: Path = Path("/"), run=subprocess.run, user_groups: set[str] | None = None,
@@ -264,32 +284,33 @@ def mount_all(*, root: Path = Path("/"), run=subprocess.run, user_groups: set[st
     if not cfg["drives"]:
         return []
 
-    klist = shutil.which("klist")
-    if not klist:
+    if not shutil.which("klist"):
+        LOGGER.warning("network drives not mounted: klist is not installed (krb5)")
         return [{"uri": d["uri"], "status": "skipped_no_klist"} for d in cfg["drives"]]
-    try:
-        kres = run([klist, "-s"], capture_output=True, text=True, timeout=5, check=False)
-    except (OSError, subprocess.SubprocessError):
-        return [{"uri": d["uri"], "status": "skipped_no_ticket"} for d in cfg["drives"]]
-    if kres.returncode != 0:
+    env = kerberos_ticket.environment(run=run)
+    if env is None:
+        LOGGER.warning("network drives not mounted: no valid Kerberos ticket (sign in with a domain account or run kinit)")
         return [{"uri": d["uri"], "status": "skipped_no_ticket"} for d in cfg["drives"]]
 
     groups = current_user_groups(run=run) if user_groups is None else user_groups
     selected = eligible_drives(cfg, groups)
     timeout = cfg["timeout_seconds"]
     results: list[dict] = []
+    gio = shutil.which("gio")
+    if gio and any(d.get("backend", "gio") == "gio" for d in selected):
+        _prepare_gvfs(env, gio, run=run)
 
     for drive in selected:
         uri = drive["uri"]
         backend = drive.get("backend", "gio")
         if backend == "gio":
-            gio = shutil.which("gio")
             if not gio:
                 results.append({"name": drive["name"], "uri": uri, "status": "unavailable"})
                 continue
             try:
-                res = run([gio, "mount", uri], capture_output=True, text=True, timeout=timeout, check=False)
-                st = "mounted" if res.returncode == 0 else "failed"
+                res = run([gio, "mount", uri], stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                          timeout=timeout, check=False, env=dict(env, LC_ALL="C"))
+                st = "mounted" if res.returncode == 0 or "already mounted" in res.stderr else "failed"
             except subprocess.TimeoutExpired:
                 st = "timeout"
             except OSError:
@@ -310,11 +331,14 @@ def mount_all(*, root: Path = Path("/"), run=subprocess.run, user_groups: set[st
                 uid, gid = os.getuid(), os.getgid()
                 opts = f"sec=krb5,cruid={uid},uid={uid},gid={gid},nosuid,nodev"
                 res = run([mount_bin, unc, str(target), "-o", opts],
-                          capture_output=True, text=True, timeout=timeout, check=False)
+                          capture_output=True, text=True, timeout=timeout, check=False, env=env)
                 st = "mounted" if res.returncode == 0 else "failed"
             except subprocess.TimeoutExpired:
                 st = "timeout"
             except OSError:
                 st = "unavailable"
             results.append({"name": drive["name"], "uri": uri, "status": st})
+    for item in results:
+        if item["status"] != "mounted":
+            LOGGER.warning("network drive %s: %s", item["name"], item["status"])
     return results

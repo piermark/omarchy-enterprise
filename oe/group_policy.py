@@ -391,7 +391,9 @@ def _apply_password_expiry(host, wanted, lines):
 
 def _apply_screen_lock(host, wanted, lines):
     current = screen_lock.read_config(host.root)
-    desired = screen_lock.validate(wanted)
+    # Not available without hypridle/hyprlock: tried again at every refresh, so it starts once they are installed.
+    desired, notes = screen_lock.without_unavailable_lock(screen_lock.validate(wanted))
+    lines += notes
     st = screen_lock.status(host.root)
     want_lock = desired["enabled"]
     want_banner = desired["banner_enabled"] and bool(desired["banner_text"])

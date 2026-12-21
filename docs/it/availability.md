@@ -5,7 +5,7 @@ Omarchy Enterprise è stato sviluppato su una postazione Omarchy fisica reale (l
 offline o ambienti simulati. La versione 1.2.4 è stata provata su **Omarchy 4.6**
 (Hyprland 0.57, aquamarine 0.16) su quella postazione. Questa matrice separa ciò che è
 stato verificato lì da ciò che richiede ancora accettazione per i pacchetti rilasciati
-1.2.4 (`omarchy-enterprise 1.2.4-1`, `omarchy-enterprise-rdp 1.2.4-1`).
+1.2.4 (`omarchy-enterprise 1.2.4-1`, `omarchy-enterprise-rdp 1.2.3-1`).
 
 | Stato | Significato |
 | --- | --- |

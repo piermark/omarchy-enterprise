@@ -93,7 +93,7 @@ Install `omarchy-enterprise-rdp` on a workstation joined to Active Directory, th
 configure it once:
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-1.2.4-1-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
 ```
 

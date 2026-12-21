@@ -2,7 +2,7 @@
 
 ## Omarchy Enterprise 1.2.4
 
-Packages `omarchy-enterprise 1.2.4-1` and `omarchy-enterprise-rdp 1.2.4-1`.
+Package `omarchy-enterprise 1.2.4-1`. The Remote Desktop package does not change (`omarchy-enterprise-rdp 1.2.3-1`).
 
 ### Windows VM
 
@@ -50,7 +50,7 @@ Packages `omarchy-enterprise 1.2.4-1` and `omarchy-enterprise-rdp 1.2.4-1`.
 - **Windows VM, scripts, AD Admin & PKGBUILD fixes**: avoided `pipefail` + `grep -q` SIGPIPE races in
   `omarchy-enterprise-windows` and `omarchy-enterprise-certificates`; preserved simultaneously queued `.req`
   files on VM launcher relaunch; hardened `winapps-agent.ps1` trailing `\..` check; stripped quotes from
-  `LANG=` in `greeter/greeter`; prevented VMware `.desktop` slug collisions; fixed `B008`/`B023` in
+  `LANG=` in `greeter/greeter` and read it from any line of `/etc/locale.conf`; prevented VMware `.desktop` slug collisions; fixed `B008`/`B023` in
   `oe/adadmin/app.py`; added `backup=()` for the autostart `.desktop` file, deduplicated `smbclient`, and added
   `jq` to `optdepends` in `packaging/PKGBUILD`.
 
@@ -68,20 +68,33 @@ domain or physical workstation**):
   OE's files/keys.
 - **Domain password expiry notice & change** (`oe/password_expiry.py`, Control Center → Active Directory, ADMX
   `PasswordExpiry`): opt-in systemd user timer that reads `msDS-UserPasswordExpiryTimeComputed` over LDAP using
-  the user's Kerberos ticket, notifies *N* days before expiry, and opens interactive `kpasswd` from the desktop.
-  Silent no-op when disabled or when directory data is unavailable.
+  the user's Kerberos ticket (`KRB5CCNAME`, the default cache or the one SSSD keeps in `/tmp`), notifies *N* days
+  before expiry, and opens interactive `kpasswd` from the desktop. Needs `ldapsearch`; without a ticket or directory
+  data the reason is in the journal.
 - **Screen lock / idle timeout & legal login banner** (`oe/screen_lock.py`, Control Center → Sign-in & SSH, ADMX
   `ScreenLock`): opt-in managed `hypridle`/`hyprlock` policy for local console sessions only (explicitly
-  excluding `oe-rdp` sessions and never overwriting user `~/.config/hypr/hypridle.conf`), plus an optional
-  legal notice rendered by the Enterprise greetd login screen.
+  excluding `oe-rdp` sessions and never overwriting user `~/.config/hypr/hypridle.conf`); shown as not available,
+  never as active, when `hypridle` or `hyprlock` is not installed. Plus an optional legal notice rendered by the Enterprise greetd login screen.
 - **Network drives at login per AD group** (`oe/network_drives.py`, Control Center → File Servers, ADMX
   `NetworkDrives`): opt-in asynchronous systemd user oneshot service after login (no PAM modifications) mounting
   eligible SMB shares per AD group via GVFS (`gio mount`) or `mount.cifs` (`sec=krb5`) with bounded timeouts
-  so slow or failed shares never block sign-in. Existing managed Nautilus bookmarks are unchanged.
+  so slow or failed shares never block sign-in. Group names may contain spaces (`domain users`); the ticket is
+  found as for the password notice and passed on to GVFS, and a missing ticket is logged. Existing managed Nautilus bookmarks are unchanged.
 - **Scheduled update policy** (`oe/update_policy.py`, Control Center → Updates & Recovery, ADMX `UpdatePolicy`):
   opt-in maintenance window with notify-only or unattended apply modes, mandatory `snapper` pre-update snapshot
-  before applying (aborts if snapshot fails), automatic exclusion of domain-critical packages (`samba`, `sssd`,
-  `krb5`, `omarchy-enterprise`, `oe-rdp`, etc.) unless explicitly allowed, and **never auto-reboots**.
+  before applying (aborts if snapshot fails), and **never auto-reboots**. No partial upgrades: a full upgrade, the
+  kernel included, or nothing. `hyprland`, `aquamarine` and `hyprutils` (the Remote Desktop engine is tied to their
+  versions), `samba`, `sssd`, `krb5`, `omarchy` and `omarchy-settings` (their migrations only run with `omarchy
+  update`) hold the whole update back, unless explicitly allowed: users are told that the computer must be updated
+  by hand and Remote Desktop checked afterwards. After a kernel update users see *Restart to use the new kernel*.
+  The databases are synchronised once and what was checked is what is installed; when nothing is installed they are
+  put back as they were, so that installing a program later is not a partial upgrade. pacman has no time limit, and
+  shutdown, restart and suspend are refused while it installs (`systemd-inhibit`). If pacman is busy, or they cannot
+  be blocked, nothing is installed and users are told that the next run tries again. Nothing is installed while a Remote Desktop
+  session is open (tried again at the next hourly run; the Control Center warns when this has gone on for more than 7
+  days), nor by two runs at once. When the check, the snapshot or the update fails users are told, with
+  the number of the snapshot to go back to. The notices are in the user's language, are shown once to each user
+  (also to those who sign in after the window) and stay in the Control Center while they apply.
 - **CI, test coverage & Italian guides**: added `.github/workflows/ci.yml` (unit tests, `ruff` bug checks,
   `shellcheck` at warning severity), added unit tests for `oe/enrollment.py` and `oe/ad_diagnostics.py`, and
   translated the 10 remaining English guides into `docs/it/`.

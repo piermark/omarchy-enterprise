@@ -75,6 +75,27 @@ class PasswordExpiryTests(unittest.TestCase):
             )
         self.assertEqual(res, {"status": "unavailable"})
 
+    def test_missing_ticket_is_logged_and_sssd_ticket_is_used(self):
+        password_expiry.apply({"enabled": True}, root=self.root)
+        with patch("oe.password_expiry.shutil.which", side_effect=lambda name: f"/usr/bin/{name}"):
+            with patch("oe.password_expiry.kerberos_ticket.environment", return_value=None), \
+                 self.assertLogs("oe.password_expiry", "WARNING") as log:
+                self.assertEqual(password_expiry.check_expiry(root=self.root), {"status": "unavailable"})
+            self.assertIn("no valid Kerberos ticket", log.output[0])
+
+            seen = []
+
+            def fake_run(cmd, env=None, **_kwargs):
+                seen.append(env["KRB5CCNAME"])
+                return CompletedProcess(cmd, 0, "Default principal: alice@EXAMPLE.COM\n"
+                                                "msDS-UserPasswordExpiryTimeComputed: 9223372036854775807\n", "")
+
+            ticket = {"KRB5CCNAME": "FILE:/tmp/krb5cc_1000_AbC123"}
+            with patch("oe.password_expiry.kerberos_ticket.environment", return_value=ticket):
+                self.assertEqual(password_expiry.check_expiry(root=self.root, run=fake_run)["status"], "never_expires")
+                self.assertEqual(password_expiry.change_command(run=fake_run), ["/usr/bin/kpasswd", "alice@EXAMPLE.COM"])
+            self.assertEqual(set(seen), {ticket["KRB5CCNAME"]})
+
     def test_notify_sends_only_when_expiring_or_expired(self):
         calls = []
         with patch("oe.password_expiry.shutil.which", return_value="/usr/bin/notify-send"):

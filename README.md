@@ -6,7 +6,7 @@
 
 Created by **[Marco Porro](https://www.marcoporro.it)** ([x.com/MarcoPorro](https://x.com/MarcoPorro) · [www.marcoporro.it](https://www.marcoporro.it))
 
-Repository: **[github.com/piermark/omarchy-enterprise](https://github.com/piermark/omarchy-enterprise)** · Version **1.2.4** (tag `v1.2.4`, packages `omarchy-enterprise 1.2.4-1` and `omarchy-enterprise-rdp 1.2.4-1`) · License **[MIT](LICENSE)**
+Repository: **[github.com/piermark/omarchy-enterprise](https://github.com/piermark/omarchy-enterprise)** · Version **1.2.4** (tag `v1.2.4`, packages `omarchy-enterprise 1.2.4-1` and `omarchy-enterprise-rdp 1.2.3-1`) · License **[MIT](LICENSE)**
 
 **Tested on Omarchy 4.6.1** (Hyprland 0.57) on a physical workstation joined to a real Active Directory domain.
 
@@ -320,7 +320,7 @@ workstation are never closed); `rdp-status --sessions` in the Omarchy menu and t
 **Setup** on a workstation joined to AD:
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-1.2.4-1-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst
 sudo net ads dns register -P                  # the workstation name must resolve
 sudo net ads setspn add TERMSRV/ws01.example.com -P
 sudo net ads setspn add TERMSRV/WS01 -P
@@ -436,12 +436,12 @@ Download from **[Releases](https://github.com/piermark/omarchy-enterprise/releas
 | --- | --- |
 | `omarchy-enterprise-1.2.4-release.tar` | **All-in-one release:** both packages, `install-1.2.4.sh`, `SHA256SUMS`, changelog and guides |
 | `omarchy-enterprise-1.2.4-source.tar.gz` | Source archive of Omarchy Enterprise with `SOURCE-SHA256SUMS` |
-| `omarchy-enterprise-rdp-1.2.4.tar.zst` | Source bundle of the Remote Desktop service (hypr-rdp, IronRDP and sspi forks, patched aquamarine, vendored crates, `REVISIONS`) |
+| `omarchy-enterprise-rdp-1.2.3.tar.zst` | Source bundle of the Remote Desktop service (hypr-rdp, IronRDP and sspi forks, patched aquamarine, vendored crates, `REVISIONS`) |
 | `Omarchy-Enterprise-User-Guide.pdf` | Illustrated user guide (9 pages, English) |
 | `SHA256SUMS` / `SHA256SUMS.asc` | Checksums and their detached OpenPGP signature |
 | `omarchy-enterprise-signing-key.asc` / `release-keyring.gpg` | Public release signing key (armored / binary keyring for `gpgv`) |
 | `omarchy-enterprise-1.2.4-1-any.pkg.tar.zst` (+ `.sig`) | Signed prebuilt package, served by the [signed pacman repository](#install) |
-| `omarchy-enterprise-rdp-1.2.4-1-x86_64.pkg.tar.zst` (+ `.sig`) | Signed Remote Desktop service package (optional) |
+| `omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst` (+ `.sig`) | Signed Remote Desktop service package (optional) |
 
 Release signing key: **Marco Porro (Omarchy Enterprise) &lt;piermark@gmail.com&gt;**, Ed25519,
 fingerprint **`CDBB 05E0 13F4 F1E8 BBE8  F000 6E3D 9649 B45A DEC7`** (`CDBB05E013F4F1E8BBE8F0006E3D9649B45ADEC7`). Confirm it through an independent channel (for
@@ -461,7 +461,7 @@ sha256sum -c --ignore-missing SHA256SUMS                  # every downloaded fil
 > Requires x86_64 Omarchy 4.6 or 4.5 (1.2.4 (base tested on Omarchy 4.6.1)). Keep Pacman signature verification enabled.
 
 1. Download `omarchy-enterprise-1.2.4-1-any.pkg.tar.zst` (and, for Remote Desktop,
-   `omarchy-enterprise-rdp-1.2.4-1-x86_64.pkg.tar.zst`), their `.sig`, `SHA256SUMS`,
+   `omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst`), their `.sig`, `SHA256SUMS`,
    `SHA256SUMS.asc` and the public key, then verify them as shown above.
 2. Trust the release key in Pacman's keyring and install:
 
@@ -470,7 +470,7 @@ sha256sum -c --ignore-missing SHA256SUMS                  # every downloaded fil
    sudo pacman-key --lsign-key CDBB05E013F4F1E8BBE8F0006E3D9649B45ADEC7
    sudo pacman -U omarchy-enterprise-1.2.4-1-any.pkg.tar.zst
    # optional, on a domain-joined workstation:
-   sudo pacman -U omarchy-enterprise-rdp-1.2.4-1-x86_64.pkg.tar.zst
+   sudo pacman -U omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst
    sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
    ```
 
@@ -504,7 +504,7 @@ sudo pacman -U omarchy-enterprise-1.2.4-1-any.pkg.tar.zst
 ```
 
 The Remote Desktop package builds offline from its source bundle (Rust 1.94 or later,
-`cmake`, `hyprwayland-scanner`): extract `omarchy-enterprise-rdp-1.2.4.tar.zst` next to its
+`cmake`, `hyprwayland-scanner`): extract `omarchy-enterprise-rdp-1.2.3.tar.zst` next to its
 `PKGBUILD` and run `makepkg`; `check()` runs the service tests.
 
 For a byte-reproducible build matching the release, use

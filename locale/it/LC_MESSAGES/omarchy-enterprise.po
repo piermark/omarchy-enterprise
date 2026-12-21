@@ -5807,8 +5807,8 @@ msgstr "Monta ora le unità idonee"
 msgid "Update policy"
 msgstr "Policy aggiornamenti"
 
-msgid "Off by default. Schedules update checks or unattended apply inside a maintenance window, takes a snapper snapshot before applying, excludes domain-critical packages (samba, sssd, krb5, omarchy-enterprise, oe-rdp) unless explicitly allowed, and never auto-reboots."
-msgstr "Spento per impostazione predefinita. Pianifica il controllo o l'applicazione degli aggiornamenti in una finestra di manutenzione, crea uno snapshot snapper prima di applicare, esclude i pacchetti critici di dominio (samba, sssd, krb5, omarchy-enterprise, oe-rdp) se non consentiti esplicitamente e non riavvia mai in automatico."
+msgid "Off by default. Schedules update checks or unattended apply inside a maintenance window, takes a snapper snapshot before applying, and never auto-reboots. The whole system is updated, the kernel included, or nothing: when hyprland, aquamarine, hyprutils, samba, sssd, krb5 or omarchy are waiting, users are only told. Nothing is installed while a Remote Desktop session is open."
+msgstr "Spento per impostazione predefinita. Pianifica il controllo o l'applicazione degli aggiornamenti in una finestra di manutenzione, crea uno snapshot snapper prima di applicare e non riavvia mai in automatico. Si aggiorna tutto il sistema, kernel compreso, o niente: se sono in attesa hyprland, aquamarine, hyprutils, samba, sssd, krb5 o omarchy, gli utenti vengono solo avvisati. Non si installa niente finché è aperta una sessione di Desktop remoto."
 
 msgid "Active ({mode}, {start}–{end})"
 msgstr "Attivo ({mode}, {start}–{end})"
@@ -5834,11 +5834,65 @@ msgstr "Giorni (mon,tue,wed,thu,fri,sat,sun)"
 msgid "Take snapper snapshot before applying updates"
 msgstr "Crea snapshot snapper prima di applicare gli aggiornamenti"
 
-msgid "Allow updating domain-critical packages automatically"
-msgstr "Consenti aggiornamento automatico dei pacchetti critici di dominio"
+msgid "Install updates even with critical packages among them"
+msgstr "Installa gli aggiornamenti anche se includono pacchetti critici"
 
-msgid "Off by default: excludes samba, sssd, krb5, omarchy-enterprise and oe-rdp."
-msgstr "Spento di default: esclude samba, sssd, krb5, omarchy-enterprise e oe-rdp."
+msgid "Off by default: with hyprland, aquamarine, hyprutils, samba, sssd, krb5 or omarchy waiting, nothing is installed."
+msgstr "Spento di default: se sono in attesa hyprland, aquamarine, hyprutils, samba, sssd, krb5 o omarchy, non viene installato niente."
 
-msgid "Additional excluded packages (comma-separated)"
-msgstr "Pacchetti aggiuntivi esclusi (separati da virgola)"
+msgid "Other packages that hold the updates back (comma-separated)"
+msgstr "Altri pacchetti che bloccano gli aggiornamenti (separati da virgola)"
+
+msgid "Updates not installed: critical packages are waiting"
+msgstr "Aggiornamenti non installati: ci sono pacchetti critici in attesa"
+
+msgid "{packages}. Update this computer by hand (omarchy update), then check Remote Desktop."
+msgstr "{packages}. Aggiorna questo computer a mano (omarchy update), poi verifica il Desktop remoto."
+
+msgid "System updates"
+msgstr "Aggiornamenti di sistema"
+
+msgid "Restart to use the new kernel"
+msgstr "Riavvia per usare il nuovo kernel"
+
+msgid "The computer never restarts by itself."
+msgstr "Il computer non si riavvia mai da solo."
+
+msgid "Updates not installed: {packages} must be updated by hand by an administrator (omarchy update), who then checks Remote Desktop."
+msgstr "Aggiornamenti non installati: {packages} vanno aggiornati a mano da un amministratore (omarchy update), che poi verifica il Desktop remoto."
+
+msgid "The snapshot before the system update failed: nothing was installed. Tell an administrator."
+msgstr "Lo snapshot prima dell'aggiornamento di sistema è fallito: non è stato installato niente. Avvisa un amministratore."
+
+msgid "The check for system updates failed: nothing was installed. Tell an administrator."
+msgstr "Il controllo degli aggiornamenti di sistema è fallito: non è stato installato niente. Avvisa un amministratore."
+
+msgid "The system update failed. Tell an administrator."
+msgstr "L'aggiornamento di sistema è fallito. Avvisa un amministratore."
+
+msgid "Snapshot to go back to: {number}."
+msgstr "Snapshot per tornare indietro: {number}."
+
+msgid "Another program is installing packages: nothing was installed. The system update will be tried again at the next run."
+msgstr "Un altro programma sta installando pacchetti: non è stato installato niente. L'aggiornamento di sistema verrà ritentato al giro successivo."
+
+msgid "Shutdown and suspend could not be blocked during the update: nothing was installed. The system update will be tried again at the next run."
+msgstr "Non è stato possibile bloccare spegnimento e sospensione durante l'aggiornamento: non è stato installato niente. L'aggiornamento di sistema verrà ritentato al giro successivo."
+
+msgid "Last update run postponed ({when})"
+msgstr "Ultimo aggiornamento rimandato ({when})"
+
+msgid "Last update run failed ({when})"
+msgstr "Ultimo aggiornamento fallito ({when})"
+
+msgid "Updates postponed for {days} days by Remote Desktop sessions"
+msgstr "Aggiornamenti rimandati da {days} giorni per sessioni di Desktop remoto"
+
+msgid "Sessions that are open, or disconnected and never closed, hold the updates back. Close those that are no longer needed on the Remote Desktop page: nothing is closed or installed by force."
+msgstr "Le sessioni aperte, o scollegate e mai chiuse, rimandano gli aggiornamenti. Chiudi quelle che non servono più dalla pagina Desktop remoto: niente viene chiuso o installato forzatamente."
+
+msgid "Updates waiting: a Remote Desktop session was open"
+msgstr "Aggiornamenti rimandati: era aperta una sessione di Desktop remoto"
+
+msgid "Idle lock not available: {programs} not installed"
+msgstr "Blocco per inattività non disponibile: {programs} non installati"

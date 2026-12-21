@@ -93,8 +93,18 @@ address book import.
 - **Active Directory**: includes **Browser Kerberos SSO** (Firefox/Chromium SPNEGO allowlist) and
   **Password expiry notice** (periodic AD expiry warning and desktop `kpasswd` launcher).
 - **Sign-in & SSH**: includes **Screen lock & legal login banner** (managed `hypridle`/`hyprlock` policy for
-  local sessions only, excluding `oe-rdp`, plus an optional legal banner on the Enterprise login screen).
+  local sessions only, excluding `oe-rdp`; not available until both programs are installed, plus an optional legal banner on the Enterprise login screen).
 - **File Servers**: includes **Network drives at login** (asynchronous post-login SMB mounts per AD group via
   systemd user service, without modifying PAM).
 - **Updates & Recovery**: includes **Update policy** (scheduled notify-only or apply window with `snapper`
-  pre-update snapshot, domain-critical package exclusions, and no auto-reboot).
+  pre-update snapshot and no auto-reboot; the whole system is updated, the kernel included, and after a kernel
+  update users see *Restart to use the new kernel*). When `hyprland`, `aquamarine`, `hyprutils`, `samba`, `sssd`,
+  `krb5`, `omarchy` or `omarchy-settings` are waiting, nothing is installed and users are told: update by hand with `omarchy update`, then check
+  Remote Desktop (`oe-rdp-compat check` and a real connection).
+  Nothing is installed while a Remote Desktop session is open, a disconnected one included: the next hourly run in
+  the window tries again. After more than 7 days of this the page shows a warning; nothing is closed or installed by
+  force. While packages are being installed the computer refuses to shut down, restart or suspend; if this
+  cannot be ensured, or another program is installing packages, nothing is installed, users are told and the next run
+  tries again. If the check, the
+  snapshot or the update fails, users are told and the page shows why and the number of the snapshot to go back to
+  (`omarchy snapshot restore`).

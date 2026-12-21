@@ -34,7 +34,9 @@ if [[ -r /etc/omarchy-enterprise/login-banner.conf ]]; then
 fi
 
 # The language of the screen's messages.
-lang=$(sed -n 's/^LANG=["'\''"]\{0,1\}\([^"'\'']*\)["'\''"]\{0,1\}$/\1/p;q' /etc/locale.conf 2>/dev/null) && [[ -n $lang ]] && export LANG="$lang"
+# LANG may be on any line of locale.conf, quoted or not; the last one wins, as in a shell.
+lang=$(sed -n 's/^[[:space:]]*LANG=["'\''"]\{0,1\}\([^"'\''[:space:]]*\)["'\''"]\{0,1\}[[:space:]]*$/\1/p' /etc/locale.conf 2>/dev/null | tail -n 1)
+[[ -n $lang ]] && export LANG="$lang"
 
 # The greeter user has no home of its own to keep caches and state in.
 export XDG_CACHE_HOME=$XDG_RUNTIME_DIR/cache XDG_STATE_HOME=$XDG_RUNTIME_DIR/state XDG_DATA_HOME=$XDG_RUNTIME_DIR/data
