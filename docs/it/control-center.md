@@ -89,3 +89,16 @@ CardDAV e un calendario CalDAV (usa `{user}` nell'URL al posto del nome utente) 
 rubrica aziendale LDAP. Ogni utente inserisce solo la propria password la prima volta.
 Thunderbird può essere installato dalla stessa pagina. **Importa un file vCard** verifica
 un file `.vcf` e apre l'importazione della rubrica di Thunderbird.
+
+## Policy aziendali opzionali (spente di default)
+
+- **Active Directory**: include **SSO Kerberos nei browser** (lista domini SPNEGO per Firefox/Chromium) e
+  **Avviso scadenza password** (notifica periodica di scadenza AD e avvio `kpasswd` dal desktop).
+- **Accesso e SSH**: include **Blocco schermo e banner legale al login** (policy gestita `hypridle`/`hyprlock`
+  solo per sessioni locali, escluse le sessioni `oe-rdp`, più un banner legale opzionale sulla schermata di
+  accesso Enterprise).
+- **File Server**: include **Unità di rete al login** (montaggio SMB asincrono dopo il login per gruppo AD tramite
+  servizio utente systemd, senza modificare PAM).
+- **Aggiornamenti e ripristino**: include **Policy aggiornamenti** (finestra pianificata in sola notifica o
+  applicazione con snapshot `snapper` prima di aggiornare, esclusione dei pacchetti critici di dominio e nessun
+  riavvio automatico).

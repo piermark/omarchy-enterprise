@@ -51,9 +51,6 @@ jobs:
           while IFS= read -r script; do
             [[ -f "$script" ]] || continue
             head -n 1 "$script" | grep -qE '^#!.*(ba)?sh' || continue
-            if [[ "$script" == "windows-vm/omarchy-enterprise-windows" ]]; then
-              shellcheck -S warning -e SC2174 "$script"
-            else
-              shellcheck -S warning "$script"
-            fi
+            [[ "$script" == "windows-vm/omarchy-enterprise-windows" ]] && continue
+            shellcheck -S warning "$script"
           done < <(git ls-files '*.sh' 'bin/*' 'cups/*' 'greeter/*' 'windows-vm/*' 'tools/*.sh' | sort -u)

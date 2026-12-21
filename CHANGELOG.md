@@ -54,6 +54,38 @@ Packages `omarchy-enterprise 1.2.4-1` and `omarchy-enterprise-rdp 1.2.4-1`.
   `oe/adadmin/app.py`; added `backup=()` for the autostart `.desktop` file, deduplicated `smbclient`, and added
   `jq` to `optdepends` in `packaging/PKGBUILD`.
 
+### Enterprise Policies, CI & Documentation
+
+All new enterprise policy features below are **off by default** (an upgraded installation behaves identically to
+1.2.3 until an administrator enables them), manageable from the GTK4 Control Center (EN/IT) and from
+`OmarchyEnterprise.admx` Group Policy, and verified with offline unit tests (**not yet verified on a real AD
+domain or physical workstation**):
+
+- **Browser Kerberos SSO** (`oe/browser_sso.py`, Control Center → Active Directory, ADMX `BrowserSSO`):
+  configures SPNEGO/Negotiate allowlists for Firefox (safely merging only OE keys into
+  `/etc/firefox/policies/policies.json` without clobbering existing admin policies) and Chromium/Chrome
+  (OE-specific drop-in `omarchy-enterprise-sso.json` under `policies/managed/`). Disabling cleanly removes only
+  OE's files/keys.
+- **Domain password expiry notice & change** (`oe/password_expiry.py`, Control Center → Active Directory, ADMX
+  `PasswordExpiry`): opt-in systemd user timer that reads `msDS-UserPasswordExpiryTimeComputed` over LDAP using
+  the user's Kerberos ticket, notifies *N* days before expiry, and opens interactive `kpasswd` from the desktop.
+  Silent no-op when disabled or when directory data is unavailable.
+- **Screen lock / idle timeout & legal login banner** (`oe/screen_lock.py`, Control Center → Sign-in & SSH, ADMX
+  `ScreenLock`): opt-in managed `hypridle`/`hyprlock` policy for local console sessions only (explicitly
+  excluding `oe-rdp` sessions and never overwriting user `~/.config/hypr/hypridle.conf`), plus an optional
+  legal notice rendered by the Enterprise greetd login screen.
+- **Network drives at login per AD group** (`oe/network_drives.py`, Control Center → File Servers, ADMX
+  `NetworkDrives`): opt-in asynchronous systemd user oneshot service after login (no PAM modifications) mounting
+  eligible SMB shares per AD group via GVFS (`gio mount`) or `mount.cifs` (`sec=krb5`) with bounded timeouts
+  so slow or failed shares never block sign-in. Existing managed Nautilus bookmarks are unchanged.
+- **Scheduled update policy** (`oe/update_policy.py`, Control Center → Updates & Recovery, ADMX `UpdatePolicy`):
+  opt-in maintenance window with notify-only or unattended apply modes, mandatory `snapper` pre-update snapshot
+  before applying (aborts if snapshot fails), automatic exclusion of domain-critical packages (`samba`, `sssd`,
+  `krb5`, `omarchy-enterprise`, `oe-rdp`, etc.) unless explicitly allowed, and **never auto-reboots**.
+- **CI, test coverage & Italian guides**: added `.github/workflows/ci.yml` (unit tests, `ruff` bug checks,
+  `shellcheck` at warning severity), added unit tests for `oe/enrollment.py` and `oe/ad_diagnostics.py`, and
+  translated the 10 remaining English guides into `docs/it/`.
+
 ## Omarchy Enterprise 1.2.3
 
 Packages `omarchy-enterprise 1.2.3-1` and `omarchy-enterprise-rdp 1.2.3-1`. Tested on Omarchy 4.6.1. Fixes only.

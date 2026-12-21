@@ -87,3 +87,14 @@ user's name goes) and the LDAP company address book. Each user enters only
 their own password the first time. Thunderbird can be installed from the same
 page. **Import a vCard file** checks a `.vcf` file and opens Thunderbird's
 address book import.
+
+## Optional enterprise policies (off by default)
+
+- **Active Directory**: includes **Browser Kerberos SSO** (Firefox/Chromium SPNEGO allowlist) and
+  **Password expiry notice** (periodic AD expiry warning and desktop `kpasswd` launcher).
+- **Sign-in & SSH**: includes **Screen lock & legal login banner** (managed `hypridle`/`hyprlock` policy for
+  local sessions only, excluding `oe-rdp`, plus an optional legal banner on the Enterprise login screen).
+- **File Servers**: includes **Network drives at login** (asynchronous post-login SMB mounts per AD group via
+  systemd user service, without modifying PAM).
+- **Updates & Recovery**: includes **Update policy** (scheduled notify-only or apply window with `snapper`
+  pre-update snapshot, domain-critical package exclusions, and no auto-reboot).
