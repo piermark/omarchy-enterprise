@@ -18,6 +18,15 @@ Repository: **[github.com/piermark/omarchy-enterprise](https://github.com/pierma
 - **Windows VM GPU diagnostics & opt-in passthrough (experimental):** read-only IOMMU/GPU/SR-IOV detection in
   `winapp doctor` and `winapp gpu status`, plus opt-in VFIO/SR-IOV passthrough (`GPU_PASSTHROUGH=off` by default;
   experimental and untested on real hardware).
+- **Kerberos session ticket, Enterprise Guard & optional inbound RDP:** user service propagates SSSD's Kerberos
+  ticket cache to systemd/D-Bus/GVfs at the start of every desktop session so SMB shares work after logout/login;
+  Enterprise Guard automatically refreshes its baseline for unmodified package files on upgrade; *Incoming Remote
+  Desktop (RDP)* is optional in the Control Center and `hyprland`/`aquamarine`/`hyprutils` are held back only when
+  `omarchy-enterprise-rdp` is installed; Windows VM disables transparency effects on connect (classic app version
+  still needed for modern Windows 11 Store/WinUI menus in RemoteApp).
+- **Opt-in enterprise policies (off by default):** browser Kerberos SSO, domain password expiry notice, local
+  screen lock and legal login banner, AD-group network drives at login, and scheduled update policy with pre-update
+  `snapper` snapshots.
 
 **New in 1.2.3**
 
