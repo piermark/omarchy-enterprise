@@ -1,5 +1,29 @@
 # Changelog
 
+## Omarchy Enterprise 1.2.4
+
+Packages `omarchy-enterprise 1.2.4-1` and `omarchy-enterprise-rdp 1.2.4-1`.
+
+### Windows VM
+
+- **Hardened automatic suspension**: `omarchy-enterprise-windows-idle` now fails closed if `ss` is missing or
+  errors (never suspending an active session), validates boot timestamps, writes its idle state file atomically,
+  logs state transitions, and also counts active browser sessions on the `dockur/windows` noVNC viewer port
+  (`WEB_PORT=8006` by default, `0` to ignore). Outgoing RDP connections to other machines are never counted.
+- **Manual pause, resume and status controls**: new `omarchy-enterprise-windows --pause | --resume | --status`
+  commands, Control Center state/auto-pause rows with *Suspend now* / *Resume* buttons, a resume guard on the
+  RemoteApp enqueue path, and `winapp doctor` checks for `SUSPEND_AFTER_MINUTES`, `ss` availability, and
+  current idle elapsed time.
+- **Read-only GPU capability detection**: `omarchy-enterprise winapp doctor`, `winapp gpu status`, and the
+  Control Center Windows VM page report IOMMU state, PCI display devices, SR-IOV `totalvfs`, and a one-line
+  passthrough verdict from `/sys` (INFO-level only, no `lspci` dependency).
+- **Opt-in experimental GPU passthrough**: `omarchy-enterprise winapp gpu enable|disable` and
+  `GPU_PASSTHROUGH=off|vfio|sriov` / `GPU_PCI` in `windows-vm.conf` (off by default; container configuration
+  is unchanged when off). Includes strict safety guards (refuses when IOMMU is off without touching the
+  bootloader, refuses to unbind `boot_vga=1` or the only GPU, never installs DKMS modules, and rolls back to
+  the previous host driver on failure). **Experimental and untested on real hardware** (verified with offline
+  sysfs and compose unit tests only).
+
 ## Omarchy Enterprise 1.2.3
 
 Packages `omarchy-enterprise 1.2.3-1` and `omarchy-enterprise-rdp 1.2.3-1`. Tested on Omarchy 4.6.1. Fixes only.

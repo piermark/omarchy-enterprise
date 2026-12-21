@@ -21,8 +21,9 @@ START_UNIT = "omarchy-enterprise-windows-start.service"
 PAUSE_UNIT = "omarchy-enterprise-windows-pause.service"
 IDLE_TIMER = "omarchy-enterprise-windows-idle.timer"
 IDLE_STATE = Path("/run/omarchy-enterprise/windows-vm-idle-since")
-DEFAULTS = {"CONTAINER": "windows", "HOST": "127.0.0.1", "PORT": "3389", "DOMAIN_LOGIN": "yes", "DOMAIN_NETBIOS": "",
-            "SUSPEND_AFTER_MINUTES": "15", "PRESTART": "apps"}
+DEFAULTS = {"CONTAINER": "windows", "HOST": "127.0.0.1", "PORT": "3389", "WEB_PORT": "8006", "DOMAIN_LOGIN": "yes",
+            "DOMAIN_NETBIOS": "", "SUSPEND_AFTER_MINUTES": "15", "PRESTART": "apps",
+            "GPU_PASSTHROUGH": "off", "GPU_PCI": ""}
 # FreeRDP messages of the last connection → (level, what it means)
 LOG_PATTERNS = (
     (re.compile(r"NOT_IN_ALLOWLIST|RAIL_EXEC_E_NOT_IN_ALLOWLIST"), "FAIL",
@@ -107,7 +108,7 @@ def _tail(path, size=200_000):
         return ""
 
 
-def diagnose(*, run=subprocess.run, env=None, conf=None, port_open=_port_open, which=shutil.which, idle_state=IDLE_STATE):
+def diagnose(*, run=subprocess.run, env=None, conf=None, port_open=_port_open, which=shutil.which, idle_state=IDLE_STATE, sys_root=Path("/sys")):
     env = env if env is not None else os.environ
     conf = conf or read_conf()
     checks = []
@@ -158,6 +159,15 @@ def diagnose(*, run=subprocess.run, env=None, conf=None, port_open=_port_open, w
             except (OSError, ValueError):
                 pass
     add("INFO", "prestart", {"no": "off", "all": "at login for every user"}.get(conf.get("PRESTART"), "at login for users with Windows apps"))
+    # Read-only GPU capability check (INFO only, never WARN/FAIL for lacking a GPU)
+    from . import windows_gpu
+    gpu_info = windows_gpu.detect(sys_root)
+    gpu_mode = conf.get("GPU_PASSTHROUGH", "off") or "off"
+    gpu_pci = conf.get("GPU_PCI", "")
+    gpu_cfg = f"configured={gpu_mode}" + (f" ({gpu_pci})" if gpu_pci and gpu_mode != "off" else "")
+    add("INFO", "GPU", f"{gpu_cfg}; {windows_gpu.summary_line(gpu_info)}")
+    if gpu_mode != "off" and minutes != "0":
+        add("INFO", "GPU", "note: VM suspension (docker pause) may be incompatible with VFIO GPU passthrough")
     # Account and password (never shown)
     account = windows_account(conf, env=env)
     if not account:

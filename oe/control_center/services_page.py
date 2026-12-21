@@ -889,6 +889,13 @@ def windows_launcher(center):
                    _("Running") if vm_state == "active" else
                    _("Failed") if vm_state == "failed" else _("Stopped"))
     rows.add(Adw.ActionRow(title=_("State"), subtitle=state_label))
+    from .. import windows_gpu
+    gpu_info = windows_gpu.detect()
+    gpu_mode = conf.get("GPU_PASSTHROUGH", "off") or "off"
+    gpu_pci = conf.get("GPU_PCI", "")
+    gpu_sub = ((_("Off") if gpu_mode == "off" else f"{gpu_mode}" + (f" ({gpu_pci})" if gpu_pci else ""))
+               + f" — {gpu_info['verdict']}")
+    rows.add(Adw.ActionRow(title=_("GPU passthrough"), subtitle=gpu_sub))
     minutes = conf.get("SUSPEND_AFTER_MINUTES", "15")
     if minutes == "0":
         rows.add(Adw.ActionRow(title=_("Automatic suspension"), subtitle=_("Off")))

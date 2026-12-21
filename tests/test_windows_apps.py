@@ -417,6 +417,64 @@ echo "$*" >> {tmp}/calls''',
             self.assertEqual(out2.returncode, 0)
             self.assertFalse((tmp / "calls").exists())
 
+    def test_idle_counts_novnc_web_port_and_ignores_outgoing_rdp_to_other_hosts(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "bin").mkdir()
+            run = tmp / "run"
+            run.mkdir()
+            (tmp / "uptime").write_text("3600.0 0\n")
+            (tmp / "bin" / "systemctl").write_text(
+                "#!/bin/bash\n"
+                'case "$1 $3" in\n'
+                '  "is-active omarchy-enterprise-windows-start.service") exit 0 ;;\n'
+                '  "is-active omarchy-enterprise-windows-pause.service") exit 3 ;;\n'
+                'esac\n'
+                '[ "$1" = show ] && { echo 0; exit 0; }\n'
+                f'echo "$*" >> {tmp}/calls\n'
+            )
+            (tmp / "bin" / "systemctl").chmod(0o755)
+            # Fake ss that inspects the filter expression and matches against a list of active dst:port endpoints.
+            (tmp / "bin" / "ss").write_text(
+                "#!/bin/bash\n"
+                f'filter="${{@: -1}}"\n'
+                f'while IFS= read -r ep; do\n'
+                '  h="${ep%:*}"; p="${ep##*:}"\n'
+                '  [[ $filter == *"dst $h and dport = :$p"* ]] && echo "ESTAB 0 0 127.0.0.1:50000 $ep"\n'
+                f'done < {tmp}/endpoints\n'
+                'exit 0\n'
+            )
+            (tmp / "bin" / "ss").chmod(0o755)
+            script = (self.VM / "omarchy-enterprise-windows-idle").read_text()
+            script = script.replace("CONF=/etc/omarchy-enterprise/windows-vm.conf", f"CONF={tmp}/conf")
+            script = script.replace("/run/omarchy-enterprise", str(run))
+            script = script.replace("/proc/uptime", f"{tmp}/uptime")
+
+            # Case A: active browser noVNC connection on 127.0.0.1:8006 -> must NOT suspend and resets state
+            (tmp / "conf").write_text("SUSPEND_AFTER_MINUTES=15\n")  # legacy conf without WEB_PORT defaults to 8006
+            (run / "windows-vm-idle-since").write_text(str(int(time.time()) - 30 * 60))
+            (tmp / "endpoints").write_text("127.0.0.1:8006\n")
+            out = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True, text=True, timeout=10)
+            self.assertEqual(out.returncode, 0)
+            self.assertFalse((tmp / "calls").exists())
+            self.assertFalse((run / "windows-vm-idle-since").exists())
+
+            # Case B: WEB_PORT=0 ignores 127.0.0.1:8006 -> suspends
+            (tmp / "conf").write_text("SUSPEND_AFTER_MINUTES=15\nWEB_PORT=0\n")
+            (run / "windows-vm-idle-since").write_text(str(int(time.time()) - 30 * 60))
+            out2 = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True, text=True, timeout=10)
+            self.assertEqual(out2.returncode, 0)
+            self.assertIn("start omarchy-enterprise-windows-pause.service", (tmp / "calls").read_text())
+            (tmp / "calls").unlink()
+
+            # Case C: outgoing RDP sessions to OTHER hosts (e.g. 10.20.30.40:3389) are ignored -> VM still suspends
+            (tmp / "conf").write_text("HOST=127.0.0.1\nPORT=3389\nSUSPEND_AFTER_MINUTES=15\n")
+            (run / "windows-vm-idle-since").write_text(str(int(time.time()) - 30 * 60))
+            (tmp / "endpoints").write_text("10.20.30.40:3389\n192.168.1.50:3389\n")
+            out3 = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True, text=True, timeout=10)
+            self.assertEqual(out3.returncode, 0)
+            self.assertIn("start omarchy-enterprise-windows-pause.service", (tmp / "calls").read_text())
+
     def test_idle_vm_is_suspended_after_the_set_minutes_only(self):
         self.assertEqual(self._idle(connections=0, since=16), (0, "start omarchy-enterprise-windows-pause.service\n", False))
         self.assertEqual(self._idle(connections=0, since=10), (0, "", True))

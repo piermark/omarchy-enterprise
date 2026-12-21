@@ -325,6 +325,13 @@ def parser():
     winapp_engine = winapp_actions.add_parser("engine", help="open an app with Wine, the VM, or automatically")
     winapp_engine.add_argument("id")
     winapp_engine.add_argument("engine", choices=("auto", "wine", "vm"))
+    winapp_gpu = winapp_actions.add_parser("gpu", help="inspect or configure experimental GPU passthrough for the Windows VM")
+    winapp_gpu_actions = winapp_gpu.add_subparsers(dest="gpu_action", required=True)
+    winapp_gpu_actions.add_parser("status", help="show IOMMU, GPUs, SR-IOV capability and current passthrough state")
+    winapp_gpu_enable = winapp_gpu_actions.add_parser("enable", help="enable experimental GPU passthrough (requires root)")
+    winapp_gpu_enable.add_argument("--mode", choices=("vfio", "sriov"), required=True, help="passthrough mode")
+    winapp_gpu_enable.add_argument("--pci", default=None, help="PCI address (0000:xx:yy.z), or omit to auto-pick")
+    winapp_gpu_actions.add_parser("disable", help="disable GPU passthrough and restore the host driver (requires root)")
     work = commands.add_parser("workstation", help="join the domain and configure this PC like a reference workstation")
     work.add_argument("action", choices=("export", "apply", "status"))
     work.add_argument("--profile", help="workstation profile (TOML) to apply")
@@ -704,6 +711,26 @@ def main():
                 checks = winapp_doctor.diagnose()
                 print(winapp_doctor.report(checks))
                 return 1 if any(level == "FAIL" for level, _n, _d in checks) else 0
+            elif args.winapp_action == "gpu":
+                from . import winapp_doctor, windows_gpu
+                if args.gpu_action == "status":
+                    conf = winapp_doctor.read_conf()
+                    info = windows_gpu.detect()
+                    mode = conf.get("GPU_PASSTHROUGH", "off") or "off"
+                    pci = conf.get("GPU_PCI", "")
+                    print(f"configured={mode}" + (f" ({pci})" if pci and mode != "off" else ""))
+                    print(windows_gpu.summary_line(info))
+                elif args.gpu_action == "enable":
+                    state = windows_gpu.enable(args.mode, args.pci)
+                    print(f"enabled experimental GPU passthrough: mode={state['mode']} pci={state['pci']} "
+                          f"(iommu_group={state['iommu_group']})")
+                    print("note: set SUSPEND_AFTER_MINUTES=0 in /etc/omarchy-enterprise/windows-vm.conf "
+                          "while VFIO GPU passthrough is active, and recreate the dockur/windows container "
+                          "with the VFIO devices and ARGUMENTS.")
+                else:
+                    res = windows_gpu.disable()
+                    restored = f" (restored {res['restored_pci']})" if res.get("restored_pci") else ""
+                    print(f"disabled GPU passthrough{restored}")
             elif args.winapp_action == "window-watch":
                 from . import winapp_watch as watcher
                 watcher.watch(args.run_dir, args.owner_pid)

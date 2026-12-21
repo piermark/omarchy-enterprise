@@ -98,6 +98,8 @@ chiudere e riaprire Edge la mostra di nuovo intera.
   da questo PC (nessuna app Windows e nessun desktop Windows aperto, tutti gli utenti) la VM viene sospesa
   (`docker pause`: memoria e programmi aperti restano, la VM non usa CPU). Aprire un'app la riprende in meno di un
   secondo. `SUSPEND_AFTER_MINUTES=0` la disattiva. Controllo ogni minuto con `omarchy-enterprise-windows-idle.timer`.
+  Anche una sessione browser aperta sul viewer noVNC di dockur/windows (`WEB_PORT=8006` predefinito, `0` per
+  ignorarla) conta come connessione attiva. Le sessioni RDP verso altri computer non vengono mai conteggiate.
   Puoi anche sospendere o riprendere manualmente con `omarchy-enterprise-windows --pause` / `--resume` (o dal
   Centro di controllo → VM Windows), e controllare lo stato con `--status`.
   Un vero salvataggio su disco (libvirt *managedsave*) non è possibile: la VM gira in un container Docker.
@@ -241,3 +243,63 @@ firmatario, la risposta (`opened`, `cancelled`, `blocked`, `moved-to-vm`) e dove
 
 Riga di comando: `omarchy-enterprise winapp open FILE…` (chiede conferma in una finestra; senza sessione grafica non
 parte nulla).
+
+## Accelerazione GPU (sperimentale)
+
+Per impostazione predefinita la VM Windows usa il rendering software (`GPU_PASSTHROUGH=off`). Per i normali
+programmi d'ufficio e le console di amministrazione su RDP/RemoteApp locale, una GPU dedicata non porta
+benefici apprezzabili e non è consigliata.
+
+> **Non è per il gaming.** Il passthrough GPU in Omarchy Enterprise è pensato solo per applicazioni Windows
+> che richiedono davvero grafica hardware (come CAD o visualizzatori grafici), non per i giochi:
+> RDP/RemoteApp introduce latenza e molti sistemi anti-cheat bloccano le macchine virtuali. Per giocare su
+> Linux la strada consigliata è Steam con Proton, che Omarchy installa direttamente dal proprio menu. Questa
+> funzione è distinta anche dall'opzione `umu-launcher`/Proton di Omarchy Enterprise per le app Windows da
+> ufficio sul PC host.
+
+### Controllo dell'hardware
+
+Esegui `omarchy-enterprise winapp gpu status` (o `omarchy-enterprise winapp doctor`) per verificare in sola
+lettura i gruppi IOMMU, le GPU PCI presenti e il supporto SR-IOV.
+
+### Modalità supportate (opt-in)
+
+- **Nessuna (`GPU_PASSTHROUGH=off`, predefinita)**: la scelta più sicura; compatibile con la sospensione
+  automatica (`docker pause`).
+- **Seconda GPU dedicata via VFIO (`GPU_PASSTHROUGH=vfio`)**: passa una seconda GPU non primaria tramite
+  `vfio-pci` al container `dockur/windows` (`/dev/vfio/vfio`, `/dev/vfio/<gruppo>`, `ARGUMENTS` di QEMU con
+  `-device vfio-pci,host=...`, `memlock` illimitato). Omarchy Enterprise rifiuta di staccare la GPU che pilota
+  lo schermo host (`boot_vga=1`) o l'unica GPU del PC.
+- **Funzione virtuale Intel SR-IOV (`GPU_PASSTHROUGH=sriov`)**: passa una VF Intel SR-IOV se l'host usa un
+  driver compatibile come [strongtz/i915-sriov-dkms](https://github.com/strongtz/i915-sriov-dkms) (DKMS fuori
+  dal kernel). Omarchy Enterprise **non** installa mai moduli DKMS e **non** modifica mai il bootloader o i
+  parametri del kernel. Il driver upstream `xe` presenta attualmente errori IOMMU DMA noti su iGPU Alder Lake-S.
+
+### Attivazione e ripristino
+
+1. Abilita VT-d / AMD-Vi nel BIOS UEFI e aggiungi manualmente `intel_iommu=on iommu=pt` (o
+   `amd_iommu=on iommu=pt`) ai parametri del kernel, poi riavvia.
+2. Attiva il passthrough come root:
+   ```sh
+   sudo omarchy-enterprise winapp gpu enable --mode vfio [--pci 0000:xx:yy.z]
+   # oppure, con driver SR-IOV già installato e configurato:
+   sudo omarchy-enterprise winapp gpu enable --mode sriov [--pci 0000:xx:yy.z]
+   ```
+3. Imposta `SUSPEND_AFTER_MINUTES=0` in `/etc/omarchy-enterprise/windows-vm.conf` finché il passthrough VFIO
+   è attivo (`docker pause` non è in genere compatibile con dispositivi PCI VFIO) e ricrea il container con i
+   dispositivi VFIO e `ARGUMENTS`.
+4. Per annullare in qualsiasi momento e ripristinare il driver host precedente:
+   ```sh
+   sudo omarchy-enterprise winapp gpu disable
+   ```
+
+### Rischi e riferimenti upstream
+
+- **Sperimentale**: nella 1.2.4 il passthrough GPU è opt-in e non testato su hardware reale.
+- I driver DKMS esterni (`i915-sriov-dkms`) possono rompersi con gli aggiornamenti del kernel su Arch/Omarchy
+  e compromettere lo schermo host.
+- L'opzione upstream `GPU: "Y"` + `/dev/dri` di `dockur/windows` è pensata per la transcodifica video su
+  Linux, non come scheda grafica Windows; per Windows serve VFIO.
+- Riferimenti: [dockur/windows](https://github.com/dockur/windows),
+  [dockur/windows#22](https://github.com/dockur/windows/issues/22),
+  [strongtz/i915-sriov-dkms](https://github.com/strongtz/i915-sriov-dkms).

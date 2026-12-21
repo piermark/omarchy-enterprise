@@ -5,14 +5,14 @@
 # apps or the Windows desktop, any user). Run every minute by omarchy-enterprise-windows-idle.timer (root).
 set -uo pipefail
 CONF=/etc/omarchy-enterprise/windows-vm.conf
-HOST=127.0.0.1 PORT=3389 SUSPEND_AFTER_MINUTES=15
+HOST=127.0.0.1 PORT=3389 WEB_PORT=8006 SUSPEND_AFTER_MINUTES=15
 if [[ -r $CONF ]]; then
   while IFS='=' read -r key value; do
     value=${value%\"}; value=${value#\"}
-    case $key in HOST|PORT|SUSPEND_AFTER_MINUTES) printf -v "$key" '%s' "$value" ;; esac
+    case $key in HOST|PORT|WEB_PORT|SUSPEND_AFTER_MINUTES) printf -v "$key" '%s' "$value" ;; esac
   done < <(grep -E '^[A-Z_]+=' "$CONF")
 fi
-[[ $SUSPEND_AFTER_MINUTES =~ ^[0-9]+$ && $PORT =~ ^[0-9]+$ && $HOST =~ ^[0-9.]+$ ]] || { echo "invalid windows-vm.conf" >&2; exit 1; }
+[[ $SUSPEND_AFTER_MINUTES =~ ^[0-9]+$ && $PORT =~ ^[0-9]+$ && $WEB_PORT =~ ^[0-9]+$ && $HOST =~ ^[0-9.]+$ ]] || { echo "invalid windows-vm.conf" >&2; exit 1; }
 STATE=/run/omarchy-enterprise/windows-vm-idle-since
 mkdir -p /run/omarchy-enterprise
 if ((SUSPEND_AFTER_MINUTES == 0)) || ! systemctl is-active --quiet omarchy-enterprise-windows-start.service \
@@ -29,6 +29,15 @@ if [[ -n $ss_out ]]; then
   connections=$(printf '%s\n' "$ss_out" | wc -l)
 else
   connections=0
+fi
+if ((WEB_PORT > 0)); then
+  if ! ss_web=$(ss -Htn state established "( dst $HOST and dport = :$WEB_PORT )" 2>/dev/null); then
+    echo "ss failed on web viewer port: skipping Windows VM idle check" >&2; exit 1
+  fi
+  if [[ -n $ss_web ]]; then
+    web_connections=$(printf '%s\n' "$ss_web" | wc -l)
+    connections=$((connections + web_connections))
+  fi
 fi
 now=$(date +%s)
 if ((connections > 0)); then
