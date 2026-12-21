@@ -146,5 +146,21 @@
         <decimal id="CheckIntervalHours" valueName="CheckIntervalHours" minValue="1" maxValue="168"/>
       </elements>
     </policy>
+    <policy name="ScreenLock" class="Machine" displayName="$(string.ScreenLock)" explainText="$(string.ScreenLock_Help)"
+            presentation="$(presentation.ScreenLock)" key="Software\Policies\OmarchyEnterprise\ScreenLock" valueName="Enabled">
+      <parentCategory ref="OmarchyEnterprise"/>
+      <supportedOn ref="SUPPORTED_OmarchyEnterprise20"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+      <elements>
+        <decimal id="IdleTimeoutMinutes" valueName="IdleTimeoutMinutes" minValue="1" maxValue="240"/>
+        <decimal id="DpmsOffMinutes" valueName="DpmsOffMinutes" minValue="0" maxValue="480"/>
+        <boolean id="BannerEnabled" valueName="BannerEnabled">
+          <trueValue><decimal value="1"/></trueValue><falseValue><decimal value="0"/></falseValue>
+        </boolean>
+        <text id="BannerTitle" valueName="BannerTitle" maxLength="120"/>
+        <text id="BannerText" valueName="BannerText" maxLength="1000"/>
+      </elements>
+    </policy>
   </policies>
 </policyDefinitions>

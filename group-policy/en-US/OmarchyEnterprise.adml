@@ -87,6 +87,8 @@ Disabled or Not configured: each user chooses (Automatic by default).</string>
       <string id="BrowserSSO_Help">Configures SPNEGO/Negotiate Kerberos single sign-on in Firefox and Chromium/Chrome for the listed domains. Off by default.</string>
       <string id="PasswordExpiry">Domain password expiry notice</string>
       <string id="PasswordExpiry_Help">Notifies signed-in domain users N days before their Active Directory password expires. Off by default.</string>
+      <string id="ScreenLock">Screen lock and legal login banner</string>
+      <string id="ScreenLock_Help">Sets an idle screen-lock policy (hypridle/hyprlock) for local console sessions (excluding oe-rdp) and an optional legal notice on the Enterprise login screen. Off by default.</string>
     </stringTable>
     <presentationTable>
       <presentation id="RemoteDesktop">
@@ -130,6 +132,13 @@ Disabled or Not configured: each user chooses (Automatic by default).</string>
       <presentation id="PasswordExpiry">
         <decimalTextBox refId="WarnDays" defaultValue="14">Notify this many days before expiry</decimalTextBox>
         <decimalTextBox refId="CheckIntervalHours" defaultValue="6">Check interval (hours)</decimalTextBox>
+      </presentation>
+      <presentation id="ScreenLock">
+        <decimalTextBox refId="IdleTimeoutMinutes" defaultValue="10">Lock screen after idle minutes</decimalTextBox>
+        <decimalTextBox refId="DpmsOffMinutes" defaultValue="0">Turn display off after idle minutes (0 = disabled)</decimalTextBox>
+        <checkBox refId="BannerEnabled" defaultChecked="false">Show legal banner on the Enterprise login screen</checkBox>
+        <textBox refId="BannerTitle"><label>Legal banner title</label></textBox>
+        <textBox refId="BannerText"><label>Legal banner text</label></textBox>
       </presentation>
     </presentationTable>
   </resources>

@@ -31,7 +31,7 @@ import os
 import re
 import time
 
-from . import browser_sso, enterprise_services as es, password_expiry
+from . import browser_sso, enterprise_services as es, password_expiry, screen_lock
 from . import firewall, laps, login_screen, os_report, proxy, remote_shell, wine_apps
 from . import workstation_setup as ws
 
@@ -42,7 +42,7 @@ TEMPLATES = "/usr/share/omarchy-enterprise/group-policy"
 GPO_LABEL = "gpo rdp"
 GUID = re.compile(r"\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}")
 DOMAIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?")
-AREAS = ("rdp", "ssh", "proxy", "firewall", "admins", "login_screen", "browser_sso", "password_expiry", "winapps")
+AREAS = ("rdp", "ssh", "proxy", "firewall", "admins", "login_screen", "browser_sso", "password_expiry", "screen_lock", "winapps")
 
 
 class Unavailable(RuntimeError):
@@ -223,6 +223,16 @@ def settings(keys, domain):
             "warn_days": _number(pexp, "WarnDays") or password_expiry.DEFAULTS["warn_days"],
             "check_interval_hours": _number(pexp, "CheckIntervalHours") or password_expiry.DEFAULTS["check_interval_hours"],
         }
+    slock = _section(keys, "ScreenLock")
+    if slock and (_flag(slock, "Enabled") is not None or _flag(slock, "BannerEnabled") is not None):
+        out["screen_lock"] = {
+            "enabled": bool(_flag(slock, "Enabled")),
+            "idle_timeout_minutes": _number(slock, "IdleTimeoutMinutes") or screen_lock.DEFAULTS["idle_timeout_minutes"],
+            "dpms_off_minutes": _number(slock, "DpmsOffMinutes") or 0,
+            "banner_enabled": bool(_flag(slock, "BannerEnabled")),
+            "banner_title": _string(slock, "BannerTitle") or "",
+            "banner_text": _string(slock, "BannerText") or "",
+        }
     return out
 
 
@@ -360,6 +370,25 @@ def _apply_password_expiry(host, wanted, lines):
     return True
 
 
+def _apply_screen_lock(host, wanted, lines):
+    current = screen_lock.read_config(host.root)
+    desired = screen_lock.validate(wanted)
+    st = screen_lock.status(host.root)
+    want_lock = desired["enabled"]
+    want_banner = desired["banner_enabled"] and bool(desired["banner_text"])
+    if not want_lock and not want_banner:
+        if not current["enabled"] and not current["banner_enabled"] and not st["service_enabled"] and not st["banner_present"]:
+            lines.append("Screen lock & login banner: off (unchanged)")
+            return False
+        lines += ["Screen lock & login banner:"] + [f"  {line}" for line in screen_lock.disable(root=host.root)]
+        return True
+    if current == desired and st["service_enabled"] == want_lock and st["banner_present"] == want_banner:
+        lines.append("Screen lock & login banner: unchanged")
+        return False
+    lines += ["Screen lock & login banner:"] + [f"  {line}" for line in screen_lock.apply(desired, root=host.root)]
+    return True
+
+
 def _apply_winapps(host, write, wanted, lines):
     """Writes (or removes, when no GPO configures it any more) the Windows apps policy read by every user."""
     path = host.path(wine_apps.POLICY)
@@ -393,7 +422,8 @@ def apply(host, write, restore, ok, configured, previous=(), dry_run=False):
              ("admins", lambda w: _apply_admins(host, write, restore, ok, w, lines)),
              ("login_screen", lambda w: _apply_login(host, write, restore, ok, w, lines)),
              ("browser_sso", lambda w: _apply_browser_sso(host, w, lines)),
-             ("password_expiry", lambda w: _apply_password_expiry(host, w, lines)))
+             ("password_expiry", lambda w: _apply_password_expiry(host, w, lines)),
+             ("screen_lock", lambda w: _apply_screen_lock(host, w, lines)))
     for area, step in steps:
         if area not in configured:
             continue

@@ -1344,6 +1344,61 @@ def password_expiry_section(center):
     return box
 
 
+def screen_lock_section(center):
+    """Sign-in & SSH page: opt-in idle screen lock (non-RDP) and legal login banner."""
+    from .. import screen_lock
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(
+        box,
+        _("Screen lock & legal login banner"),
+        _("Off by default. Enforces idle screen locking via hypridle/hyprlock on local console sessions only "
+          "(oe-rdp sessions are excluded) without overwriting user config files, and optionally shows a legal "
+          "notice on the Enterprise login screen."),
+    )
+    st = screen_lock.status()
+    parts = []
+    if st["enabled"]:
+        parts.append(_("Lock after {minutes} min").format(minutes=st["idle_timeout_minutes"]))
+    if st["banner_enabled"] and st["banner_text"]:
+        parts.append(_("Legal banner active"))
+    rows.add(Adw.ActionRow(title=_("Current state"), subtitle=", ".join(parts) if parts else _("Off")))
+
+    lock_sw = _switch(rows, _("Enable idle screen lock policy"), bool(st["enabled"]))
+    idle_min = _spin(rows, _("Idle timeout before lock (minutes)"), int(st["idle_timeout_minutes"]), 1, 240)
+    dpms_min = _spin(rows, _("Display off timeout (minutes, 0 = off)"), int(st["dpms_off_minutes"]), 0, 480)
+    banner_sw = _switch(rows, _("Show legal banner on Enterprise login screen"), bool(st["banner_enabled"]))
+    banner_title = _text(rows, _("Legal banner title"), st["banner_title"])
+    banner_text = _text(rows, _("Legal banner text"), st["banner_text"])
+
+    def on_apply():
+        want_lock = lock_sw.get_active()
+        want_banner = banner_sw.get_active() and bool(banner_text.get_text().strip())
+        if not want_lock and not want_banner:
+            _run_oe_admin(center, _("Screen lock & legal login banner"), ["screen-lock", "disable"])
+            return
+        cmd = [
+            "screen-lock", "apply",
+            "--idle-minutes", str(int(idle_min.get_value())),
+            "--dpms-minutes", str(int(dpms_min.get_value())),
+        ]
+        if want_lock:
+            cmd.append("--enable-lock")
+        if want_banner:
+            cmd += [
+                "--enable-banner",
+                "--banner-title", banner_title.get_text().strip(),
+                "--banner-text", banner_text.get_text().strip(),
+            ]
+        _run_oe_admin(center, _("Screen lock & legal login banner"), cmd)
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Apply"), on_apply))
+    actions.append(button(_("Disable"), lambda: _run_oe_admin(
+        center, _("Screen lock & legal login banner"), ["screen-lock", "disable"])))
+    box.append(actions)
+    return box
+
+
 def _admin_action(center, title, args):
     def operation(_token):
         return run_admin(args, timeout=300)

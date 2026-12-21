@@ -23,6 +23,16 @@ if [[ -r /etc/omarchy-enterprise/login-screen.conf ]]; then
   done < /etc/omarchy-enterprise/login-screen.conf
 fi
 
+# Optional legal login banner (written by screen-lock policy when enabled).
+if [[ -r /etc/omarchy-enterprise/login-banner.conf ]]; then
+  while IFS='=' read -r key value; do
+    case $key in
+      title) export OE_LOGIN_BANNER_TITLE=$value ;;
+      text) export OE_LOGIN_BANNER_TEXT=$value ;;
+    esac
+  done < /etc/omarchy-enterprise/login-banner.conf
+fi
+
 # The language of the screen's messages.
 lang=$(sed -n 's/^LANG=["'\''"]\{0,1\}\([^"'\'']*\)["'\''"]\{0,1\}$/\1/p;q' /etc/locale.conf 2>/dev/null) && [[ -n $lang ]] && export LANG="$lang"
 

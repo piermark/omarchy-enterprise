@@ -175,6 +175,7 @@ class Center(Adw.Application):
             self.body.append(services_page.domain_tools(self))
         elif self.route == "access":
             self.body.append(services_page.access_page(self, view.advanced or {}))
+            self.body.append(services_page.screen_lock_section(self))
         elif self.route == "grouppolicy":
             self.body.append(services_page.group_policy_page(self, (view.advanced or {}).get("grouppolicy") or {}))
         elif self.route == "firewall":

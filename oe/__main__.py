@@ -300,6 +300,18 @@ def parser():
     pexp_check = pexp_sub.add_parser("check", help="check current user's AD password expiry")
     pexp_check.add_argument("--notify", action="store_true", help="send desktop notification if expiring")
     pexp_sub.add_parser("change", help="open interactive kpasswd to change domain password")
+    slock = commands.add_parser("screen-lock", help="managed screen lock idle timeout and legal login banner")
+    slock_sub = slock.add_subparsers(dest="slock_action", required=True)
+    slock_sub.add_parser("status", help="show screen lock and login banner status")
+    slock_apply = slock_sub.add_parser("apply", help="apply screen lock and/or legal login banner policy")
+    slock_apply.add_argument("--enable-lock", action="store_true", help="enable managed screen lock policy")
+    slock_apply.add_argument("--idle-minutes", type=int, default=10, help="idle minutes before lock (1-240)")
+    slock_apply.add_argument("--dpms-minutes", type=int, default=0, help="idle minutes before DPMS off (0=disabled)")
+    slock_apply.add_argument("--enable-banner", action="store_true", help="enable legal login banner on greeter")
+    slock_apply.add_argument("--banner-title", default="", help="legal login banner title")
+    slock_apply.add_argument("--banner-text", default="", help="legal login banner text")
+    slock_sub.add_parser("disable", help="disable screen lock policy and legal login banner")
+    slock_sub.add_parser("run-idle", help=argparse.SUPPRESS)
     receive = commands.add_parser("migrate-receive", help=argparse.SUPPRESS)  # run by the migration as the user
     receive.add_argument("what", choices=("files", "settings"))
     receive.add_argument("kind", nargs="?")
@@ -834,6 +846,29 @@ def main():
                 password_expiry.launch_password_change()
         except (password_expiry.Invalid, OSError) as error:
             print(f"omarchy-enterprise password-expiry: {error}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "screen-lock":
+        from . import screen_lock
+        try:
+            if args.slock_action == "status":
+                print(json.dumps(screen_lock.status(), indent=2))
+            elif args.slock_action == "disable":
+                print("\n".join(screen_lock.disable()))
+            elif args.slock_action == "run-idle":
+                return screen_lock.run_idle()
+            else:
+                doc = {
+                    "enabled": bool(args.enable_lock),
+                    "idle_timeout_minutes": args.idle_minutes,
+                    "dpms_off_minutes": args.dpms_minutes,
+                    "banner_enabled": bool(args.enable_banner),
+                    "banner_title": args.banner_title,
+                    "banner_text": args.banner_text,
+                }
+                print("\n".join(screen_lock.apply(doc)))
+        except (screen_lock.Invalid, OSError) as error:
+            print(f"omarchy-enterprise screen-lock: {error}", file=sys.stderr)
             return 1
         return 0
     if args.command == "gpresult":

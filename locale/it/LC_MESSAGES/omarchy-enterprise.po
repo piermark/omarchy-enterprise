@@ -5746,3 +5746,33 @@ msgstr "Intervallo di controllo (ore)"
 
 msgid "Change domain password"
 msgstr "Cambia password di dominio"
+
+msgid "Screen lock & legal login banner"
+msgstr "Blocco schermo e banner legale al login"
+
+msgid "Off by default. Enforces idle screen locking via hypridle/hyprlock on local console sessions only (oe-rdp sessions are excluded) without overwriting user config files, and optionally shows a legal notice on the Enterprise login screen."
+msgstr "Spento per impostazione predefinita. Applica il blocco schermo per inattività tramite hypridle/hyprlock solo sulle sessioni locali (escluse le sessioni oe-rdp) senza sovrascrivere i file utente, e opzionalmente mostra un avviso legale sulla schermata di accesso Enterprise."
+
+msgid "Lock after {minutes} min"
+msgstr "Blocco dopo {minutes} min"
+
+msgid "Legal banner active"
+msgstr "Banner legale attivo"
+
+msgid "Enable idle screen lock policy"
+msgstr "Attiva policy di blocco schermo per inattività"
+
+msgid "Idle timeout before lock (minutes)"
+msgstr "Inattività prima del blocco (minuti)"
+
+msgid "Display off timeout (minutes, 0 = off)"
+msgstr "Spegnimento monitor (minuti, 0 = spento)"
+
+msgid "Show legal banner on Enterprise login screen"
+msgstr "Mostra banner legale sulla schermata di accesso Enterprise"
+
+msgid "Legal banner title"
+msgstr "Titolo del banner legale"
+
+msgid "Legal banner text"
+msgstr "Testo del banner legale"

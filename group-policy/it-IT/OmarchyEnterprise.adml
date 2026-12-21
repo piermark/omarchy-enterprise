@@ -87,6 +87,8 @@ Disattivato o Non configurato: ogni utente sceglie (Automatico come predefinito)
       <string id="BrowserSSO_Help">Configura l'accesso singolo Kerberos (SPNEGO/Negotiate) in Firefox e Chromium/Chrome per i domini elencati. Spento per impostazione predefinita.</string>
       <string id="PasswordExpiry">Avviso di scadenza password di dominio</string>
       <string id="PasswordExpiry_Help">Avvisa gli utenti di dominio connessi N giorni prima della scadenza della password Active Directory. Spento per impostazione predefinita.</string>
+      <string id="ScreenLock">Blocco schermo e banner legale al login</string>
+      <string id="ScreenLock_Help">Imposta il blocco schermo per inattività (hypridle/hyprlock) sulle sessioni locali (escluse le sessioni oe-rdp) e un avviso legale opzionale sulla schermata di accesso Enterprise. Spento per impostazione predefinita.</string>
     </stringTable>
     <presentationTable>
       <presentation id="RemoteDesktop">
@@ -130,6 +132,13 @@ Disattivato o Non configurato: ogni utente sceglie (Automatico come predefinito)
       <presentation id="PasswordExpiry">
         <decimalTextBox refId="WarnDays" defaultValue="14">Avvisa questo numero di giorni prima della scadenza</decimalTextBox>
         <decimalTextBox refId="CheckIntervalHours" defaultValue="6">Intervallo di controllo (ore)</decimalTextBox>
+      </presentation>
+      <presentation id="ScreenLock">
+        <decimalTextBox refId="IdleTimeoutMinutes" defaultValue="10">Blocca lo schermo dopo minuti di inattività</decimalTextBox>
+        <decimalTextBox refId="DpmsOffMinutes" defaultValue="0">Spegni il monitor dopo minuti di inattività (0 = disabilitato)</decimalTextBox>
+        <checkBox refId="BannerEnabled" defaultChecked="false">Mostra il banner legale sulla schermata di accesso Enterprise</checkBox>
+        <textBox refId="BannerTitle"><label>Titolo del banner legale</label></textBox>
+        <textBox refId="BannerText"><label>Testo del banner legale</label></textBox>
       </presentation>
     </presentationTable>
   </resources>
