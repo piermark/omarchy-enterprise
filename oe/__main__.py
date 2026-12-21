@@ -281,6 +281,15 @@ def parser():
     gpupdate.add_argument("--dry-run", action="store_true", help="show what would change, change nothing")
     gpupdate.add_argument("--laps-reset", action="store_true", help="change the LAPS password of the local administrator now")
     commands.add_parser("gpresult", help="Group Policy applied to this PC")
+    bsso = commands.add_parser("browser-sso", help="Kerberos SSO policy for Firefox and Chromium/Chrome")
+    bsso_sub = bsso.add_subparsers(dest="bsso_action", required=True)
+    bsso_sub.add_parser("status", help="show current Browser Kerberos SSO status")
+    bsso_apply = bsso_sub.add_parser("apply", help="apply Browser Kerberos SSO policy")
+    bsso_apply.add_argument("--allowlist", default="", help="comma-separated domain allowlist")
+    bsso_apply.add_argument("--delegated", default="", help="comma-separated delegated domains")
+    bsso_apply.add_argument("--allow-non-fqdn", action="store_true", help="allow non-FQDN hostnames in Firefox")
+    bsso_apply.add_argument("--disable", action="store_true", help="disable Browser Kerberos SSO")
+    bsso_sub.add_parser("disable", help="disable Browser Kerberos SSO and remove OE policy files")
     receive = commands.add_parser("migrate-receive", help=argparse.SUPPRESS)  # run by the migration as the user
     receive.add_argument("what", choices=("files", "settings"))
     receive.add_argument("kind", nargs="?")
@@ -765,6 +774,25 @@ def main():
                 print("\nRun once in the VM (administrator command prompt):\n" + windows_apps.VM_REGISTRY)
         except (ValueError, RuntimeError, OSError) as error:
             print(f"omarchy-enterprise winapp: {error}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "browser-sso":
+        from . import browser_sso
+        try:
+            if args.bsso_action == "status":
+                print(json.dumps(browser_sso.status(), indent=2))
+            elif args.bsso_action == "disable" or getattr(args, "disable", False):
+                print("\n".join(browser_sso.disable()))
+            else:
+                doc = {
+                    "enabled": True,
+                    "allowlist": args.allowlist,
+                    "delegated": args.delegated,
+                    "allow_non_fqdn": bool(args.allow_non_fqdn),
+                }
+                print("\n".join(browser_sso.apply(doc)))
+        except (browser_sso.Invalid, OSError) as error:
+            print(f"omarchy-enterprise browser-sso: {error}", file=sys.stderr)
             return 1
         return 0
     if args.command == "gpresult":

@@ -121,5 +121,19 @@
         </enum>
       </elements>
     </policy>
+    <policy name="BrowserSSO" class="Machine" displayName="$(string.BrowserSSO)" explainText="$(string.BrowserSSO_Help)"
+            presentation="$(presentation.BrowserSSO)" key="Software\Policies\OmarchyEnterprise\BrowserSSO" valueName="Enabled">
+      <parentCategory ref="OmarchyEnterprise"/>
+      <supportedOn ref="SUPPORTED_OmarchyEnterprise20"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+      <elements>
+        <list id="Allowlist" key="Software\Policies\OmarchyEnterprise\BrowserSSO\Allowlist" valuePrefix=""/>
+        <list id="Delegated" key="Software\Policies\OmarchyEnterprise\BrowserSSO\Delegated" valuePrefix=""/>
+        <boolean id="AllowNonFQDN" valueName="AllowNonFQDN">
+          <trueValue><decimal value="1"/></trueValue><falseValue><decimal value="0"/></falseValue>
+        </boolean>
+      </elements>
+    </policy>
   </policies>
 </policyDefinitions>

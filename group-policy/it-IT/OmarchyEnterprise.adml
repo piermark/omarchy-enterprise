@@ -83,6 +83,8 @@ Disattivato o Non configurato: ogni utente sceglie (Automatico come predefinito)
       <string id="WineRuntime">Runtime Wine per le nuove app</string>
       <string id="WineRuntimeSystem">Wine del sistema (pacchetti Arch, nessun download)</string>
       <string id="WineRuntimeUmu">umu-launcher con Proton fissato (serve repo.steampowered.com)</string>
+      <string id="BrowserSSO">SSO Kerberos nei browser</string>
+      <string id="BrowserSSO_Help">Configura l'accesso singolo Kerberos (SPNEGO/Negotiate) in Firefox e Chromium/Chrome per i domini elencati. Spento per impostazione predefinita.</string>
     </stringTable>
     <presentationTable>
       <presentation id="RemoteDesktop">
@@ -117,6 +119,11 @@ Disattivato o Non configurato: ogni utente sceglie (Automatico come predefinito)
         <textBox refId="InstallerShare"><label>Cartella condivisa dei programmi di installazione</label></textBox>
         <checkBox refId="AllowDownload" defaultChecked="true">I programmi del catalogo possono essere scaricati dai siti ufficiali</checkBox>
         <dropdownList refId="WineRuntime" defaultItem="0" noSort="true">Runtime Wine per le nuove app</dropdownList>
+      </presentation>
+      <presentation id="BrowserSSO">
+        <listBox refId="Allowlist">Domini consentiti (es. .example.com, intranet.example.com)</listBox>
+        <listBox refId="Delegated">Domini consentiti per la delega Kerberos (opzionale)</listBox>
+        <checkBox refId="AllowNonFQDN" defaultChecked="false">Consenti nomi host non-FQDN in Firefox</checkBox>
       </presentation>
     </presentationTable>
   </resources>

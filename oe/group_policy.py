@@ -31,7 +31,7 @@ import os
 import re
 import time
 
-from . import enterprise_services as es
+from . import browser_sso, enterprise_services as es
 from . import firewall, laps, login_screen, os_report, proxy, remote_shell, wine_apps
 from . import workstation_setup as ws
 
@@ -42,7 +42,7 @@ TEMPLATES = "/usr/share/omarchy-enterprise/group-policy"
 GPO_LABEL = "gpo rdp"
 GUID = re.compile(r"\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}")
 DOMAIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?")
-AREAS = ("rdp", "ssh", "proxy", "firewall", "admins", "login_screen", "winapps")
+AREAS = ("rdp", "ssh", "proxy", "firewall", "admins", "login_screen", "browser_sso", "winapps")
 
 
 class Unavailable(RuntimeError):
@@ -208,6 +208,14 @@ def settings(keys, domain):
                           "engines": engines, "installer_share": (_string(apps, "InstallerShare") or "")[:400],
                           "allow_download": _flag(apps, "AllowDownload") is not False,
                           "wine_runtime": "umu" if (_string(apps, "WineRuntime") or "").lower() == "umu" else "system"}
+    bsso = _section(keys, "BrowserSSO")
+    if bsso and _flag(bsso, "Enabled") is not None:
+        out["browser_sso"] = {
+            "enabled": _flag(bsso, "Enabled"),
+            "allowlist": _list(keys, "BrowserSSO\\Allowlist"),
+            "delegated": _list(keys, "BrowserSSO\\Delegated"),
+            "allow_non_fqdn": bool(_flag(bsso, "AllowNonFQDN")),
+        }
     return out
 
 
@@ -311,6 +319,23 @@ def _apply_login(host, write, restore, ok, wanted, lines):
     return True
 
 
+def _apply_browser_sso(host, wanted, lines):
+    current = browser_sso.read_config(host.root)
+    desired = browser_sso.validate(wanted)
+    if not desired["enabled"] or not desired["allowlist"]:
+        st = browser_sso.status(host.root)
+        if not current["enabled"] and not st["firefox_active"] and not st["chromium_files"]:
+            lines.append("Browser Kerberos SSO: off (unchanged)")
+            return False
+        lines += ["Browser Kerberos SSO:"] + [f"  {line}" for line in browser_sso.disable(root=host.root)]
+        return True
+    if current == desired and browser_sso.status(host.root)["chromium_files"]:
+        lines.append("Browser Kerberos SSO: unchanged")
+        return False
+    lines += ["Browser Kerberos SSO:"] + [f"  {line}" for line in browser_sso.apply(desired, root=host.root)]
+    return True
+
+
 def _apply_winapps(host, write, wanted, lines):
     """Writes (or removes, when no GPO configures it any more) the Windows apps policy read by every user."""
     path = host.path(wine_apps.POLICY)
@@ -342,7 +367,8 @@ def apply(host, write, restore, ok, configured, previous=(), dry_run=False):
              ("ssh", lambda w: _apply_ssh(host, write, restore, ok, w, lines)),
              ("proxy", lambda w: _apply_proxy(host, write, restore, ok, w, lines)),
              ("admins", lambda w: _apply_admins(host, write, restore, ok, w, lines)),
-             ("login_screen", lambda w: _apply_login(host, write, restore, ok, w, lines)))
+             ("login_screen", lambda w: _apply_login(host, write, restore, ok, w, lines)),
+             ("browser_sso", lambda w: _apply_browser_sso(host, w, lines)))
     for area, step in steps:
         if area not in configured:
             continue

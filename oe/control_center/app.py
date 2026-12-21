@@ -188,6 +188,7 @@ class Center(Adw.Application):
             self.body.append(label("omarchy-enterprise-admin diagnose", "monospace"))
             self.body.append(product.directory_form(self))
             self.body.append(services_page.ldap_section(self))
+            self.body.append(services_page.browser_sso_section(self))
         elif self.route == "windows":
             manual = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
             manual.append(label(_("Ask the VM administrator to verify the effective policy for the selected Dockur container.")))

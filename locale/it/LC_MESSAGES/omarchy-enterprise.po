@@ -5704,3 +5704,24 @@ msgstr "Tempo senza connessioni attive prima di mettere in pausa la VM"
 
 msgid "Timer inactive: save to enable automatic suspension"
 msgstr "Timer inattivo: salva per attivare la sospensione automatica"
+
+msgid "Browser Kerberos SSO"
+msgstr "SSO Kerberos nei browser"
+
+msgid "Off by default. Configures SPNEGO/Negotiate single sign-on in Firefox and Chromium/Chrome for the listed intranet domains without overwriting existing browser policies."
+msgstr "Spento per impostazione predefinita. Configura l'accesso singolo SPNEGO/Negotiate in Firefox e Chromium/Chrome per i domini intranet elencati senza sovrascrivere le policy esistenti."
+
+msgid "Active ({count} domain(s))"
+msgstr "Attivo ({count} domini)"
+
+msgid "Enable Kerberos SSO in browsers"
+msgstr "Attiva SSO Kerberos nei browser"
+
+msgid "Allowed domains (comma-separated, e.g. .example.com)"
+msgstr "Domini consentiti (separati da virgola, es. .example.com)"
+
+msgid "Delegated domains (optional, comma-separated)"
+msgstr "Domini delegati (opzionale, separati da virgola)"
+
+msgid "Allow non-FQDN hostnames (Firefox)"
+msgstr "Consenti nomi host non-FQDN (Firefox)"

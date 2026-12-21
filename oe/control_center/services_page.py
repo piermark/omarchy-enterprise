@@ -1243,6 +1243,64 @@ def _watch_progress(center, path, watching):
 
 # ------------------------------------------------------------------------------- Sign-in & SSH
 
+def _run_oe_admin(center, title, args, *, stdin_text=None, timeout=60):
+    """Run /usr/bin/omarchy-enterprise <args> as root through pkexec."""
+    def operation(_token):
+        try:
+            done = admin_auth.run(["/usr/bin/omarchy-enterprise", *args], stdin_text=stdin_text, timeout=timeout)
+        except (OSError, subprocess.SubprocessError) as error:
+            return False, str(error)
+        if done.returncode in (126, 127):
+            return False, _("Administrator authorization was cancelled or refused.")
+        return done.returncode == 0, (done.stdout + done.stderr).strip()
+
+    def finished(value):
+        _result(center, title, *value)
+        center.refresh()
+
+    center.work(operation, finished, cancellable=False)
+
+
+def browser_sso_section(center):
+    """Active Directory page: opt-in Kerberos SSO for Firefox and Chromium/Chrome."""
+    from .. import browser_sso
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(
+        box,
+        _("Browser Kerberos SSO"),
+        _("Off by default. Configures SPNEGO/Negotiate single sign-on in Firefox and Chromium/Chrome for the listed "
+          "intranet domains without overwriting existing browser policies."),
+    )
+    st = browser_sso.status()
+    summary = (_("Active ({count} domain(s))").format(count=len(st["allowlist"]))
+               if st["enabled"] and st["allowlist"] else _("Off"))
+    rows.add(Adw.ActionRow(title=_("Current state"), subtitle=summary))
+    enabled = _switch(rows, _("Enable Kerberos SSO in browsers"), bool(st["enabled"]))
+    allowlist = _text(rows, _("Allowed domains (comma-separated, e.g. .example.com)"),
+                      ", ".join(st["allowlist"]))
+    delegated = _text(rows, _("Delegated domains (optional, comma-separated)"),
+                      ", ".join(st["delegated"]))
+    non_fqdn = _switch(rows, _("Allow non-FQDN hostnames (Firefox)"), bool(st["allow_non_fqdn"]))
+
+    def on_apply():
+        if not enabled.get_active() or not allowlist.get_text().strip():
+            _run_oe_admin(center, _("Browser Kerberos SSO"), ["browser-sso", "disable"])
+            return
+        cmd = ["browser-sso", "apply", "--allowlist", allowlist.get_text().strip()]
+        if delegated.get_text().strip():
+            cmd += ["--delegated", delegated.get_text().strip()]
+        if non_fqdn.get_active():
+            cmd.append("--allow-non-fqdn")
+        _run_oe_admin(center, _("Browser Kerberos SSO"), cmd)
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Apply"), on_apply))
+    actions.append(button(_("Disable"), lambda: _run_oe_admin(
+        center, _("Browser Kerberos SSO"), ["browser-sso", "disable"])))
+    box.append(actions)
+    return box
+
+
 def _admin_action(center, title, args):
     def operation(_token):
         return run_admin(args, timeout=300)
