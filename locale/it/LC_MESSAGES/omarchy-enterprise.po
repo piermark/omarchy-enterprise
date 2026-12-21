@@ -5725,3 +5725,24 @@ msgstr "Domini delegati (opzionale, separati da virgola)"
 
 msgid "Allow non-FQDN hostnames (Firefox)"
 msgstr "Consenti nomi host non-FQDN (Firefox)"
+
+msgid "Password expiry notice"
+msgstr "Avviso scadenza password"
+
+msgid "Off by default. Periodically checks Active Directory for the signed-in user's password expiry using their Kerberos ticket and notifies before it expires."
+msgstr "Spento per impostazione predefinita. Controlla periodicamente in Active Directory la scadenza della password dell'utente connesso usando il ticket Kerberos e avvisa prima della scadenza."
+
+msgid "Active (warn {days} day(s) before)"
+msgstr "Attivo (avviso {days} giorni prima)"
+
+msgid "Enable password expiry notifications"
+msgstr "Attiva avvisi di scadenza password"
+
+msgid "Warn days before expiry"
+msgstr "Giorni di preavviso prima della scadenza"
+
+msgid "Check interval (hours)"
+msgstr "Intervallo di controllo (ore)"
+
+msgid "Change domain password"
+msgstr "Cambia password di dominio"

@@ -135,5 +135,16 @@
         </boolean>
       </elements>
     </policy>
+    <policy name="PasswordExpiry" class="Machine" displayName="$(string.PasswordExpiry)" explainText="$(string.PasswordExpiry_Help)"
+            presentation="$(presentation.PasswordExpiry)" key="Software\Policies\OmarchyEnterprise\PasswordExpiry" valueName="Enabled">
+      <parentCategory ref="OmarchyEnterprise"/>
+      <supportedOn ref="SUPPORTED_OmarchyEnterprise20"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+      <elements>
+        <decimal id="WarnDays" valueName="WarnDays" minValue="1" maxValue="90"/>
+        <decimal id="CheckIntervalHours" valueName="CheckIntervalHours" minValue="1" maxValue="168"/>
+      </elements>
+    </policy>
   </policies>
 </policyDefinitions>

@@ -290,6 +290,16 @@ def parser():
     bsso_apply.add_argument("--allow-non-fqdn", action="store_true", help="allow non-FQDN hostnames in Firefox")
     bsso_apply.add_argument("--disable", action="store_true", help="disable Browser Kerberos SSO")
     bsso_sub.add_parser("disable", help="disable Browser Kerberos SSO and remove OE policy files")
+    pexp = commands.add_parser("password-expiry", help="domain password expiry notice and password change")
+    pexp_sub = pexp.add_subparsers(dest="pexp_action", required=True)
+    pexp_sub.add_parser("status", help="show password expiry notice configuration")
+    pexp_apply = pexp_sub.add_parser("apply", help="enable and configure password expiry notice")
+    pexp_apply.add_argument("--warn-days", type=int, default=14, help="days before expiry to warn (1-90)")
+    pexp_apply.add_argument("--interval-hours", type=int, default=6, help="check interval in hours (1-168)")
+    pexp_sub.add_parser("disable", help="disable password expiry notice and remove user timer")
+    pexp_check = pexp_sub.add_parser("check", help="check current user's AD password expiry")
+    pexp_check.add_argument("--notify", action="store_true", help="send desktop notification if expiring")
+    pexp_sub.add_parser("change", help="open interactive kpasswd to change domain password")
     receive = commands.add_parser("migrate-receive", help=argparse.SUPPRESS)  # run by the migration as the user
     receive.add_argument("what", choices=("files", "settings"))
     receive.add_argument("kind", nargs="?")
@@ -793,6 +803,37 @@ def main():
                 print("\n".join(browser_sso.apply(doc)))
         except (browser_sso.Invalid, OSError) as error:
             print(f"omarchy-enterprise browser-sso: {error}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "password-expiry":
+        from . import password_expiry
+        try:
+            if args.pexp_action == "status":
+                print(json.dumps(password_expiry.status(), indent=2))
+            elif args.pexp_action == "disable":
+                print("\n".join(password_expiry.disable()))
+            elif args.pexp_action == "apply":
+                doc = {
+                    "enabled": True,
+                    "warn_days": args.warn_days,
+                    "check_interval_hours": args.interval_hours,
+                }
+                print("\n".join(password_expiry.apply(doc)))
+            elif args.pexp_action == "check":
+                res = password_expiry.check_expiry(force=not args.notify)
+                if args.notify:
+                    password_expiry.notify(res)
+                else:
+                    print(json.dumps(res, indent=2))
+            elif args.pexp_action == "change":
+                if sys.stdin.isatty():
+                    kpasswd = shutil.which("kpasswd")
+                    if not kpasswd:
+                        raise password_expiry.Invalid("kpasswd is not installed")
+                    return subprocess.call([kpasswd])
+                password_expiry.launch_password_change()
+        except (password_expiry.Invalid, OSError) as error:
+            print(f"omarchy-enterprise password-expiry: {error}", file=sys.stderr)
             return 1
         return 0
     if args.command == "gpresult":

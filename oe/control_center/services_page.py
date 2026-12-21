@@ -1301,6 +1301,49 @@ def browser_sso_section(center):
     return box
 
 
+def password_expiry_section(center):
+    """Active Directory page: opt-in domain password expiry notice and password change."""
+    from .. import password_expiry
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(
+        box,
+        _("Password expiry notice"),
+        _("Off by default. Periodically checks Active Directory for the signed-in user's password expiry using "
+          "their Kerberos ticket and notifies before it expires."),
+    )
+    st = password_expiry.status()
+    summary = (_("Active (warn {days} day(s) before)").format(days=st["warn_days"])
+               if st["enabled"] else _("Off"))
+    rows.add(Adw.ActionRow(title=_("Current state"), subtitle=summary))
+    enabled = _switch(rows, _("Enable password expiry notifications"), bool(st["enabled"]))
+    warn_days = _spin(rows, _("Warn days before expiry"), int(st["warn_days"]), 1, 90)
+    interval = _spin(rows, _("Check interval (hours)"), int(st["check_interval_hours"]), 1, 168)
+
+    def on_apply():
+        if not enabled.get_active():
+            _run_oe_admin(center, _("Password expiry notice"), ["password-expiry", "disable"])
+            return
+        _run_oe_admin(center, _("Password expiry notice"), [
+            "password-expiry", "apply",
+            "--warn-days", str(int(warn_days.get_value())),
+            "--interval-hours", str(int(interval.get_value())),
+        ])
+
+    def on_change_pw():
+        try:
+            password_expiry.launch_password_change()
+        except (password_expiry.Invalid, OSError) as error:
+            _result(center, _("Change domain password"), False, str(error))
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Apply"), on_apply))
+    actions.append(button(_("Disable"), lambda: _run_oe_admin(
+        center, _("Password expiry notice"), ["password-expiry", "disable"])))
+    actions.append(button(_("Change domain password"), on_change_pw))
+    box.append(actions)
+    return box
+
+
 def _admin_action(center, title, args):
     def operation(_token):
         return run_admin(args, timeout=300)

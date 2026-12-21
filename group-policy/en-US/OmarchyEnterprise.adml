@@ -85,6 +85,8 @@ Disabled or Not configured: each user chooses (Automatic by default).</string>
       <string id="WineRuntimeUmu">umu-launcher with pinned Proton (needs repo.steampowered.com)</string>
       <string id="BrowserSSO">Browser Kerberos SSO</string>
       <string id="BrowserSSO_Help">Configures SPNEGO/Negotiate Kerberos single sign-on in Firefox and Chromium/Chrome for the listed domains. Off by default.</string>
+      <string id="PasswordExpiry">Domain password expiry notice</string>
+      <string id="PasswordExpiry_Help">Notifies signed-in domain users N days before their Active Directory password expires. Off by default.</string>
     </stringTable>
     <presentationTable>
       <presentation id="RemoteDesktop">
@@ -124,6 +126,10 @@ Disabled or Not configured: each user chooses (Automatic by default).</string>
         <listBox refId="Allowlist">Allowed domains (e.g. .example.com, intranet.example.com)</listBox>
         <listBox refId="Delegated">Domains allowed for Kerberos delegation (optional)</listBox>
         <checkBox refId="AllowNonFQDN" defaultChecked="false">Allow non-FQDN hostnames in Firefox</checkBox>
+      </presentation>
+      <presentation id="PasswordExpiry">
+        <decimalTextBox refId="WarnDays" defaultValue="14">Notify this many days before expiry</decimalTextBox>
+        <decimalTextBox refId="CheckIntervalHours" defaultValue="6">Check interval (hours)</decimalTextBox>
       </presentation>
     </presentationTable>
   </resources>

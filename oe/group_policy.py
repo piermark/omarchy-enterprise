@@ -31,7 +31,7 @@ import os
 import re
 import time
 
-from . import browser_sso, enterprise_services as es
+from . import browser_sso, enterprise_services as es, password_expiry
 from . import firewall, laps, login_screen, os_report, proxy, remote_shell, wine_apps
 from . import workstation_setup as ws
 
@@ -42,7 +42,7 @@ TEMPLATES = "/usr/share/omarchy-enterprise/group-policy"
 GPO_LABEL = "gpo rdp"
 GUID = re.compile(r"\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}")
 DOMAIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?")
-AREAS = ("rdp", "ssh", "proxy", "firewall", "admins", "login_screen", "browser_sso", "winapps")
+AREAS = ("rdp", "ssh", "proxy", "firewall", "admins", "login_screen", "browser_sso", "password_expiry", "winapps")
 
 
 class Unavailable(RuntimeError):
@@ -216,6 +216,13 @@ def settings(keys, domain):
             "delegated": _list(keys, "BrowserSSO\\Delegated"),
             "allow_non_fqdn": bool(_flag(bsso, "AllowNonFQDN")),
         }
+    pexp = _section(keys, "PasswordExpiry")
+    if pexp and _flag(pexp, "Enabled") is not None:
+        out["password_expiry"] = {
+            "enabled": _flag(pexp, "Enabled"),
+            "warn_days": _number(pexp, "WarnDays") or password_expiry.DEFAULTS["warn_days"],
+            "check_interval_hours": _number(pexp, "CheckIntervalHours") or password_expiry.DEFAULTS["check_interval_hours"],
+        }
     return out
 
 
@@ -336,6 +343,23 @@ def _apply_browser_sso(host, wanted, lines):
     return True
 
 
+def _apply_password_expiry(host, wanted, lines):
+    current = password_expiry.read_config(host.root)
+    desired = password_expiry.validate(wanted)
+    st = password_expiry.status(host.root)
+    if not desired["enabled"]:
+        if not current["enabled"] and not st["timer_installed"]:
+            lines.append("Password expiry notice: off (unchanged)")
+            return False
+        lines += ["Password expiry notice:"] + [f"  {line}" for line in password_expiry.disable(root=host.root)]
+        return True
+    if current == desired and st["timer_enabled"]:
+        lines.append("Password expiry notice: unchanged")
+        return False
+    lines += ["Password expiry notice:"] + [f"  {line}" for line in password_expiry.apply(desired, root=host.root)]
+    return True
+
+
 def _apply_winapps(host, write, wanted, lines):
     """Writes (or removes, when no GPO configures it any more) the Windows apps policy read by every user."""
     path = host.path(wine_apps.POLICY)
@@ -368,7 +392,8 @@ def apply(host, write, restore, ok, configured, previous=(), dry_run=False):
              ("proxy", lambda w: _apply_proxy(host, write, restore, ok, w, lines)),
              ("admins", lambda w: _apply_admins(host, write, restore, ok, w, lines)),
              ("login_screen", lambda w: _apply_login(host, write, restore, ok, w, lines)),
-             ("browser_sso", lambda w: _apply_browser_sso(host, w, lines)))
+             ("browser_sso", lambda w: _apply_browser_sso(host, w, lines)),
+             ("password_expiry", lambda w: _apply_password_expiry(host, w, lines)))
     for area, step in steps:
         if area not in configured:
             continue
