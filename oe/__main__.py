@@ -921,8 +921,8 @@ def main():
         return 0
     if args.command == "kerberos-ticket":
         from . import kerberos_ticket
-        env = kerberos_ticket.environment()
-        if env is not None and kerberos_ticket.publish(env):
+        env = kerberos_ticket.environment(newest=True)
+        if env is not None and kerberos_ticket.publish(env, sign_in=True):
             print("The Kerberos ticket was made known to the user's services.")
         return 0
     if args.command == "update-policy":

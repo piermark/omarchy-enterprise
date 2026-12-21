@@ -103,7 +103,8 @@ class NetworkDrivesTests(unittest.TestCase):
 
         def fake_run(cmd, env=None, **_kwargs):
             calls.append((cmd, (env or {}).get("KRB5CCNAME")))
-            return CompletedProcess(cmd, 0, mounts if cmd[1:] == ["mount", "-l"] else "", "")
+            out = f"{os.getpid()}\n" if "--property=MainPID" in cmd else mounts if cmd[1:] == ["mount", "-l"] else ""
+            return CompletedProcess(cmd, 0, out, "")
 
         with patch("oe.network_drives.shutil.which", side_effect=lambda name: f"/usr/bin/{name}"), \
              patch("oe.network_drives.kerberos_ticket.environment", return_value=ticket), \
@@ -120,7 +121,7 @@ class NetworkDrivesTests(unittest.TestCase):
         self.assertIn(["systemctl", "--user", "set-environment", f"KRB5CCNAME={cache}"], commands)
         self.assertIn(restart, commands)
         self.assertEqual(calls[-1], (["/usr/bin/gio", "mount", "smb://fs.example.com/public"], cache))
-        # GVfs is never restarted under a mount in use
+        # Outside a sign-in GVfs is never restarted under a mount in use
         _result, calls = self._mount({"KRB5CCNAME": cache}, "Mount(0): data -> smb://fs.example.com/data/\n")
         self.assertNotIn(restart, [cmd for cmd, _cache in calls])
 

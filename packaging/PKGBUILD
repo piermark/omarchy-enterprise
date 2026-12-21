@@ -161,12 +161,14 @@ package() {
     install -Dm644 identity/90-omarchy-enterprise-nsswitch.hook \
         "$pkgdir/usr/share/libalpm/hooks/90-omarchy-enterprise-nsswitch.hook"
     # At every sign-in: where the SSSD ticket is, for GVfs. default.target runs once per user manager, which outlives
-    # a sign-out when another session stays open: graphical-session.target covers the next desktop sign-in.
+    # a sign-out; graphical-session.target is reached only by a desktop under uwsm; the uwsm environment file starts
+    # it for every desktop, also the remote ones (hyprland-remote reads the same folder).
     install -Dm644 -t "$pkgdir/usr/lib/systemd/user" identity/omarchy-enterprise-kerberos-ticket.service
     for target in default.target graphical-session.target; do
         install -dm755 "$pkgdir/usr/lib/systemd/user/$target.wants"
         ln -s ../omarchy-enterprise-kerberos-ticket.service "$pkgdir/usr/lib/systemd/user/$target.wants/"
     done
+    install -Dm644 -t "$pkgdir/usr/share/uwsm/env.d" identity/50-omarchy-enterprise-kerberos
     # Omarchy lists /usr/bin/omarchy-* in its CLI and menus: give every command a description
     python packaging/omarchy-metadata.py "$pkgdir/usr/bin" packaging/omarchy-command-metadata.json
 }

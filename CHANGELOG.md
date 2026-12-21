@@ -62,7 +62,9 @@ Package `omarchy-enterprise 1.2.4-1`. The Remote Desktop package does not change
   `[CHANGED]`; the previous baseline is kept.
 - **SMB bookmarks at every sign-in**: also with network drives off, a user service tells the user's systemd and D-Bus
   where SSSD keeps the Kerberos ticket (`/tmp/krb5cc_<uid>_<random>`), so GVfs mounts the bookmarks without asking for a
-  password. GVfs is restarted only when it has no mounts.
+  password. It runs at the start of every desktop session, at the screen and over Remote Desktop, also when the user's
+  systemd manager was still running from an earlier sign-in. A GVfs that still uses another ticket cache is restarted, and
+  its network shares are mounted again.
 - **`omarchy-enterprise kerberos-smb-check`** finds that ticket too, and no longer passes `--no-pass` to `smbclient`,
   which made Samba ignore the ticket: it failed even when Kerberos worked.
   *Kerberos session cache* in the AD diagnostics finds it as well, instead of reporting `NO_VALID_CACHE`.
