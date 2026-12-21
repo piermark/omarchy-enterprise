@@ -29,6 +29,31 @@ Packages `omarchy-enterprise 1.2.4-1` and `omarchy-enterprise-rdp 1.2.4-1`.
   the previous host driver on failure). **Experimental and untested on real hardware** (verified with offline
   sysfs and compose unit tests only).
 
+### Security, Reliability & Packaging
+
+- **Authenticode verification hardening**: `oe/authenticode.py` now enforces X.509 `BasicConstraints(ca=True)`,
+  `path_length`, `KeyUsage`, `ExtendedKeyUsage`, and intermediate/root validity windows across the full chain;
+  cryptographically verifies RFC 3161 timestamps (TSA signature, `timeStamping` EKU chain, and `messageImprint`
+  against `encryptedDigest`) and ignores unverified timestamps; validates PE certificate table bounds
+  (`address >= security + 8`), stream-hashes PE files in 1 MiB chunks instead of loading up to 4 GiB into RAM,
+  and never reports SHA-1 signatures as `valid`.
+- **LDAP Kerberos SASL sealing with safe fallback**: `oe/laps.py` and `oe/adadmin/directory.py` now attempt
+  `client ldap sasl wrapping = seal` first over plain Kerberos `ldap://` (no LDAPS/StartTLS or certificates
+  required) and transparently fall back to the previous default (`sign`) with a warning if the domain controller
+  rejects sealing. `workstation_setup.render_smb()` includes `client ldap sasl wrapping = seal` for new setups
+  only; existing `/etc/samba/smb.conf` files are never modified on upgrade. Group Policy and AD diagnostics report
+  an `INFO` line for LDAP SASL wrapping state.
+- **Service, authorization & CUPS hardening**: `services_apply._write()` creates backups atomically with `O_EXCL`
+  at the target mode (`0600` for secrets) and unique temp files; `apply_ldap()` removes secret `.bak-*` files
+  after `sssctl config-check` and `systemctl restart sssd` succeed; `admin_auth` drops `preexec_fn` in
+  multi-threaded GTK processes; `cups/oe-smb` always unlinks its temporary spool file in `finally`.
+- **Windows VM, scripts, AD Admin & PKGBUILD fixes**: avoided `pipefail` + `grep -q` SIGPIPE races in
+  `omarchy-enterprise-windows` and `omarchy-enterprise-certificates`; preserved simultaneously queued `.req`
+  files on VM launcher relaunch; hardened `winapps-agent.ps1` trailing `\..` check; stripped quotes from
+  `LANG=` in `greeter/greeter`; prevented VMware `.desktop` slug collisions; fixed `B008`/`B023` in
+  `oe/adadmin/app.py`; added `backup=()` for the autostart `.desktop` file, deduplicated `smbclient`, and added
+  `jq` to `optdepends` in `packaging/PKGBUILD`.
+
 ## Omarchy Enterprise 1.2.3
 
 Packages `omarchy-enterprise 1.2.3-1` and `omarchy-enterprise-rdp 1.2.3-1`. Tested on Omarchy 4.6.1. Fixes only.
