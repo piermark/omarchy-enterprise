@@ -881,6 +881,23 @@ def windows_launcher(center):
             "to /etc/omarchy-enterprise/windows-vm.conf and sets the container name.")))
         return box
     rows.add(Adw.ActionRow(title=_("Configuration"), subtitle=WINDOWS_CONF))
+    from .. import winapp_doctor
+    conf = winapp_doctor.read_conf(WINDOWS_CONF)
+    vm_state = winapp_doctor._active(winapp_doctor.START_UNIT, subprocess.run)
+    vm_paused = vm_state == "active" and winapp_doctor._active(winapp_doctor.PAUSE_UNIT, subprocess.run) == "active"
+    state_label = (_("Suspended (resumes in under a second)") if vm_paused else
+                   _("Running") if vm_state == "active" else
+                   _("Failed") if vm_state == "failed" else _("Stopped"))
+    rows.add(Adw.ActionRow(title=_("State"), subtitle=state_label))
+    minutes = conf.get("SUSPEND_AFTER_MINUTES", "15")
+    if minutes == "0":
+        rows.add(Adw.ActionRow(title=_("Automatic suspension"), subtitle=_("Off")))
+    else:
+        timer_active = winapp_doctor._active(winapp_doctor.IDLE_TIMER, subprocess.run) == "active"
+        rows.add(Adw.ActionRow(
+            title=_("Automatic suspension"),
+            subtitle=(_("After %s min without connections") % minutes if timer_active
+                      else _("After %s min without connections (timer inactive)") % minutes)))
 
     def run(*args):
         try:
@@ -891,6 +908,10 @@ def windows_launcher(center):
 
     actions = Gtk.Box(spacing=8)
     actions.append(button(_("Open Windows"), lambda: run(), suggested=True))
+    if vm_paused:
+        actions.append(button(_("Resume"), lambda: run("--resume")))
+    elif vm_state == "active":
+        actions.append(button(_("Suspend now"), lambda: run("--pause")))
     actions.append(button(_("Shut down the VM"), lambda: dialog(
         center.window, _("Shut down the Windows VM?"), _("Windows is shut down for every user connected to it."),
         _("Shut down"), lambda: run("--stop"))))

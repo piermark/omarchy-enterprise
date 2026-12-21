@@ -47,6 +47,9 @@ La VM ascolta solo su `127.0.0.1`: la raggiungono gli utenti che hanno fatto l'a
 |---|---|
 | `omarchy-enterprise-windows` (voce di menu **Windows**) | avvia la VM se serve e si collega |
 | `omarchy-enterprise-windows --stop` | spegne la VM |
+| `omarchy-enterprise-windows --pause` | sospende subito la VM in esecuzione (`docker pause`) |
+| `omarchy-enterprise-windows --resume` | riprende una VM sospesa |
+| `omarchy-enterprise-windows --status` | mostra stato della VM e sospensione automatica |
 | `omarchy-enterprise-windows --forget-password` | dimentica account e password Windows di questo utente |
 | `omarchy-enterprise-windows --prestart` | avvia la VM in background (eseguito all'accesso, vedi sotto) |
 
@@ -95,6 +98,8 @@ chiudere e riaprire Edge la mostra di nuovo intera.
   da questo PC (nessuna app Windows e nessun desktop Windows aperto, tutti gli utenti) la VM viene sospesa
   (`docker pause`: memoria e programmi aperti restano, la VM non usa CPU). Aprire un'app la riprende in meno di un
   secondo. `SUSPEND_AFTER_MINUTES=0` la disattiva. Controllo ogni minuto con `omarchy-enterprise-windows-idle.timer`.
+  Puoi anche sospendere o riprendere manualmente con `omarchy-enterprise-windows --pause` / `--resume` (o dal
+  Centro di controllo → VM Windows), e controllare lo stato con `--status`.
   Un vero salvataggio su disco (libvirt *managedsave*) non è possibile: la VM gira in un container Docker.
 - **Avvio all'accesso**: `PRESTART=apps` (predefinito) avvia la VM in background quando accede un utente che ha app
   della VM nel menu, così la prima app si apre subito; `all` per tutti, `no` mai.

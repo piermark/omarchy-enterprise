@@ -46,6 +46,9 @@ The VM listens on `127.0.0.1` only: it is reachable by the users signed in to th
 |---|---|
 | `omarchy-enterprise-windows` (menu entry **Windows**) | start the VM if needed and connect |
 | `omarchy-enterprise-windows --stop` | shut the VM down |
+| `omarchy-enterprise-windows --pause` | suspend the running VM immediately (`docker pause`) |
+| `omarchy-enterprise-windows --resume` | resume a suspended VM |
+| `omarchy-enterprise-windows --status` | print VM state and automatic suspension settings |
 | `omarchy-enterprise-windows --forget-password` | forget this user's Windows account and password |
 | `omarchy-enterprise-windows --prestart` | start the VM in the background (run at login, see below) |
 
@@ -94,6 +97,8 @@ whole again.
   from this PC (no Windows app and no Windows desktop open, all users), the VM is suspended (`docker pause`: memory
   and open programs are kept, the VM uses no CPU). Opening an app resumes it in under a second.
   `SUSPEND_AFTER_MINUTES=0` turns this off. Checked every minute by `omarchy-enterprise-windows-idle.timer`.
+  You can also suspend or resume manually with `omarchy-enterprise-windows --pause` / `--resume` (or from
+  Control Center → Windows VM), and check the current state with `--status`.
   A real hibernation to disk (libvirt *managedsave*) is not possible: the VM runs in a Docker container.
 - **Start at login**: `PRESTART=apps` (default) starts the VM in the background when a user who has Windows apps of
   the VM in the menu logs in, so the first app opens quickly; `all` for every user, `no` never.

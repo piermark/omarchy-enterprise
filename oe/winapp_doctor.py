@@ -12,6 +12,7 @@ import re
 import shutil
 import socket
 import subprocess
+import time
 from pathlib import Path
 
 from . import windows_apps
@@ -19,6 +20,7 @@ from . import windows_apps
 START_UNIT = "omarchy-enterprise-windows-start.service"
 PAUSE_UNIT = "omarchy-enterprise-windows-pause.service"
 IDLE_TIMER = "omarchy-enterprise-windows-idle.timer"
+IDLE_STATE = Path("/run/omarchy-enterprise/windows-vm-idle-since")
 DEFAULTS = {"CONTAINER": "windows", "HOST": "127.0.0.1", "PORT": "3389", "DOMAIN_LOGIN": "yes", "DOMAIN_NETBIOS": "",
             "SUSPEND_AFTER_MINUTES": "15", "PRESTART": "apps"}
 # FreeRDP messages of the last connection → (level, what it means)
@@ -105,7 +107,7 @@ def _tail(path, size=200_000):
         return ""
 
 
-def diagnose(*, run=subprocess.run, env=None, conf=None, port_open=_port_open, which=shutil.which):
+def diagnose(*, run=subprocess.run, env=None, conf=None, port_open=_port_open, which=shutil.which, idle_state=IDLE_STATE):
     env = env if env is not None else os.environ
     conf = conf or read_conf()
     checks = []
@@ -138,11 +140,23 @@ def diagnose(*, run=subprocess.run, env=None, conf=None, port_open=_port_open, w
             add("FAIL", "port", f"{conf['HOST']}:{conf['PORT']} is used by another service: the VM cannot start")
     minutes = conf.get("SUSPEND_AFTER_MINUTES", "15")
     timer = _active(IDLE_TIMER, run)
-    if minutes == "0":
+    if not re.fullmatch(r"\d+", minutes):
+        add("WARN", "suspend", f"invalid SUSPEND_AFTER_MINUTES={minutes!r} in windows-vm.conf (expected a non-negative integer)")
+    elif minutes == "0":
         add("INFO", "suspend", "automatic suspension is off (SUSPEND_AFTER_MINUTES=0)")
     else:
-        add("OK" if timer == "active" else "WARN", "suspend",
-            f"after {minutes} minutes without connections" + ("" if timer == "active" else f" — but {IDLE_TIMER} is not active"))
+        if not which("ss"):
+            add("WARN", "suspend", "ss (iproute2) is not installed: automatic suspension cannot check active connections")
+        else:
+            add("OK" if timer == "active" else "WARN", "suspend",
+                f"after {minutes} minutes without connections" + ("" if timer == "active" else f" — but {IDLE_TIMER} is not active"))
+        if state == "active" and not paused and idle_state is not None:
+            try:
+                since = int(Path(idle_state).read_text(encoding="utf-8").strip())
+                elapsed = max(0, int((time.time() - since) // 60))
+                add("INFO", "idle", f"no active connections for {elapsed} min (suspends at {minutes} min)")
+            except (OSError, ValueError):
+                pass
     add("INFO", "prestart", {"no": "off", "all": "at login for every user"}.get(conf.get("PRESTART"), "at login for users with Windows apps"))
     # Account and password (never shown)
     account = windows_account(conf, env=env)

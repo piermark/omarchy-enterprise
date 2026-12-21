@@ -99,6 +99,78 @@ esac''',
         self.assertIn("omarchy-enterprise authorize -- systemctl start omarchy-enterprise-windows-start.service", calls)
         self.assertNotIn("cannot start", notes)
 
+    def _run_flag(self, flag, *, running=True, paused=False, port_open=True, suspend_min="15", timer_active=True):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = pathlib.Path(tmp)
+            (tmp / "bin").mkdir()
+            (tmp / "start").write_text("active" if running else "inactive")
+            (tmp / "pause").write_text("active" if paused else "inactive")
+            timer_str = "active" if timer_active else "inactive"
+            timer_rc = 0 if timer_active else 3
+            fakes = {
+                "systemctl": (
+                    f'echo "$*" >> {tmp}/calls\n'
+                    'case "$1 $2 $3" in\n'
+                    f'  "is-active --quiet omarchy-enterprise-windows-start.service") [ "$(cat {tmp}/start)" = active ] ;;\n'
+                    f'  "is-active --quiet omarchy-enterprise-windows-pause.service") [ "$(cat {tmp}/pause)" = active ] ;;\n'
+                    f'  "is-active omarchy-enterprise-windows-idle.timer "*) echo {timer_str}; exit {timer_rc} ;;\n'
+                    '  "is-failed --quiet omarchy-enterprise-windows-start.service") exit 1 ;;\n'
+                    f'  "start omarchy-enterprise-windows-pause.service "*) echo active > {tmp}/pause ;;\n'
+                    f'  "stop omarchy-enterprise-windows-pause.service "*) echo inactive > {tmp}/pause ;;\n'
+                    'esac'
+                ),
+                "nc": "exit " + ("0" if port_open else "1"),
+                "notify-send": f'echo "${{@: -1}}" >> {tmp}/notes',
+                "sleep": "exit 0",
+            }
+            for name, body in fakes.items():
+                (tmp / "bin" / name).write_text("#!/bin/bash\n" + body + "\n")
+                (tmp / "bin" / name).chmod(0o755)
+            (tmp / "conf").write_text(f"SUSPEND_AFTER_MINUTES={suspend_min}\n")
+            text = (VM / "omarchy-enterprise-windows").read_text().replace(
+                "SYS_CONF=/etc/omarchy-enterprise/windows-vm.conf", f"SYS_CONF={tmp}/conf"
+            )
+            env = {"PATH": f"{tmp}/bin:/usr/bin:/bin", "HOME": str(tmp), "USER": "user1"}
+            res = subprocess.run(["bash", "-c", text, "omarchy-enterprise-windows", flag],
+                                 env=env, capture_output=True, text=True, timeout=15)
+            read = lambda n: (tmp / n).read_text() if (tmp / n).exists() else ""
+            return res.returncode, res.stdout, read("notes"), read("calls")
+
+    def test_pause_resume_and_status_flags(self):
+        code, _out, notes, calls = self._run_flag("--pause", running=True, paused=False)
+        self.assertEqual(code, 0)
+        self.assertIn("start omarchy-enterprise-windows-pause.service", calls)
+        self.assertIn("Windows VM suspended", notes)
+
+        code, _out, notes, calls = self._run_flag("--pause", running=True, paused=True)
+        self.assertEqual(code, 0)
+        self.assertNotIn("start omarchy-enterprise-windows-pause.service", calls)
+        self.assertIn("already suspended", notes)
+
+        code, _out, notes, calls = self._run_flag("--pause", running=False, paused=False)
+        self.assertEqual(code, 0)
+        self.assertIn("not running", notes)
+
+        code, _out, notes, calls = self._run_flag("--resume", running=True, paused=True, port_open=True)
+        self.assertEqual(code, 0)
+        self.assertIn("stop omarchy-enterprise-windows-pause.service", calls)
+        self.assertIn("Windows VM resumed", notes)
+
+        code, _out, notes, _calls = self._run_flag("--resume", running=True, paused=True, port_open=False)
+        self.assertEqual(code, 1)
+        self.assertIn("not answering yet", notes)
+
+        code, out, _notes, _calls = self._run_flag("--status", running=True, paused=True, suspend_min="10", timer_active=True)
+        self.assertEqual(code, 0)
+        self.assertIn("state=suspended", out)
+        self.assertIn("auto_pause=10min", out)
+        self.assertIn("idle_timer=active", out)
+
+        code, out, _notes, _calls = self._run_flag("--status", running=False, paused=False, suspend_min="0", timer_active=False)
+        self.assertEqual(code, 0)
+        self.assertIn("state=stopped", out)
+        self.assertIn("auto_pause=off", out)
+
     def test_prestart_never_asks_for_a_password(self):
         source = (VM / "omarchy-enterprise-windows").read_text()
         self.assertIn('systemctl start --no-block --no-ask-password "$UNIT"', source)

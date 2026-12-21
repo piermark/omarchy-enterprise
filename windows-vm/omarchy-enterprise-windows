@@ -8,8 +8,8 @@
 #  - resumes a suspended VM (docker pause by omarchy-enterprise-windows-idle after SUSPEND_AFTER_MINUTES without
 #    connections) in under a second; --prestart (autostart at login) starts it in the background
 # Configuration: /etc/omarchy-enterprise/windows-vm.conf (see windows-vm.conf.example).
-# Usage: omarchy-enterprise-windows [--stop | --forget-password | --prestart | --scan
-#                                    | --app 'C:\path\app.exe' [NAME] [ID] [FILE]]
+# Usage: omarchy-enterprise-windows [--stop | --pause | --resume | --status | --forget-password
+#                                    | --prestart | --scan | --app 'C:\path\app.exe' [NAME] [ID] [FILE]]
 #   FILE (a file in the home folder) is opened by the program: the home is shared with the apps session as
 #   \\tsclient\home, and the path is translated (~/Documents/a.docx → \\tsclient\home\Documents\a.docx).
 #   --app opens only that program's window on Omarchy (RemoteApp), not the Windows desktop; the VM needs
@@ -24,12 +24,12 @@ set -uo pipefail
 
 SYS_CONF=/etc/omarchy-enterprise/windows-vm.conf
 CONTAINER=windows HOST=127.0.0.1 PORT=3389 WAIT=240 TITLE="Windows" CERT_FINGERPRINT="" KRB5_CONFIG_FILE=""
-DOMAIN_LOGIN=yes DOMAIN_NETBIOS="" PRESTART=apps
+DOMAIN_LOGIN=yes DOMAIN_NETBIOS="" PRESTART=apps SUSPEND_AFTER_MINUTES=15
 if [[ -r $SYS_CONF ]]; then
   while IFS='=' read -r key value; do
     value=${value%\"}; value=${value#\"}
     case $key in
-      CONTAINER|HOST|PORT|WAIT|TITLE|CERT_FINGERPRINT|KRB5_CONFIG_FILE|DOMAIN_LOGIN|DOMAIN_NETBIOS|PRESTART) printf -v "$key" '%s' "$value" ;;
+      CONTAINER|HOST|PORT|WAIT|TITLE|CERT_FINGERPRINT|KRB5_CONFIG_FILE|DOMAIN_LOGIN|DOMAIN_NETBIOS|PRESTART|SUSPEND_AFTER_MINUTES) printf -v "$key" '%s' "$value" ;;
     esac
   done < <(grep -E '^[A-Z0-9_]+=' "$SYS_CONF")
 fi
@@ -60,8 +60,9 @@ vm_paused() { systemctl is-active --quiet "$PAUSE_UNIT"; }
 resume_vm() {
   vm_paused || return 0
   manage stop "$PAUSE_UNIT" || { note "Could not resume the Windows VM"; return 1; }
-  for ((i = 0; i < 20; i++)); do port_open && return 0; sleep 0.25; done
-  return 0
+  for ((i = 0; i < 40; i++)); do port_open && return 0; sleep 0.25; done
+  note "The Windows VM resumed, but $HOST:$PORT is not answering yet"
+  return 1
 }
 WINAPP_RUN=${XDG_RUNTIME_DIR:-}/omarchy-enterprise-winapps
 # The full Windows desktop of this user is open (its launcher writes desktop.pid): Windows has one session per
@@ -78,6 +79,47 @@ case "${1:-}" in
   --stop)
     if manage start omarchy-enterprise-windows-stop.service; then note "Windows VM stopped"; else note "Could not stop the Windows VM"; fi
     exit ;;
+  --pause)
+    if ! vm_running; then
+      note "Windows VM is not running"
+    elif vm_paused; then
+      note "Windows VM is already suspended"
+    elif manage start "$PAUSE_UNIT"; then
+      note "Windows VM suspended"
+    else
+      note "Could not suspend the Windows VM"; exit 1
+    fi
+    exit 0 ;;
+  --resume)
+    if ! vm_running; then
+      note "Windows VM is not running"
+    elif ! vm_paused; then
+      note "Windows VM is already running"
+    elif resume_vm; then
+      note "Windows VM resumed"
+    else
+      exit 1
+    fi
+    exit 0 ;;
+  --status)
+    if vm_running && vm_paused; then
+      state=suspended
+    elif vm_running; then
+      state=running
+    elif systemctl is-failed --quiet "$UNIT" 2>/dev/null; then
+      state=failed
+    else
+      state=stopped
+    fi
+    timer=$(systemctl is-active omarchy-enterprise-windows-idle.timer 2>/dev/null || echo inactive)
+    printf 'state=%s\n' "$state"
+    if [[ $SUSPEND_AFTER_MINUTES == 0 ]]; then
+      printf 'auto_pause=off\n'
+    else
+      printf 'auto_pause=%smin\n' "$SUSPEND_AFTER_MINUTES"
+    fi
+    printf 'idle_timer=%s\n' "$timer"
+    exit 0 ;;
   --forget-password)
     [[ -n $WIN_USER ]] && secret-tool clear "${SECRET[@]}" "$WIN_USER"
     rm -f "$USER_CONF"; note "Windows account and password forgotten"
@@ -118,7 +160,7 @@ case "${1:-}" in
     (( $# == 1 )) || { echo "usage: omarchy-enterprise-windows --scan" >&2; exit 2; }
     APP_PATH='#scan' APP_NAME="Windows apps" APP_ID=scan ;;
   "") ;;
-  *) echo "usage: omarchy-enterprise-windows [--stop | --forget-password | --prestart | --app PATH [NAME] [ID] [FILE] | --scan]" >&2; exit 2 ;;
+  *) echo "usage: omarchy-enterprise-windows [--stop | --pause | --resume | --status | --forget-password | --prestart | --app PATH [NAME] [ID] [FILE] | --scan]" >&2; exit 2 ;;
 esac
 APP_PATH=${APP_PATH:-}
 if [[ -n $APP_PATH ]] && ! use_x11_client; then
@@ -241,7 +283,10 @@ if [[ -n $APP_PATH ]]; then
   exec 9>"$WINAPP_RUN/lock"
   flock 9
   if connection_alive && ! agent_gone; then
-    # The connection is open (or the VM is starting for it): ask its starter for one more program.
+    # The connection is open (or the VM is starting for it): resume if paused, then ask its starter for one more program.
+    if vm_running && vm_paused; then
+      resume_vm || exit 1
+    fi
     enqueue "$APP_PATH" >/dev/null || { note "$APP_NAME could not be requested"; exit 1; }
     [[ $APP_PATH == '#scan' ]] || settle_new_window
     exit 0

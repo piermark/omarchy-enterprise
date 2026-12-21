@@ -370,6 +370,53 @@ echo "$*" >> {tmp}/calls''',
             calls = (tmp / "calls").read_text() if (tmp / "calls").exists() else ""
             return out.returncode, calls, (run / "windows-vm-idle-since").exists()
 
+    def test_idle_script_is_valid_bash(self):
+        subprocess.run(["bash", "-n", str(self.VM / "omarchy-enterprise-windows-idle")], check=True)
+
+    def test_idle_fails_closed_when_ss_fails_or_timestamp_missing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            (tmp / "bin").mkdir()
+            run = tmp / "run"
+            run.mkdir()
+            (run / "windows-vm-idle-since").write_text(str(int(time.time()) - 30 * 60))
+            (tmp / "bin" / "systemctl").write_text(
+                "#!/bin/bash\n"
+                'case "$1 $3" in\n'
+                '  "is-active omarchy-enterprise-windows-start.service") exit 0 ;;\n'
+                '  "is-active omarchy-enterprise-windows-pause.service") exit 3 ;;\n'
+                'esac\n'
+                '[ "$1" = show ] && { echo 0; exit 0; }\n'
+                f'echo "$*" >> {tmp}/calls\n'
+            )
+            (tmp / "bin" / "systemctl").chmod(0o755)
+            (tmp / "bin" / "ss").write_text("#!/bin/bash\nexit 1\n")
+            (tmp / "bin" / "ss").chmod(0o755)
+            script = (self.VM / "omarchy-enterprise-windows-idle").read_text()
+            script = script.replace("CONF=/etc/omarchy-enterprise/windows-vm.conf", f"CONF={tmp}/conf")
+            script = script.replace("/run/omarchy-enterprise", str(run))
+            script = script.replace("/proc/uptime", f"{tmp}/uptime")
+            (tmp / "uptime").write_text("3600.0 0\n")
+            (tmp / "conf").write_text("SUSPEND_AFTER_MINUTES=15\n")
+            out = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True, text=True, timeout=10)
+            self.assertEqual(out.returncode, 1)
+            self.assertFalse((tmp / "calls").exists())
+            self.assertTrue((run / "windows-vm-idle-since").exists())
+
+            (tmp / "bin" / "ss").write_text("#!/bin/bash\nexit 0\n")
+            (tmp / "bin" / "systemctl").write_text(
+                "#!/bin/bash\n"
+                'case "$1 $3" in\n'
+                '  "is-active omarchy-enterprise-windows-start.service") exit 0 ;;\n'
+                '  "is-active omarchy-enterprise-windows-pause.service") exit 3 ;;\n'
+                'esac\n'
+                '[ "$1" = show ] && { echo ""; exit 0; }\n'
+                f'echo "$*" >> {tmp}/calls\n'
+            )
+            out2 = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True, text=True, timeout=10)
+            self.assertEqual(out2.returncode, 0)
+            self.assertFalse((tmp / "calls").exists())
+
     def test_idle_vm_is_suspended_after_the_set_minutes_only(self):
         self.assertEqual(self._idle(connections=0, since=16), (0, "start omarchy-enterprise-windows-pause.service\n", False))
         self.assertEqual(self._idle(connections=0, since=10), (0, "", True))
@@ -443,6 +490,35 @@ class DoctorTests(unittest.TestCase):
             self.assertIn("FAIL  port:", text)
             self.assertIn("FAIL  client: FreeRDP is not installed", text)
             self.assertIn("refused the account or password", text)
+
+    def test_doctor_checks_invalid_suspend_missing_ss_and_idle_elapsed(self):
+        from oe import winapp_doctor as d
+        with tempfile.TemporaryDirectory() as runtime:
+            idle_file = Path(runtime, "windows-vm-idle-since")
+            idle_file.write_text(str(int(time.time()) - 7 * 60))
+
+            def run(args, **kw):
+                if args[0] == "systemctl":
+                    state = {"omarchy-enterprise-windows-start.service": "active",
+                             "omarchy-enterprise-windows-pause.service": "inactive",
+                             "omarchy-enterprise-windows-idle.timer": "active"}[args[2]]
+                    return subprocess.CompletedProcess(args, 0, stdout=state + "\n")
+                return subprocess.CompletedProcess(args, 1, stdout="")
+
+            with mock.patch.object(wa, "tools", return_value={"vm": True, "freerdp": True}), \
+                    mock.patch.dict(os.environ, {"XDG_CACHE_HOME": str(Path(runtime, "k"))}):
+                bad_conf = dict(d.DEFAULTS, SUSPEND_AFTER_MINUTES="abc")
+                text_bad = d.report(d.diagnose(run=run, env={"XDG_RUNTIME_DIR": runtime, "USER": "u", "HOME": runtime, "DISPLAY": ":0"},
+                                               conf=bad_conf, port_open=lambda *a: True, which=lambda name: "/usr/bin/" + name,
+                                               idle_state=idle_file))
+                self.assertIn("WARN  suspend: invalid SUSPEND_AFTER_MINUTES", text_bad)
+
+                text_no_ss = d.report(d.diagnose(run=run, env={"XDG_RUNTIME_DIR": runtime, "USER": "u", "HOME": runtime, "DISPLAY": ":0"},
+                                                 conf=dict(d.DEFAULTS), port_open=lambda *a: True,
+                                                 which=lambda name: None if name == "ss" else "/usr/bin/" + name,
+                                                 idle_state=idle_file))
+                self.assertIn("WARN  suspend: ss (iproute2) is not installed", text_no_ss)
+                self.assertIn("INFO  idle: no active connections for 7 min (suspends at 15 min)", text_no_ss)
 
 
 if __name__ == "__main__":
