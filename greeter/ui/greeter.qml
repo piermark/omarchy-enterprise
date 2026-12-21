@@ -30,6 +30,9 @@ ShellRoot {
   readonly property string domainSuffix: Quickshell.env("OE_LOGIN_DOMAIN_SUFFIX") ?? ""
   readonly property bool hasDomain: domainLabel !== "" && domainSuffix !== ""
   property bool useDomain: hasDomain && (Quickshell.env("OE_LOGIN_DEFAULT") ?? "domain") !== "local"
+  readonly property string bannerTitle: Quickshell.env("OE_LOGIN_BANNER_TITLE") ?? ""
+  readonly property string bannerText: (Quickshell.env("OE_LOGIN_BANNER_TEXT") ?? "").replace(/\\n/g, "\n")
+  readonly property bool hasBanner: bannerText !== ""
   readonly property string targetLabel: useDomain ? domainLabel : (italian ? "Questo computer" : "This computer")
   property string user: ""
   property string pending: ""
@@ -273,6 +276,67 @@ ShellRoot {
           anchors.fill: parent
           cursorShape: Qt.PointingHandCursor
           onClicked: root.switchTarget()
+        }
+      }
+    }
+  }
+
+  // Optional legal login banner: rendered only when configured via screen-lock policy.
+  Variants {
+    model: root.hasBanner ? Quickshell.screens : []
+
+    PanelWindow {
+      required property var modelData
+      screen: modelData
+      visible: root.phase === "password"
+      anchors.bottom: true
+      anchors.left: true
+      margins.bottom: 32
+      margins.left: 32
+      exclusionMode: ExclusionMode.Ignore
+      WlrLayershell.layer: WlrLayer.Overlay
+      WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+      WlrLayershell.namespace: "omarchy-enterprise-login-banner"
+      color: "transparent"
+      implicitWidth: bannerBox.width
+      implicitHeight: bannerBox.height
+
+      Rectangle {
+        id: bannerBox
+        width: Math.min(540, Math.max(bannerCol.implicitWidth + 32, 260))
+        height: bannerCol.implicitHeight + 24
+        radius: 12
+        color: "#cc111111"
+        border.width: 1
+        border.color: root.colors.foreground
+
+        Column {
+          id: bannerCol
+          anchors.fill: parent
+          anchors.margins: 12
+          spacing: 4
+
+          Text {
+            visible: root.bannerTitle !== ""
+            text: root.bannerTitle
+            textFormat: Text.PlainText
+            font.family: "Noto Sans Mono"
+            font.pixelSize: 14
+            font.bold: true
+            color: root.colors.foreground
+            wrapMode: Text.WordWrap
+            width: parent.width
+          }
+
+          Text {
+            text: root.bannerText
+            textFormat: Text.PlainText
+            font.family: "Noto Sans Mono"
+            font.pixelSize: 13
+            color: root.colors.foreground
+            wrapMode: Text.WordWrap
+            width: parent.width
+          }
         }
       }
     }

@@ -1,5 +1,131 @@
 # Changelog
 
+## Omarchy Enterprise 1.2.4
+
+Package `omarchy-enterprise 1.2.4-1`. The Remote Desktop package does not change (`omarchy-enterprise-rdp 1.2.3-1`).
+
+### Windows VM
+
+- **Hardened automatic suspension**: `omarchy-enterprise-windows-idle` now fails closed if `ss` is missing or
+  errors (never suspending an active session), validates boot timestamps, writes its idle state file atomically,
+  logs state transitions, and also counts active browser sessions on the `dockur/windows` noVNC viewer port
+  (`WEB_PORT=8006` by default, `0` to ignore). Outgoing RDP connections to other machines are never counted.
+- **Control Center & CLI suspension controls**: automatic suspension (on/off, minutes before suspend, idle
+  time, *Suspend now* / *Resume*) is now fully manageable from Control Center → Windows VM (via polkit, no
+  terminal needed), alongside `omarchy-enterprise-windows --pause | --resume | --status`,
+  `omarchy-enterprise winapp suspend status|set`, a resume guard on the
+  RemoteApp enqueue path, and `winapp doctor` checks for `SUSPEND_AFTER_MINUTES`, `ss` availability, and
+  current idle elapsed time.
+- **Read-only GPU capability detection**: `omarchy-enterprise winapp doctor`, `winapp gpu status`, and the
+  Control Center Windows VM page report IOMMU state, PCI display devices, SR-IOV `totalvfs`, and a one-line
+  passthrough verdict from `/sys` (INFO-level only, no `lspci` dependency).
+- **Opt-in experimental GPU passthrough (Control Center + CLI)**: new *GPU acceleration (experimental)*
+  section in Control Center → Windows VM (mode selector, eligible device picker, confirmation dialog, inline
+  refusal explanations, and *Disable and restore host driver*), backed by `omarchy-enterprise winapp gpu
+  status|enable|disable` and `GPU_PASSTHROUGH=off|vfio|sriov` / `GPU_PCI` in `windows-vm.conf` (off by default;
+  container configuration
+  is unchanged when off). Includes strict safety guards (refuses when IOMMU is off without touching the
+  bootloader, refuses to unbind `boot_vga=1` or the only GPU, never installs DKMS modules, and rolls back to
+  the previous host driver on failure). **Experimental and untested on real hardware** (verified with offline
+  sysfs and compose unit tests only).
+
+### Security, Reliability & Packaging
+
+- **Authenticode verification hardening**: `oe/authenticode.py` now enforces X.509 `BasicConstraints(ca=True)`,
+  `path_length`, `KeyUsage`, `ExtendedKeyUsage`, and intermediate/root validity windows across the full chain;
+  cryptographically verifies RFC 3161 timestamps (TSA signature, `timeStamping` EKU chain, and `messageImprint`
+  against `encryptedDigest`) and ignores unverified timestamps; validates PE certificate table bounds
+  (`address >= security + 8`), stream-hashes PE files in 1 MiB chunks instead of loading up to 4 GiB into RAM,
+  and never reports SHA-1 signatures as `valid`.
+- **LDAP Kerberos SASL sealing with safe fallback**: `oe/laps.py` and `oe/adadmin/directory.py` now attempt
+  `client ldap sasl wrapping = seal` first over plain Kerberos `ldap://` (no LDAPS/StartTLS or certificates
+  required) and transparently fall back to the previous default (`sign`) with a warning if the domain controller
+  rejects sealing. `workstation_setup.render_smb()` includes `client ldap sasl wrapping = seal` for new setups
+  only; existing `/etc/samba/smb.conf` files are never modified on upgrade. Group Policy and AD diagnostics report
+  an `INFO` line for LDAP SASL wrapping state.
+- **Service, authorization & CUPS hardening**: `services_apply._write()` creates backups atomically with `O_EXCL`
+  at the target mode (`0600` for secrets) and unique temp files; `apply_ldap()` removes secret `.bak-*` files
+  after `sssctl config-check` and `systemctl restart sssd` succeed; `admin_auth` drops `preexec_fn` in
+  multi-threaded GTK processes; `cups/oe-smb` always unlinks its temporary spool file in `finally`.
+- **Windows VM, scripts, AD Admin & PKGBUILD fixes**: avoided `pipefail` + `grep -q` SIGPIPE races in
+  `omarchy-enterprise-windows` and `omarchy-enterprise-certificates`; preserved simultaneously queued `.req`
+  files on VM launcher relaunch; hardened `winapps-agent.ps1` trailing `\..` check; stripped quotes from
+  `LANG=` in `greeter/greeter` and read it from any line of `/etc/locale.conf`; prevented VMware `.desktop` slug collisions; fixed `B008`/`B023` in
+  `oe/adadmin/app.py`; added `backup=()` for the autostart `.desktop` file, deduplicated `smbclient`, and added
+  `jq` to `optdepends` in `packaging/PKGBUILD`.
+
+### Fixes after the live tests
+
+- **Enterprise Guard after an upgrade**: files that are exactly as the installed `omarchy-enterprise` package delivered
+  them (content, mode and owner, from pacman's record) are shown as `[PACKAGE]` and refresh the baseline by themselves,
+  so the Pacman hook no longer ends with an error after every upgrade. Any other change is still reported as
+  `[CHANGED]`; the previous baseline is kept.
+- **SMB bookmarks at every sign-in**: also with network drives off, a user service tells the user's systemd and D-Bus
+  where SSSD keeps the Kerberos ticket (`/tmp/krb5cc_<uid>_<random>`), so GVfs mounts the bookmarks without asking for a
+  password. It runs at the start of every desktop session, at the screen and over Remote Desktop, also when the user's
+  systemd manager was still running from an earlier sign-in. A GVfs that still uses another ticket cache is restarted, and
+  its network shares are mounted again.
+- **Windows 11 menus in the Windows apps**: the starter in the VM turns off the transparency effects of the Windows
+  account at each connection, if they are on. Known limitation: modern Windows 11 (Store/WinUI/XAML) app menus,
+  such as the new Notepad, can still appear empty in RemoteApp because the RDP client does not reposition the
+  popup; use the classic app version as a workaround (for Notepad, remove the Store Notepad so `System32\notepad.exe`
+  opens the classic one).
+- **`omarchy-enterprise kerberos-smb-check`** finds that ticket too, and no longer passes `--no-pass` to `smbclient`,
+  which made Samba ignore the ticket: it failed even when Kerberos worked.
+  *Kerberos session cache* in the AD diagnostics finds it as well, instead of reporting `NO_VALID_CACHE`.
+- **Option *Incoming Remote Desktop (RDP)*** (Control Center → Remote Desktop, *Configure this PC*, bootstrap
+  `--rdp-package`, `services-apply incoming-rdp enable|disable`): on when `omarchy-enterprise-rdp` is installed. When it is
+  on nothing is changed. Turning it off removes the package after a clear warning: Remote Desktop connections to the PC
+  stop working, the Windows apps of the VM do not; the settings stay. It is refused while a Remote Desktop session is open.
+- **`hyprland`, `aquamarine` and `hyprutils` hold scheduled updates back only when `omarchy-enterprise-rdp` is installed.**
+- *Configure this PC* no longer overwrites Remote Desktop settings that the PC already has, and Group Policy no longer fails on
+  the Remote Desktop settings of a PC without the package: `gpupdate` says that they are not applied.
+
+### Enterprise Policies, CI & Documentation
+
+All new enterprise policy features below are **off by default** (an upgraded installation behaves identically to
+1.2.3 until an administrator enables them), manageable from the GTK4 Control Center (EN/IT) and from
+`OmarchyEnterprise.admx` Group Policy, and verified with offline unit tests (**not yet verified on a real AD
+domain or physical workstation**):
+
+- **Browser Kerberos SSO** (`oe/browser_sso.py`, Control Center → Active Directory, ADMX `BrowserSSO`):
+  configures SPNEGO/Negotiate allowlists for Firefox (safely merging only OE keys into
+  `/etc/firefox/policies/policies.json` without clobbering existing admin policies) and Chromium/Chrome
+  (OE-specific drop-in `omarchy-enterprise-sso.json` under `policies/managed/`). Disabling cleanly removes only
+  OE's files/keys.
+- **Domain password expiry notice & change** (`oe/password_expiry.py`, Control Center → Active Directory, ADMX
+  `PasswordExpiry`): opt-in systemd user timer that reads `msDS-UserPasswordExpiryTimeComputed` over LDAP using
+  the user's Kerberos ticket (`KRB5CCNAME`, the default cache or the one SSSD keeps in `/tmp`), notifies *N* days
+  before expiry, and opens interactive `kpasswd` from the desktop. Needs `ldapsearch`; without a ticket or directory
+  data the reason is in the journal.
+- **Screen lock / idle timeout & legal login banner** (`oe/screen_lock.py`, Control Center → Sign-in & SSH, ADMX
+  `ScreenLock`): opt-in managed `hypridle`/`hyprlock` policy for local console sessions only (explicitly
+  excluding `oe-rdp` sessions and never overwriting user `~/.config/hypr/hypridle.conf`); shown as not available,
+  never as active, when `hypridle` or `hyprlock` is not installed. Plus an optional legal notice rendered by the Enterprise greetd login screen.
+- **Network drives at login per AD group** (`oe/network_drives.py`, Control Center → File Servers, ADMX
+  `NetworkDrives`): opt-in asynchronous systemd user oneshot service after login (no PAM modifications) mounting
+  eligible SMB shares per AD group via GVFS (`gio mount`) or `mount.cifs` (`sec=krb5`) with bounded timeouts
+  so slow or failed shares never block sign-in. Group names may contain spaces (`domain users`); the ticket is
+  found as for the password notice and passed on to GVFS, and a missing ticket is logged. Existing managed Nautilus bookmarks are unchanged.
+- **Scheduled update policy** (`oe/update_policy.py`, Control Center → Updates & Recovery, ADMX `UpdatePolicy`):
+  opt-in maintenance window with notify-only or unattended apply modes, mandatory `snapper` pre-update snapshot
+  before applying (aborts if snapshot fails), and **never auto-reboots**. No partial upgrades: a full upgrade, the
+  kernel included, or nothing. `hyprland`, `aquamarine` and `hyprutils` (the Remote Desktop engine is tied to their
+  versions), `samba`, `sssd`, `krb5`, `omarchy` and `omarchy-settings` (their migrations only run with `omarchy
+  update`) hold the whole update back, unless explicitly allowed: users are told that the computer must be updated
+  by hand and Remote Desktop checked afterwards. After a kernel update users see *Restart to use the new kernel*.
+  The databases are synchronised once and what was checked is what is installed; when nothing is installed they are
+  put back as they were, so that installing a program later is not a partial upgrade. pacman has no time limit, and
+  shutdown, restart and suspend are refused while it installs (`systemd-inhibit`). If pacman is busy, or they cannot
+  be blocked, nothing is installed and users are told that the next run tries again. Nothing is installed while a Remote Desktop
+  session is open (tried again at the next hourly run; the Control Center warns when this has gone on for more than 7
+  days), nor by two runs at once. When the check, the snapshot or the update fails users are told, with
+  the number of the snapshot to go back to. The notices are in the user's language, are shown once to each user
+  (also to those who sign in after the window) and stay in the Control Center while they apply.
+- **CI, test coverage & Italian guides**: added `.github/workflows/ci.yml` (unit tests, `ruff` bug checks,
+  `shellcheck` at warning severity), added unit tests for `oe/enrollment.py` and `oe/ad_diagnostics.py`, and
+  translated the 10 remaining English guides into `docs/it/`.
+
 ## Omarchy Enterprise 1.2.3
 
 Packages `omarchy-enterprise 1.2.3-1` and `omarchy-enterprise-rdp 1.2.3-1`. Tested on Omarchy 4.6.1. Fixes only.

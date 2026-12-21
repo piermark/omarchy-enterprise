@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MIT
+# SSSD keeps the sign-in ticket in /tmp/krb5cc_<uid>_<random>: tell the user's systemd and D-Bus at every sign-in,
+# so that GVfs (SMB bookmarks and network drives) finds it. Skipped for users without a ticket file.
+# Also started by /usr/share/uwsm/env.d/50-omarchy-enterprise-kerberos, for desktops that reach no target again.
+[Unit]
+Description=Omarchy Enterprise: Kerberos ticket for the user's services
+ConditionPathExistsGlob=/tmp/krb5cc_%U*
+Before=omarchy-enterprise-network-drives.service
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/bin/omarchy-enterprise kerberos-ticket publish
+TimeoutStartSec=90

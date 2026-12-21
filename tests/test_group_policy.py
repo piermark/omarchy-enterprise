@@ -149,6 +149,7 @@ class UpdateTests(unittest.TestCase):
     def test_rdp_changes_only_when_different_and_state_is_recorded(self):
         current = es.rdp_validate(dict(es.RDP_DEFAULTS, allowed_groups=["domain users@example.com"]))
         self.put(es.RDP_CONFIG, es.rdp_render(current))
+        (self.root / "var/lib/pacman/local/omarchy-enterprise-rdp-1.2.3-1").mkdir(parents=True)
         host = FakeHost(self.root, enabled={"oe-rdp"})
         same = gpo("Same", (K + "\\RemoteDesktop", "Enabled", 1),
                    *listing(K + "\\RemoteDesktop\\AllowedGroups", "domain users"))

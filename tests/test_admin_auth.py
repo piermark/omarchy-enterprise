@@ -138,5 +138,10 @@ class AdminAuthAsUser(_Fakes):
         self.assertEqual([failed for _, failed in self.calls], [False, True])
 
 
+    def test_no_preexec_fn_in_admin_auth(self):
+        # M5: preexec_fn is unsafe in multi-threaded GTK/GLib processes
+        src = (Path(__file__).resolve().parent.parent / "oe/control_center/admin_auth.py").read_text(encoding="utf-8")
+        self.assertNotIn("preexec_fn", src)
+
 if __name__ == "__main__":
     unittest.main()

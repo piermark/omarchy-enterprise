@@ -138,6 +138,111 @@ class LapsTests(unittest.TestCase):
         self.assertTrue(any("LAPS: would check the password of root" in line for line in lines))
 
 
+
+class LdapSealFallbackTests(unittest.TestCase):
+    def _fake_lp(self, initial="sign"):
+        class FakeLP:
+            def __init__(self, value):
+                self.values = {"client ldap sasl wrapping": value}
+                self.history = []
+
+            def get(self, key):
+                return self.values.get(key)
+
+            def set(self, key, value):
+                self.values[key] = value
+                self.history.append((key, value))
+
+        return FakeLP(initial)
+
+    def test_open_samdb_uses_seal_when_supported(self):
+        lp = self._fake_lp("sign")
+        seen = []
+
+        class FakeSamDB:
+            def __init__(self, **kwargs):
+                seen.append((kwargs["url"], kwargs["lp"].get("client ldap sasl wrapping")))
+
+            def domain_dn(self):
+                return "DC=example,DC=com"
+
+        db, sealed, warning = laps.open_samdb("dc01.example.com", lp, object(), samdb_cls=FakeSamDB)
+        self.assertIsInstance(db, FakeSamDB)
+        self.assertTrue(sealed)
+        self.assertEqual(warning, "")
+        self.assertEqual(seen, [("ldap://dc01.example.com", "seal")])
+
+    def test_open_samdb_falls_back_to_default_on_seal_failure(self):
+        lp = self._fake_lp("sign")
+        attempts = []
+
+        class FakeSamDB:
+            def __init__(self, **kwargs):
+                wrapping = kwargs["lp"].get("client ldap sasl wrapping")
+                attempts.append((kwargs["url"], wrapping))
+                if wrapping == "seal":
+                    raise RuntimeError("SASL seal rejected by DC")
+
+            def domain_dn(self):
+                return "DC=example,DC=com"
+
+        with self.assertLogs("oe.laps", level="WARNING") as logs:
+            db, sealed, warning = laps.open_samdb("dc01.example.com", lp, object(), samdb_cls=FakeSamDB)
+        self.assertIsInstance(db, FakeSamDB)
+        self.assertFalse(sealed)
+        self.assertIn("fell back to sign", warning)
+        self.assertTrue(any("fell back to sign" in msg for msg in logs.output))
+        self.assertEqual(attempts, [("ldap://dc01.example.com", "seal"), ("ldap://dc01.example.com", "sign")])
+
+    def test_adadmin_directory_connect_uses_seal_with_fallback(self):
+        from oe.adadmin import directory as ad_dir
+        lp = self._fake_lp("sign")
+        domain = SimpleNamespace(dc="dc01.example.com")
+
+        class FallbackSamDB:
+            def __init__(self, **kwargs):
+                if kwargs["lp"].get("client ldap sasl wrapping") == "seal":
+                    raise RuntimeError("seal unsupported")
+
+            def domain_dn(self):
+                return "DC=example,DC=com"
+
+        with self.assertLogs("oe.laps", level="WARNING"):
+            conn = ad_dir.Directory.connect(domain, lp, object(), samdb_cls=FallbackSamDB)
+        self.assertFalse(conn.sealed)
+        self.assertIn("fell back", conn.ldap_warning)
+
+    def test_group_policy_reports_ldap_seal_and_fallback_info(self):
+        root = Path(tempfile.mkdtemp())
+        (root / "etc/samba").mkdir(parents=True)
+        (root / "etc/samba/smb.conf").write_text("[global]\n    realm = EXAMPLE.COM\n")
+        policy = ({"guid": "{L}", "name": "laps", "omarchy_settings": 0}, [(ADMPWD, "AdmPwdEnabled", 1)])
+
+        sealed_dir = FakeDirectory(None, writable=False)
+        sealed_dir.sealed = True
+        sealed_dir.ldap_warning = ""
+        lines, state = gp.update(FakeHost(root), sa._write, sa._restore, sa._ok, fetch=lambda: ("dc1", [policy]),
+                                 laps_directory=sealed_dir, now=lambda: NOW)
+        self.assertTrue(state["laps"]["ldap_sealed"])
+        self.assertTrue(any("INFO LDAP transport sealed" in line for line in lines))
+
+        fb_dir = FakeDirectory(None, writable=False)
+        fb_dir.sealed = False
+        fb_dir.ldap_warning = "LDAP SASL seal unavailable on dc1; fell back to sign"
+        lines2, state2 = gp.update(FakeHost(root), sa._write, sa._restore, sa._ok, fetch=lambda: ("dc1", [policy]),
+                                   laps_directory=fb_dir, now=lambda: NOW)
+        self.assertFalse(state2["laps"]["ldap_sealed"])
+        self.assertTrue(any("fell back to sign" in line for line in lines2))
+
+    def test_render_smb_enables_seal_and_pkgbuild_never_touches_existing_smb_conf(self):
+        from oe import workstation_setup as ws
+        profile = {"domain": {"name": "example.com", "workgroup": "EXAMPLE", "controllers": ["dc01.example.com"]}}
+        rendered = ws.render_smb(profile, "ws01")
+        self.assertIn("client ldap sasl wrapping = seal", rendered)
+        pkgbuild = (Path(__file__).resolve().parent.parent / "packaging/PKGBUILD").read_text(encoding="utf-8")
+        self.assertNotIn("smb.conf", pkgbuild)
+        self.assertNotIn("install=", pkgbuild)
+
 if __name__ == "__main__":
     unittest.main()
 

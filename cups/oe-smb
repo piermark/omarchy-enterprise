@@ -85,6 +85,7 @@ def main():
     if cache is None:
         log("ERROR", f"{user.pw_name} has no Kerberos ticket: sign in again (or run kinit) and print again")
         return AUTH
+    job = None
     try:
         source = open(sys.argv[6], "rb") if len(sys.argv) == 7 else sys.stdin.buffer
         fd, job = tempfile.mkstemp(prefix="oe-smb-", dir=tempfile.gettempdir())
@@ -99,10 +100,15 @@ def main():
                 out.write(block)
             out.write(suffix)
         data = os.open(job, os.O_RDONLY)  # opened as root: smbspool reads it on standard input
-        os.unlink(job)
     except OSError as error:
         log("ERROR", f"cannot read the job: {error.strerror}")
         return FAILED
+    finally:
+        if job is not None:
+            try:
+                os.unlink(job)
+            except FileNotFoundError:
+                pass
     env = {"PATH": "/usr/bin", "LC_ALL": "C", "HOME": user.pw_dir, "USER": user.pw_name,
            "DEVICE_URI": f"smb://{server}/{printer}", "AUTH_INFO_REQUIRED": "negotiate",
            "KRB5CCNAME": f"FILE:{cache}", "CUPS_SERVERBIN": os.environ.get("CUPS_SERVERBIN", "/usr/lib/cups")}

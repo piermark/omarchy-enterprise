@@ -46,6 +46,9 @@ The VM listens on `127.0.0.1` only: it is reachable by the users signed in to th
 |---|---|
 | `omarchy-enterprise-windows` (menu entry **Windows**) | start the VM if needed and connect |
 | `omarchy-enterprise-windows --stop` | shut the VM down |
+| `omarchy-enterprise-windows --pause` | suspend the running VM immediately (`docker pause`) |
+| `omarchy-enterprise-windows --resume` | resume a suspended VM |
+| `omarchy-enterprise-windows --status` | print VM state and automatic suspension settings |
 | `omarchy-enterprise-windows --forget-password` | forget this user's Windows account and password |
 | `omarchy-enterprise-windows --prestart` | start the VM in the background (run at login, see below) |
 
@@ -87,6 +90,10 @@ app joins the tiling (its dialogs float); Super+T floats it.
 The Windows window follows the size Omarchy gives it (tiled, floating, resized) when every monitor has the same
 scale. Known issue (1.2.0): after Edge's window is moved, part of it can look cut; closing and reopening Edge shows it
 whole again.
+Windows 11 menus (for example *File* in Notepad) are translucent, and RemoteApp showed them as an empty grey rectangle:
+at each connection the hidden PowerShell turns off the *Transparency effects* of the Windows account (Settings →
+Personalization → Colors; `EnableTransparency=0` in its registry), if they are on. The full Windows desktop of the same
+account has no transparency either.
 
 ### Suspension, start at login, reconnection
 
@@ -94,6 +101,10 @@ whole again.
   from this PC (no Windows app and no Windows desktop open, all users), the VM is suspended (`docker pause`: memory
   and open programs are kept, the VM uses no CPU). Opening an app resumes it in under a second.
   `SUSPEND_AFTER_MINUTES=0` turns this off. Checked every minute by `omarchy-enterprise-windows-idle.timer`.
+  An open browser session on the dockur/windows noVNC viewer (`WEB_PORT=8006` by default, `0` to ignore) also
+  counts as an active connection. Outgoing RDP sessions to other machines are never counted.
+  You can also suspend or resume manually with `omarchy-enterprise-windows --pause` / `--resume` (or from
+  Control Center → Windows VM), and check the current state with `--status`.
   A real hibernation to disk (libvirt *managedsave*) is not possible: the VM runs in a Docker container.
 - **Start at login**: `PRESTART=apps` (default) starts the VM in the background when a user who has Windows apps of
   the VM in the menu logs in, so the first app opens quickly; `all` for every user, `no` never.
@@ -231,3 +242,62 @@ journal adds the user's uid itself. Administrators read it with:
 
 Command line: `omarchy-enterprise winapp open FILE…` (it asks for confirmation in a window; without a graphical
 session nothing runs).
+
+## GPU acceleration (experimental)
+
+By default, the Windows VM uses software rendering (`GPU_PASSTHROUGH=off`). For typical office and
+administrative workloads over localhost RDP/RemoteApp, a passed-through GPU gives virtually no benefit and is
+not recommended.
+
+> **Not for gaming.** GPU passthrough in Omarchy Enterprise is intended only for Windows applications that
+> genuinely require hardware graphics (such as CAD or specialized graphics viewers), not for games:
+> RDP/RemoteApp adds latency, and many anti-cheat systems block virtual machines. For gaming on Linux, use
+> Steam with Proton (which Omarchy installs from its own menu). This is also distinct from Omarchy Enterprise's
+> `umu-launcher`/Proton option for running office Windows apps directly on the host.
+
+### Checking your hardware
+
+Run `omarchy-enterprise winapp gpu status` (or `omarchy-enterprise winapp doctor`) to inspect IOMMU groups,
+PCI display devices, and SR-IOV capability read-only.
+
+### Supported opt-in paths
+
+- **None (`GPU_PASSTHROUGH=off`, default)**: safest option; works with automatic VM suspension (`docker pause`).
+- **Dedicated second GPU via VFIO (`GPU_PASSTHROUGH=vfio`)**: passes a secondary, non-boot GPU through
+  `vfio-pci` into the `dockur/windows` container (`/dev/vfio/vfio`, `/dev/vfio/<group>`, QEMU `ARGUMENTS` with
+  `-device vfio-pci,host=...`, and unlimited `memlock`). Omarchy Enterprise refuses to unbind the host's
+  primary display GPU (`boot_vga=1`) or only GPU.
+- **Intel SR-IOV virtual function (`GPU_PASSTHROUGH=sriov`)**: passes an Intel SR-IOV VF when the host uses
+  an SR-IOV-capable driver such as [strongtz/i915-sriov-dkms](https://github.com/strongtz/i915-sriov-dkms)
+  (out-of-tree DKMS). Omarchy Enterprise **never** installs DKMS modules or edits your bootloader/kernel
+  parameters automatically. Note that upstream `xe` SR-IOV currently has known IOMMU DMA fault issues on
+  Alder Lake-S iGPUs.
+
+### Enabling and undoing
+
+1. Enable VT-d / AMD-Vi in UEFI and add `intel_iommu=on iommu=pt` (or `amd_iommu=on iommu=pt`) to your
+   kernel command line manually, then reboot.
+2. Enable passthrough from **Control Center → Windows VM → GPU acceleration (experimental)**, or as root from the command line:
+   ```sh
+   sudo omarchy-enterprise winapp gpu enable --mode vfio [--pci 0000:xx:yy.z]
+   # or, if an SR-IOV driver is already installed and configured:
+   sudo omarchy-enterprise winapp gpu enable --mode sriov [--pci 0000:xx:yy.z]
+   ```
+3. Set `SUSPEND_AFTER_MINUTES=0` in `/etc/omarchy-enterprise/windows-vm.conf` while VFIO passthrough is
+   active (`docker pause` is generally incompatible with VFIO PCI devices), and recreate the container with
+   the generated VFIO devices and `ARGUMENTS`.
+4. To undo at any time and restore the previous host driver:
+   ```sh
+   sudo omarchy-enterprise winapp gpu disable
+   ```
+
+### Risks and upstream references
+
+- **Experimental**: GPU passthrough is opt-in and untested on real hardware in 1.2.4.
+- Out-of-tree DKMS drivers (`i915-sriov-dkms`) can break on Arch/Omarchy kernel updates and affect the host
+  display.
+- Upstream `dockur/windows` `GPU: "Y"` + `/dev/dri` is meant for Linux video transcoding, not a Windows
+  Display Adapter; full GPU passthrough to Windows requires VFIO.
+- References: [dockur/windows](https://github.com/dockur/windows),
+  [dockur/windows#22](https://github.com/dockur/windows/issues/22),
+  [strongtz/i915-sriov-dkms](https://github.com/strongtz/i915-sriov-dkms).

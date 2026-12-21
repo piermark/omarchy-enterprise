@@ -4501,9 +4501,6 @@ msgstr "Questo PC è configurato"
 msgid "This PC must be in a domain."
 msgstr "Questo PC deve essere in un dominio."
 
-msgid "Turn on Remote Desktop"
-msgstr "Attiva Desktop remoto"
-
 msgid "Turn on SSH for domain accounts"
 msgstr "Attiva SSH per gli account di dominio"
 
@@ -5617,3 +5614,333 @@ msgstr "Avvio…"
 #, python-format
 msgid "%d min"
 msgstr "%d min"
+
+msgid "Automatic suspension"
+msgstr "Sospensione automatica"
+
+msgid "Configure the Windows VM launcher first."
+msgstr "Configura prima il launcher della VM Windows."
+
+msgid "Current state"
+msgstr "Stato attuale"
+
+msgid "Detected capability"
+msgstr "Capacità rilevata"
+
+msgid "Disable and restore host driver"
+msgstr "Disattiva e ripristina il driver host"
+
+msgid "Eligible device"
+msgstr "Dispositivo idoneo"
+
+msgid "Enable GPU passthrough"
+msgstr "Attiva passthrough GPU"
+
+msgid "Enable experimental GPU passthrough?"
+msgstr "Attivare il passthrough GPU sperimentale?"
+
+msgid "GPU acceleration (experimental)"
+msgstr "Accelerazione GPU (sperimentale)"
+
+msgid "GPU passthrough"
+msgstr "Passthrough GPU"
+
+msgid "GPU passthrough is experimental and untested on real hardware. Automatic VM suspension (docker pause) is incompatible with VFIO devices, and out-of-tree SR-IOV drivers can break on kernel updates. You can undo this at any time with 'Disable and restore host driver'."
+msgstr "Il passthrough GPU è sperimentale e non testato su hardware reale. La sospensione automatica della VM (docker pause) è incompatibile con i dispositivi VFIO, e i driver SR-IOV esterni possono rompersi con gli aggiornamenti del kernel. Puoi annullare in qualsiasi momento con «Disattiva e ripristina il driver host»."
+
+msgid "Intel SR-IOV (experimental)"
+msgstr "Intel SR-IOV (sperimentale)"
+
+msgid "Minutes before suspend"
+msgstr "Minuti prima della sospensione"
+
+msgid "Mode"
+msgstr "Modalità"
+
+msgid "None available"
+msgstr "Nessuno disponibile"
+
+msgid "Off by default and not needed for office or administrative apps. Intended only for Windows programs that require hardware graphics (not gaming: use Steam with Proton from the Omarchy menu). Experimental and untested on real hardware."
+msgstr "Disattivata per impostazione predefinita e non necessaria per le app da ufficio o di amministrazione. Pensata solo per programmi Windows che richiedono grafica hardware (non per il gaming: usa Steam con Proton dal menu di Omarchy). Sperimentale e non testata su hardware reale."
+
+msgid "Ready to bind the selected secondary GPU to vfio-pci."
+msgstr "Pronto ad associare la GPU secondaria selezionata a vfio-pci."
+
+msgid "Requires an SR-IOV-capable host driver (such as i915-sriov-dkms); Omarchy Enterprise does not install DKMS modules."
+msgstr "Richiede un driver host compatibile con SR-IOV (come i915-sriov-dkms); Omarchy Enterprise non installa moduli DKMS."
+
+msgid "Resume"
+msgstr "Riprendi"
+
+msgid "Running (idle for %d min)"
+msgstr "In esecuzione (inattiva da %d min)"
+
+msgid "Save suspension settings"
+msgstr "Salva impostazioni di sospensione"
+
+msgid "Second GPU (VFIO)"
+msgstr "Seconda GPU (VFIO)"
+
+msgid "Software rendering is used (recommended default; compatible with automatic suspension)."
+msgstr "Viene usato il rendering software (scelta predefinita consigliata; compatibile con la sospensione automatica)."
+
+msgid "Status"
+msgstr "Stato"
+
+msgid "Suspend now"
+msgstr "Sospendi ora"
+
+msgid "Suspended (resumes in under a second)"
+msgstr "Sospesa (riprende in meno di un secondo)"
+
+msgid "Suspends the VM when no RDP or web viewer session is open"
+msgstr "Sospende la VM quando non ci sono sessioni RDP o web viewer aperte"
+
+msgid "Time without active connections before the VM is paused"
+msgstr "Tempo senza connessioni attive prima di mettere in pausa la VM"
+
+msgid "Timer inactive: save to enable automatic suspension"
+msgstr "Timer inattivo: salva per attivare la sospensione automatica"
+
+msgid "Browser Kerberos SSO"
+msgstr "SSO Kerberos nei browser"
+
+msgid "Off by default. Configures SPNEGO/Negotiate single sign-on in Firefox and Chromium/Chrome for the listed intranet domains without overwriting existing browser policies."
+msgstr "Spento per impostazione predefinita. Configura l'accesso singolo SPNEGO/Negotiate in Firefox e Chromium/Chrome per i domini intranet elencati senza sovrascrivere le policy esistenti."
+
+msgid "Active ({count} domain(s))"
+msgstr "Attivo ({count} domini)"
+
+msgid "Enable Kerberos SSO in browsers"
+msgstr "Attiva SSO Kerberos nei browser"
+
+msgid "Allowed domains (comma-separated, e.g. .example.com)"
+msgstr "Domini consentiti (separati da virgola, es. .example.com)"
+
+msgid "Delegated domains (optional, comma-separated)"
+msgstr "Domini delegati (opzionale, separati da virgola)"
+
+msgid "Allow non-FQDN hostnames (Firefox)"
+msgstr "Consenti nomi host non-FQDN (Firefox)"
+
+msgid "Password expiry notice"
+msgstr "Avviso scadenza password"
+
+msgid "Off by default. Periodically checks Active Directory for the signed-in user's password expiry using their Kerberos ticket and notifies before it expires."
+msgstr "Spento per impostazione predefinita. Controlla periodicamente in Active Directory la scadenza della password dell'utente connesso usando il ticket Kerberos e avvisa prima della scadenza."
+
+msgid "Active (warn {days} day(s) before)"
+msgstr "Attivo (avviso {days} giorni prima)"
+
+msgid "Enable password expiry notifications"
+msgstr "Attiva avvisi di scadenza password"
+
+msgid "Warn days before expiry"
+msgstr "Giorni di preavviso prima della scadenza"
+
+msgid "Check interval (hours)"
+msgstr "Intervallo di controllo (ore)"
+
+msgid "Change domain password"
+msgstr "Cambia password di dominio"
+
+msgid "Screen lock & legal login banner"
+msgstr "Blocco schermo e banner legale al login"
+
+msgid "Off by default. Enforces idle screen locking via hypridle/hyprlock on local console sessions only (oe-rdp sessions are excluded) without overwriting user config files, and optionally shows a legal notice on the Enterprise login screen."
+msgstr "Spento per impostazione predefinita. Applica il blocco schermo per inattività tramite hypridle/hyprlock solo sulle sessioni locali (escluse le sessioni oe-rdp) senza sovrascrivere i file utente, e opzionalmente mostra un avviso legale sulla schermata di accesso Enterprise."
+
+msgid "Lock after {minutes} min"
+msgstr "Blocco dopo {minutes} min"
+
+msgid "Legal banner active"
+msgstr "Banner legale attivo"
+
+msgid "Enable idle screen lock policy"
+msgstr "Attiva policy di blocco schermo per inattività"
+
+msgid "Idle timeout before lock (minutes)"
+msgstr "Inattività prima del blocco (minuti)"
+
+msgid "Display off timeout (minutes, 0 = off)"
+msgstr "Spegnimento monitor (minuti, 0 = spento)"
+
+msgid "Show legal banner on Enterprise login screen"
+msgstr "Mostra banner legale sulla schermata di accesso Enterprise"
+
+msgid "Legal banner title"
+msgstr "Titolo del banner legale"
+
+msgid "Legal banner text"
+msgstr "Testo del banner legale"
+
+msgid "Network drives at login"
+msgstr "Unità di rete al login"
+
+msgid "Off by default. Mounts SMB shares asynchronously after login per AD group using your Kerberos ticket (without modifying PAM). A slow or unreachable share never blocks sign-in. Managed Nautilus bookmarks remain independent."
+msgstr "Spento per impostazione predefinita. Monta le condivisioni SMB in modo asincrono dopo il login per gruppo AD usando il ticket Kerberos (senza modificare PAM). Una condivisione lenta o irraggiungibile non blocca mai l'accesso. I segnalibri Nautilus gestiti restano indipendenti."
+
+msgid "Active ({count} drive(s))"
+msgstr "Attivo ({count} unità)"
+
+msgid "Enable network drives at login"
+msgstr "Attiva montaggio unità di rete al login"
+
+msgid "Per-drive mount timeout (seconds)"
+msgstr "Timeout di montaggio per unità (secondi)"
+
+msgid "Drives (semicolon-separated: Name | smb://server/share | group1, group2)"
+msgstr "Unità (separate da punto e virgola: Nome | smb://server/share | gruppo1, gruppo2)"
+
+msgid "Mount network drives"
+msgstr "Monta unità di rete"
+
+msgid "No eligible drives to mount (or no Kerberos ticket)."
+msgstr "Nessuna unità idonea da montare (o nessun ticket Kerberos)."
+
+msgid "Mount eligible drives now"
+msgstr "Monta ora le unità idonee"
+
+msgid "Update policy"
+msgstr "Policy aggiornamenti"
+
+msgid "Off by default. Schedules update checks or unattended apply inside a maintenance window, takes a snapper snapshot before applying, and never auto-reboots. The whole system is updated, the kernel included, or nothing: when a critical package is waiting, users are only told. Nothing is installed while a Remote Desktop session is open."
+msgstr "Spento per impostazione predefinita. Pianifica il controllo o l'applicazione degli aggiornamenti in una finestra di manutenzione, crea uno snapshot snapper prima di applicare e non riavvia mai in automatico. Si aggiorna tutto il sistema, kernel compreso, o niente: se è in attesa un pacchetto critico, gli utenti vengono solo avvisati. Non si installa niente finché è aperta una sessione di Desktop remoto."
+
+msgid "Active ({mode}, {start}–{end})"
+msgstr "Attivo ({mode}, {start}–{end})"
+
+msgid "Enable scheduled update policy"
+msgstr "Attiva policy aggiornamenti pianificata"
+
+msgid "Notify only"
+msgstr "Solo notifica"
+
+msgid "Apply updates (no auto-reboot)"
+msgstr "Applica aggiornamenti (senza riavvio automatico)"
+
+msgid "Window start (HH:MM)"
+msgstr "Inizio finestra (HH:MM)"
+
+msgid "Window end (HH:MM)"
+msgstr "Fine finestra (HH:MM)"
+
+msgid "Days (mon,tue,wed,thu,fri,sat,sun)"
+msgstr "Giorni (mon,tue,wed,thu,fri,sat,sun)"
+
+msgid "Take snapper snapshot before applying updates"
+msgstr "Crea snapshot snapper prima di applicare gli aggiornamenti"
+
+msgid "Install updates even with critical packages among them"
+msgstr "Installa gli aggiornamenti anche se includono pacchetti critici"
+
+msgid "Off by default: with one of these waiting, nothing is installed: {packages}"
+msgstr "Spento di default: se è in attesa uno di questi, non viene installato niente: {packages}"
+
+msgid "Other packages that hold the updates back (comma-separated)"
+msgstr "Altri pacchetti che bloccano gli aggiornamenti (separati da virgola)"
+
+msgid "Updates not installed: critical packages are waiting"
+msgstr "Aggiornamenti non installati: ci sono pacchetti critici in attesa"
+
+msgid "{packages}. Update this computer by hand (omarchy update), then check Remote Desktop."
+msgstr "{packages}. Aggiorna questo computer a mano (omarchy update), poi verifica il Desktop remoto."
+
+msgid "System updates"
+msgstr "Aggiornamenti di sistema"
+
+msgid "Restart to use the new kernel"
+msgstr "Riavvia per usare il nuovo kernel"
+
+msgid "The computer never restarts by itself."
+msgstr "Il computer non si riavvia mai da solo."
+
+msgid "Updates not installed: {packages} must be updated by hand by an administrator (omarchy update), who then checks Remote Desktop."
+msgstr "Aggiornamenti non installati: {packages} vanno aggiornati a mano da un amministratore (omarchy update), che poi verifica il Desktop remoto."
+
+msgid "The snapshot before the system update failed: nothing was installed. Tell an administrator."
+msgstr "Lo snapshot prima dell'aggiornamento di sistema è fallito: non è stato installato niente. Avvisa un amministratore."
+
+msgid "The check for system updates failed: nothing was installed. Tell an administrator."
+msgstr "Il controllo degli aggiornamenti di sistema è fallito: non è stato installato niente. Avvisa un amministratore."
+
+msgid "The system update failed. Tell an administrator."
+msgstr "L'aggiornamento di sistema è fallito. Avvisa un amministratore."
+
+msgid "Snapshot to go back to: {number}."
+msgstr "Snapshot per tornare indietro: {number}."
+
+msgid "Another program is installing packages: nothing was installed. The system update will be tried again at the next run."
+msgstr "Un altro programma sta installando pacchetti: non è stato installato niente. L'aggiornamento di sistema verrà ritentato al giro successivo."
+
+msgid "Shutdown and suspend could not be blocked during the update: nothing was installed. The system update will be tried again at the next run."
+msgstr "Non è stato possibile bloccare spegnimento e sospensione durante l'aggiornamento: non è stato installato niente. L'aggiornamento di sistema verrà ritentato al giro successivo."
+
+msgid "Last update run postponed ({when})"
+msgstr "Ultimo aggiornamento rimandato ({when})"
+
+msgid "Last update run failed ({when})"
+msgstr "Ultimo aggiornamento fallito ({when})"
+
+msgid "Updates postponed for {days} days by Remote Desktop sessions"
+msgstr "Aggiornamenti rimandati da {days} giorni per sessioni di Desktop remoto"
+
+msgid "Sessions that are open, or disconnected and never closed, hold the updates back. Close those that are no longer needed on the Remote Desktop page: nothing is closed or installed by force."
+msgstr "Le sessioni aperte, o scollegate e mai chiuse, rimandano gli aggiornamenti. Chiudi quelle che non servono più dalla pagina Desktop remoto: niente viene chiuso o installato forzatamente."
+
+msgid "Updates waiting: a Remote Desktop session was open"
+msgstr "Aggiornamenti rimandati: era aperta una sessione di Desktop remoto"
+
+msgid "Idle lock not available: {programs} not installed"
+msgstr "Blocco per inattività non disponibile: {programs} non installati"
+
+msgid "Remote Desktop connections to this computer will stop working: nobody will be able to reach it with mstsc. The Windows apps of the VM keep working."
+msgstr "Le connessioni Desktop remoto verso questo PC smetteranno di funzionare: nessuno potrà più raggiungerlo con mstsc. Le app Windows della VM continuano a funzionare."
+
+msgid "Package omarchy-enterprise-rdp (.pkg.tar.zst)"
+msgstr "Pacchetto omarchy-enterprise-rdp (.pkg.tar.zst)"
+
+msgid "Remote Desktop package"
+msgstr "Pacchetto del Desktop remoto"
+
+msgid "Incoming Remote Desktop (RDP)"
+msgstr "Desktop remoto in entrata (RDP)"
+
+msgid "On: this computer accepts connections from Windows Remote Desktop (mstsc)"
+msgstr "Attivo: questo PC accetta connessioni dal Desktop remoto di Windows (mstsc)"
+
+msgid "Off: the package omarchy-enterprise-rdp is not installed. The Windows apps of the VM work without it."
+msgstr "Spento: il pacchetto omarchy-enterprise-rdp non è installato. Le app Windows della VM funzionano anche senza."
+
+msgid "When off, this PC accepts no Remote Desktop connections. The Windows apps of the VM work without it."
+msgstr "Se spento, questo PC non accetta connessioni Desktop remoto. Le app Windows della VM funzionano anche senza."
+
+msgid "Turn on incoming Remote Desktop?"
+msgstr "Attivare il Desktop remoto in entrata?"
+
+msgid "Installs omarchy-enterprise-rdp. Settings of a previous installation are kept. From then on hyprland, aquamarine and hyprutils hold scheduled updates back."
+msgstr "Installa omarchy-enterprise-rdp. Le impostazioni di un'installazione precedente restano. Da quel momento hyprland, aquamarine e hyprutils bloccano gli aggiornamenti pianificati."
+
+msgid "Turn off incoming Remote Desktop?"
+msgstr "Disattivare il Desktop remoto in entrata?"
+
+msgid "The package omarchy-enterprise-rdp is removed; its settings are kept for when it is turned on again. Updates of hyprland, aquamarine and hyprutils are no longer held back."
+msgstr "Il pacchetto omarchy-enterprise-rdp viene rimosso; le impostazioni restano per quando lo riattiverai. Gli aggiornamenti di hyprland, aquamarine e hyprutils non vengono più bloccati."
+
+msgid "{packages}. Update this computer by hand (omarchy update)."
+msgstr "{packages}. Aggiorna questo computer a mano (omarchy update)."
+
+msgid "Updates not installed: {packages} must be updated by hand by an administrator (omarchy update)."
+msgstr "Aggiornamenti non installati: {packages} va aggiornato a mano da un amministratore (omarchy update)."
+
+msgid "From the configured repositories, or choose the file of the release"
+msgstr "Dai repository configurati, oppure scegli il file della release"
+
+msgid "Choose…"
+msgstr "Scegli…"
+
+msgid "Settings"
+msgstr "Impostazioni"
+
+msgid "This PC already has Remote Desktop settings: they are kept. Change them on the Remote Desktop page."
+msgstr "Questo PC ha già impostazioni del Desktop remoto: restano come sono. Si cambiano nella pagina Desktop remoto."

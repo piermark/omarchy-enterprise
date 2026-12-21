@@ -2,19 +2,19 @@
 
 Omarchy Enterprise was developed on a real, physical Omarchy workstation (the
 *reference workstation*) joined to a real Active Directory domain, not only
-with offline tests or simulated environments. Version 1.2.3 was tested on
+with offline tests or simulated environments. Version 1.2.4 was tested on
 **Omarchy 4.6** (Hyprland 0.57, aquamarine 0.16) on that workstation. This matrix
 separates what was exercised there from what still needs acceptance for the
-released 1.2.3 packages (`omarchy-enterprise 1.2.3-1`,
+released 1.2.4 packages (`omarchy-enterprise 1.2.4-1`,
 `omarchy-enterprise-rdp 1.2.3-1`).
 
 | Status | Meaning |
 | --- | --- |
-| `IMPLEMENTED` | The feature is present in 1.2.3. |
+| `IMPLEMENTED` | The feature is present in 1.2.4. |
 | `OFFLINE_TESTED` | The regression tests (534 for the Control Center and tools, 880 for the Remote Desktop service) cover the stated scope with fixtures and adapters. |
 | `REFERENCE_HOST_TESTED` | Functionally exercised on the reference workstation during development, within the stated scope. |
 | `PENDING_RELEASE_ACCEPTANCE` | Still to be accepted for the released package, for example on a clean Omarchy installation, or only partially exercised so far. |
-| `ROADMAP` | Future work; not available in 1.2.3. |
+| `ROADMAP` | Future work; not available in 1.2.4. |
 
 | Workflow | Status | Scope already tested | Remaining acceptance (`PENDING_RELEASE_ACCEPTANCE`) |
 | --- | --- | --- | --- |

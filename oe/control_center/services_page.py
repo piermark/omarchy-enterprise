@@ -16,7 +16,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from gi.repository import Adw, Gio, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk
 
 from .. import enterprise_services as es
 from . import admin_auth
@@ -136,9 +136,82 @@ FIELD_NAMES = {
 }
 
 
+RDP_OFF_WARNING = _("Remote Desktop connections to this computer will stop working: nobody will be able to reach it with mstsc. "
+                    "The Windows apps of the VM keep working.")
+
+
+def incoming_rdp_installed():
+    from .. import update_policy
+    return update_policy.rdp_installed()
+
+
+def choose_rdp_package(center, chosen):
+    """Asks for the package file of omarchy-enterprise-rdp; chosen(path), or chosen(None) when cancelled."""
+    chooser = Gtk.FileDialog(title=_("Package omarchy-enterprise-rdp (.pkg.tar.zst)"))
+    filters = Gio.ListStore.new(Gtk.FileFilter)
+    packages = Gtk.FileFilter(name=_("Remote Desktop package"))
+    packages.add_pattern("omarchy-enterprise-rdp-*.pkg.tar.zst")
+    filters.append(packages)
+    chooser.set_filters(filters)
+
+    def done(widget, outcome):
+        try:
+            path = widget.open_finish(outcome).get_path()
+        except GLib.Error:
+            path = None
+        chosen(path)
+    chooser.open(center.window, None, done)
+
+
+def incoming_rdp_option(center, installed):
+    """The option itself: on when omarchy-enterprise-rdp is installed."""
+    from .. import incoming_rdp, services_apply
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(box, _("Remote Desktop"))
+    option = _switch(rows, _("Incoming Remote Desktop (RDP)"), installed,
+                     _("On: this computer accepts connections from Windows Remote Desktop (mstsc)") if installed else
+                     _("Off: the package omarchy-enterprise-rdp is not installed. The Windows apps of the VM work without it."))
+
+    def confirm(heading, body, action, args, *, destructive=False):
+        def answered(_widget, response):
+            if response == "confirm":
+                _admin_action(center, _("Incoming Remote Desktop (RDP)"), ["incoming-rdp", *args], timeout=1800)
+            else:
+                center.refresh()  # the switch goes back to the real state
+        dialog(center.window, heading, body, action, destructive=destructive).connect("response", answered)
+
+    def turn_on(package):
+        confirm(_("Turn on incoming Remote Desktop?"),
+                _("Installs omarchy-enterprise-rdp. Settings of a previous installation are kept. From then on hyprland, "
+                  "aquamarine and hyprutils hold scheduled updates back.")
+                + (("\n\n" + os.path.basename(package)) if package else ""),
+                _("Turn on"), ["enable", *(["--package", package] if package else [])])
+
+    def changed(*_args):
+        if option.get_active() == installed:
+            return
+        if installed:
+            confirm(_("Turn off incoming Remote Desktop?"),
+                    RDP_OFF_WARNING + "\n\n" + _("The package omarchy-enterprise-rdp is removed; its settings are kept for when "
+                                                 "it is turned on again. Updates of hyprland, aquamarine and hyprutils are no "
+                                                 "longer held back."),
+                    _("Turn off"), ["disable"], destructive=True)
+            return
+        center.work(lambda _token: incoming_rdp.in_repository(services_apply.Host()),
+                    lambda found: turn_on(None) if found else choose_rdp_package(
+                        center, lambda path: turn_on(path) if path else center.refresh()), cancellable=False)
+
+    option.connect("notify::active", changed)
+    return box
+
+
 def rdp_service(center):
     """The live oe-rdp service: state, settings written to /etc/oe-rdp/oe-rdp.toml, sessions."""
+    installed = incoming_rdp_installed()
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+    box.append(incoming_rdp_option(center, installed))
+    if not installed:
+        return box
     status = read_status() or {}
     current = status.get("document") or load_draft("rdp") or es.RDP_DEFAULTS
     rows = _section(box, _("Access"),
@@ -866,7 +939,7 @@ def _web_app_button(profile_id, row):
 
 
 def windows_launcher(center):
-    """Windows VM page: open the VM with the launcher (starts it if needed, same domain account)."""
+    """Windows VM page: open, suspend/resume, and configure automatic suspension of the Windows VM."""
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
     rows = _section(box, _("Windows VM launcher"),
                     _("Opens the Windows virtual machine: starts it when it is off, then connects. Every user "
@@ -881,6 +954,66 @@ def windows_launcher(center):
             "to /etc/omarchy-enterprise/windows-vm.conf and sets the container name.")))
         return box
     rows.add(Adw.ActionRow(title=_("Configuration"), subtitle=WINDOWS_CONF))
+    from .. import winapp_doctor
+    conf = winapp_doctor.read_conf(WINDOWS_CONF)
+    vm_state = winapp_doctor._active(winapp_doctor.START_UNIT, subprocess.run)
+    vm_paused = vm_state == "active" and winapp_doctor._active(winapp_doctor.PAUSE_UNIT, subprocess.run) == "active"
+    idle_min = winapp_doctor.idle_elapsed_minutes() if (vm_state == "active" and not vm_paused) else None
+    if vm_paused:
+        state_label = _("Suspended (resumes in under a second)")
+    elif vm_state == "active":
+        state_label = (_("Running (idle for %d min)") % idle_min) if idle_min is not None else _("Running")
+    elif vm_state == "failed":
+        state_label = _("Failed")
+    else:
+        state_label = _("Stopped")
+    rows.add(Adw.ActionRow(title=_("State"), subtitle=state_label))
+
+    # Automatic suspension controls (managed via polkit/pkexec, no terminal needed)
+    raw_minutes = conf.get("SUSPEND_AFTER_MINUTES", "15")
+    try:
+        cur_minutes = max(0, int(raw_minutes))
+    except ValueError:
+        cur_minutes = 15
+    timer_active = winapp_doctor._active(winapp_doctor.IDLE_TIMER, subprocess.run) == "active"
+    auto_row = Adw.ActionRow(
+        title=_("Automatic suspension"),
+        subtitle=(_("Suspends the VM when no RDP or web viewer session is open")
+                  if (cur_minutes == 0 or timer_active)
+                  else _("Timer inactive: save to enable automatic suspension")),
+    )
+    auto_switch = Gtk.Switch(active=cur_minutes > 0, valign=Gtk.Align.CENTER)
+    auto_row.add_suffix(auto_switch)
+    rows.add(auto_row)
+
+    minutes_row = Adw.ActionRow(
+        title=_("Minutes before suspend"),
+        subtitle=_("Time without active connections before the VM is paused"),
+    )
+    adj = Gtk.Adjustment(value=cur_minutes if cur_minutes > 0 else 15, lower=1, upper=240, step_increment=1, page_increment=5)
+    spin = Gtk.SpinButton(adjustment=adj, numeric=True, valign=Gtk.Align.CENTER)
+    spin.set_sensitive(cur_minutes > 0)
+    auto_switch.connect("notify::active", lambda s, _p: spin.set_sensitive(s.get_active()))
+    minutes_row.add_suffix(spin)
+    rows.add(minutes_row)
+
+    def save_suspend():
+        target_min = int(spin.get_value()) if auto_switch.get_active() else 0
+
+        def operation(_token):
+            try:
+                done = admin_auth.run(["/usr/bin/omarchy-enterprise", "winapp", "suspend", "set", str(target_min)], timeout=30)
+            except (OSError, subprocess.SubprocessError) as error:
+                return False, str(error)
+            if done.returncode in (126, 127):
+                return False, _("Administrator authorization was cancelled or refused.")
+            return done.returncode == 0, (done.stdout + done.stderr).strip()
+
+        def finished(value):
+            _result(center, _("Automatic suspension"), *value)
+            center.refresh()
+
+        center.work(operation, finished, cancellable=False)
 
     def run(*args):
         try:
@@ -891,11 +1024,144 @@ def windows_launcher(center):
 
     actions = Gtk.Box(spacing=8)
     actions.append(button(_("Open Windows"), lambda: run(), suggested=True))
+    if vm_paused:
+        actions.append(button(_("Resume"), lambda: run("--resume")))
+    elif vm_state == "active":
+        actions.append(button(_("Suspend now"), lambda: run("--pause")))
+    actions.append(button(_("Save suspension settings"), save_suspend))
     actions.append(button(_("Shut down the VM"), lambda: dialog(
         center.window, _("Shut down the Windows VM?"), _("Windows is shut down for every user connected to it."),
         _("Shut down"), lambda: run("--stop"))))
     actions.append(button(_("Forget my Windows password"), lambda: run("--forget-password")))
     box.append(actions)
+    return box
+
+
+def windows_gpu_section(center):
+    """Windows VM page: opt-in experimental GPU acceleration (VFIO / Intel SR-IOV)."""
+    from .. import winapp_doctor, windows_gpu
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(box, _("GPU acceleration (experimental)"),
+                    _("Off by default and not needed for office or administrative apps. Intended only for Windows "
+                      "programs that require hardware graphics (not gaming: use Steam with Proton from the Omarchy "
+                      "menu). Experimental and untested on real hardware."))
+    if not Path(WINDOWS_CONF).exists():
+        rows.add(Adw.ActionRow(title=_("GPU passthrough"), subtitle=_("Configure the Windows VM launcher first.")))
+        return box
+
+    conf = winapp_doctor.read_conf(WINDOWS_CONF)
+    info = windows_gpu.detect()
+    st = windows_gpu.ui_state(info, conf)
+
+    current_label = (_("Off") if st["current_mode"] == "off"
+                     else f"{st['current_mode']}" + (f" ({st['current_pci']})" if st["current_pci"] else ""))
+    rows.add(Adw.ActionRow(title=_("Current state"), subtitle=current_label))
+    rows.add(Adw.ActionRow(title=_("Detected capability"), subtitle=st["summary"], subtitle_lines=3))
+
+    modes = ("off", "vfio", "sriov")
+    mode_labels = [_("Off"), _("Second GPU (VFIO)"), _("Intel SR-IOV (experimental)")]
+    mode_row = Adw.ActionRow(title=_("Mode"))
+    mode_drop = Gtk.DropDown.new_from_strings(mode_labels)
+    mode_drop.set_valign(Gtk.Align.CENTER)
+    mode_drop.set_selected(modes.index(st["current_mode"]))
+    mode_row.add_suffix(mode_drop)
+    rows.add(mode_row)
+
+    dev_row = Adw.ActionRow(title=_("Eligible device"))
+    dev_drop = Gtk.DropDown.new_from_strings([_("None")])
+    dev_drop.set_valign(Gtk.Align.CENTER)
+    dev_row.add_suffix(dev_drop)
+    rows.add(dev_row)
+
+    note_row = Adw.ActionRow(title=_("Status"), subtitle="", subtitle_lines=3)
+    rows.add(note_row)
+
+    actions = Gtk.Box(spacing=8)
+    enable_btn = Gtk.Button(label=_("Enable GPU passthrough"))
+    disable_btn = Gtk.Button(label=_("Disable and restore host driver"))
+    disable_btn.set_sensitive(st["can_disable"])
+    actions.append(enable_btn)
+    actions.append(disable_btn)
+    box.append(actions)
+
+    active_devices = []
+
+    def refresh_controls(*_args):
+        nonlocal active_devices
+        sel = modes[mode_drop.get_selected()]
+        if sel == "off":
+            active_devices = []
+            dev_drop.set_model(Gtk.StringList.new([_("None")]))
+            dev_drop.set_sensitive(False)
+            enable_btn.set_sensitive(False)
+            note_row.set_subtitle(_("Software rendering is used (recommended default; compatible with automatic suspension)."))
+        elif sel == "vfio":
+            active_devices = st["vfio_devices"]
+            labels = [d["label"] for d in active_devices] or [_("None available")]
+            dev_drop.set_model(Gtk.StringList.new(labels))
+            dev_drop.set_sensitive(st["vfio_available"])
+            enable_btn.set_sensitive(st["vfio_available"])
+            note_row.set_subtitle(st["vfio_reason"] if st["vfio_reason"] else _("Ready to bind the selected secondary GPU to vfio-pci."))
+        else:
+            active_devices = st["sriov_devices"]
+            labels = [d["label"] for d in active_devices] or [_("None available")]
+            dev_drop.set_model(Gtk.StringList.new(labels))
+            dev_drop.set_sensitive(st["sriov_available"])
+            enable_btn.set_sensitive(st["sriov_available"])
+            note_row.set_subtitle(st["sriov_reason"] if st["sriov_reason"] else _(
+                "Requires an SR-IOV-capable host driver (such as i915-sriov-dkms); Omarchy Enterprise does not install DKMS modules."))
+
+    mode_drop.connect("notify::selected", refresh_controls)
+    refresh_controls()
+
+    def do_enable():
+        sel = modes[mode_drop.get_selected()]
+        idx = dev_drop.get_selected()
+        pci = active_devices[idx]["pci"] if 0 <= idx < len(active_devices) else ""
+        cmd = ["/usr/bin/omarchy-enterprise", "winapp", "gpu", "enable", "--mode", sel]
+        if pci:
+            cmd.extend(["--pci", pci])
+
+        def operation(_token):
+            try:
+                done = admin_auth.run(cmd, timeout=60)
+            except (OSError, subprocess.SubprocessError) as error:
+                return False, str(error)
+            if done.returncode in (126, 127):
+                return False, _("Administrator authorization was cancelled or refused.")
+            return done.returncode == 0, (done.stdout + done.stderr).strip()
+
+        def finished(value):
+            _result(center, _("GPU acceleration (experimental)"), *value)
+            center.refresh()
+
+        center.work(operation, finished, cancellable=False)
+
+    def do_disable():
+        def operation(_token):
+            try:
+                done = admin_auth.run(["/usr/bin/omarchy-enterprise", "winapp", "gpu", "disable"], timeout=60)
+            except (OSError, subprocess.SubprocessError) as error:
+                return False, str(error)
+            if done.returncode in (126, 127):
+                return False, _("Administrator authorization was cancelled or refused.")
+            return done.returncode == 0, (done.stdout + done.stderr).strip()
+
+        def finished(value):
+            _result(center, _("GPU acceleration (experimental)"), *value)
+            center.refresh()
+
+        center.work(operation, finished, cancellable=False)
+
+    enable_btn.connect("clicked", lambda _b: dialog(
+        center.window,
+        _("Enable experimental GPU passthrough?"),
+        _("GPU passthrough is experimental and untested on real hardware. Automatic VM suspension (docker pause) "
+          "is incompatible with VFIO devices, and out-of-tree SR-IOV drivers can break on kernel updates. "
+          "You can undo this at any time with 'Disable and restore host driver'."),
+        _("Enable"), do_enable,
+    ))
+    disable_btn.connect("clicked", lambda _b: do_disable())
     return box
 
 
@@ -1050,9 +1316,315 @@ def _watch_progress(center, path, watching):
 
 # ------------------------------------------------------------------------------- Sign-in & SSH
 
-def _admin_action(center, title, args):
+def _run_oe_admin(center, title, args, *, stdin_text=None, timeout=60):
+    """Run /usr/bin/omarchy-enterprise <args> as root through pkexec."""
     def operation(_token):
-        return run_admin(args, timeout=300)
+        try:
+            done = admin_auth.run(["/usr/bin/omarchy-enterprise", *args], stdin_text=stdin_text, timeout=timeout)
+        except (OSError, subprocess.SubprocessError) as error:
+            return False, str(error)
+        if done.returncode in (126, 127):
+            return False, _("Administrator authorization was cancelled or refused.")
+        return done.returncode == 0, (done.stdout + done.stderr).strip()
+
+    def finished(value):
+        _result(center, title, *value)
+        center.refresh()
+
+    center.work(operation, finished, cancellable=False)
+
+
+def browser_sso_section(center):
+    """Active Directory page: opt-in Kerberos SSO for Firefox and Chromium/Chrome."""
+    from .. import browser_sso
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(
+        box,
+        _("Browser Kerberos SSO"),
+        _("Off by default. Configures SPNEGO/Negotiate single sign-on in Firefox and Chromium/Chrome for the listed "
+          "intranet domains without overwriting existing browser policies."),
+    )
+    st = browser_sso.status()
+    summary = (_("Active ({count} domain(s))").format(count=len(st["allowlist"]))
+               if st["enabled"] and st["allowlist"] else _("Off"))
+    rows.add(Adw.ActionRow(title=_("Current state"), subtitle=summary))
+    enabled = _switch(rows, _("Enable Kerberos SSO in browsers"), bool(st["enabled"]))
+    allowlist = _text(rows, _("Allowed domains (comma-separated, e.g. .example.com)"),
+                      ", ".join(st["allowlist"]))
+    delegated = _text(rows, _("Delegated domains (optional, comma-separated)"),
+                      ", ".join(st["delegated"]))
+    non_fqdn = _switch(rows, _("Allow non-FQDN hostnames (Firefox)"), bool(st["allow_non_fqdn"]))
+
+    def on_apply():
+        if not enabled.get_active() or not allowlist.get_text().strip():
+            _run_oe_admin(center, _("Browser Kerberos SSO"), ["browser-sso", "disable"])
+            return
+        cmd = ["browser-sso", "apply", "--allowlist", allowlist.get_text().strip()]
+        if delegated.get_text().strip():
+            cmd += ["--delegated", delegated.get_text().strip()]
+        if non_fqdn.get_active():
+            cmd.append("--allow-non-fqdn")
+        _run_oe_admin(center, _("Browser Kerberos SSO"), cmd)
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Apply"), on_apply))
+    actions.append(button(_("Disable"), lambda: _run_oe_admin(
+        center, _("Browser Kerberos SSO"), ["browser-sso", "disable"])))
+    box.append(actions)
+    return box
+
+
+def password_expiry_section(center):
+    """Active Directory page: opt-in domain password expiry notice and password change."""
+    from .. import password_expiry
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(
+        box,
+        _("Password expiry notice"),
+        _("Off by default. Periodically checks Active Directory for the signed-in user's password expiry using "
+          "their Kerberos ticket and notifies before it expires."),
+    )
+    st = password_expiry.status()
+    summary = (_("Active (warn {days} day(s) before)").format(days=st["warn_days"])
+               if st["enabled"] else _("Off"))
+    rows.add(Adw.ActionRow(title=_("Current state"), subtitle=summary))
+    enabled = _switch(rows, _("Enable password expiry notifications"), bool(st["enabled"]))
+    warn_days = _spin(rows, _("Warn days before expiry"), int(st["warn_days"]), 1, 90)
+    interval = _spin(rows, _("Check interval (hours)"), int(st["check_interval_hours"]), 1, 168)
+
+    def on_apply():
+        if not enabled.get_active():
+            _run_oe_admin(center, _("Password expiry notice"), ["password-expiry", "disable"])
+            return
+        _run_oe_admin(center, _("Password expiry notice"), [
+            "password-expiry", "apply",
+            "--warn-days", str(int(warn_days.get_value())),
+            "--interval-hours", str(int(interval.get_value())),
+        ])
+
+    def on_change_pw():
+        try:
+            password_expiry.launch_password_change()
+        except (password_expiry.Invalid, OSError) as error:
+            _result(center, _("Change domain password"), False, str(error))
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Apply"), on_apply))
+    actions.append(button(_("Disable"), lambda: _run_oe_admin(
+        center, _("Password expiry notice"), ["password-expiry", "disable"])))
+    actions.append(button(_("Change domain password"), on_change_pw))
+    box.append(actions)
+    return box
+
+
+def screen_lock_section(center):
+    """Sign-in & SSH page: opt-in idle screen lock (non-RDP) and legal login banner."""
+    from .. import screen_lock
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(
+        box,
+        _("Screen lock & legal login banner"),
+        _("Off by default. Enforces idle screen locking via hypridle/hyprlock on local console sessions only "
+          "(oe-rdp sessions are excluded) without overwriting user config files, and optionally shows a legal "
+          "notice on the Enterprise login screen."),
+    )
+    st = screen_lock.status()
+    parts = []
+    if not st["available"]:
+        parts.append(_("Idle lock not available: {programs} not installed").format(programs=", ".join(st["missing"])))
+    elif st["active"]:
+        parts.append(_("Lock after {minutes} min").format(minutes=st["idle_timeout_minutes"]))
+    if st["banner_enabled"] and st["banner_text"]:
+        parts.append(_("Legal banner active"))
+    rows.add(Adw.ActionRow(title=_("Current state"), subtitle=", ".join(parts) if parts else _("Off")))
+
+    lock_sw = _switch(rows, _("Enable idle screen lock policy"), bool(st["active"]))
+    idle_min = _spin(rows, _("Idle timeout before lock (minutes)"), int(st["idle_timeout_minutes"]), 1, 240)
+    dpms_min = _spin(rows, _("Display off timeout (minutes, 0 = off)"), int(st["dpms_off_minutes"]), 0, 480)
+    for row in (lock_sw, idle_min, dpms_min):
+        row.set_sensitive(st["available"])
+    banner_sw = _switch(rows, _("Show legal banner on Enterprise login screen"), bool(st["banner_enabled"]))
+    banner_title = _text(rows, _("Legal banner title"), st["banner_title"])
+    banner_text = _text(rows, _("Legal banner text"), st["banner_text"])
+
+    def on_apply():
+        want_lock = st["available"] and lock_sw.get_active()
+        want_banner = banner_sw.get_active() and bool(banner_text.get_text().strip())
+        if not want_lock and not want_banner:
+            _run_oe_admin(center, _("Screen lock & legal login banner"), ["screen-lock", "disable"])
+            return
+        cmd = [
+            "screen-lock", "apply",
+            "--idle-minutes", str(int(idle_min.get_value())),
+            "--dpms-minutes", str(int(dpms_min.get_value())),
+        ]
+        if want_lock:
+            cmd.append("--enable-lock")
+        if want_banner:
+            cmd += [
+                "--enable-banner",
+                "--banner-title", banner_title.get_text().strip(),
+                "--banner-text", banner_text.get_text().strip(),
+            ]
+        _run_oe_admin(center, _("Screen lock & legal login banner"), cmd)
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Apply"), on_apply))
+    actions.append(button(_("Disable"), lambda: _run_oe_admin(
+        center, _("Screen lock & legal login banner"), ["screen-lock", "disable"])))
+    box.append(actions)
+    return box
+
+
+def network_drives_section(center):
+    """File Servers page: opt-in asynchronous network drives at login per AD group."""
+    from .. import network_drives
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(
+        box,
+        _("Network drives at login"),
+        _("Off by default. Mounts SMB shares asynchronously after login per AD group using your Kerberos ticket "
+          "(without modifying PAM). A slow or unreachable share never blocks sign-in. Managed Nautilus bookmarks "
+          "remain independent."),
+    )
+    st = network_drives.status()
+    summary = (_("Active ({count} drive(s))").format(count=len(st["drives"]))
+               if st["enabled"] and st["drives"] else _("Off"))
+    rows.add(Adw.ActionRow(title=_("Current state"), subtitle=summary))
+    enabled = _switch(rows, _("Enable network drives at login"), bool(st["enabled"]))
+    timeout = _spin(rows, _("Per-drive mount timeout (seconds)"), int(st["timeout_seconds"]), 3, 30)
+    specs_text = "; ".join(network_drives.format_spec_line(d) for d in st["drives"])
+    drives_entry = _text(rows, _("Drives (semicolon-separated: Name | smb://server/share | group1, group2)"),
+                         specs_text)
+
+    def on_apply():
+        raw_items = [item.strip() for item in drives_entry.get_text().split(";") if item.strip()]
+        if not enabled.get_active() or not raw_items:
+            _run_oe_admin(center, _("Network drives at login"), ["network-drives", "disable"])
+            return
+        cmd = ["network-drives", "apply", "--timeout", str(int(timeout.get_value()))]
+        for item in raw_items:
+            cmd += ["--drive", item]
+        _run_oe_admin(center, _("Network drives at login"), cmd)
+
+    def on_mount_now():
+        def operation(_token):
+            res = network_drives.mount_all(force=True)
+            if not res:
+                return True, _("No eligible drives to mount (or no Kerberos ticket).")
+            return True, "\n".join(f"{r.get('name', r['uri'])}: {r['status']}" for r in res)
+
+        center.work(operation, lambda val: _result(center, _("Mount network drives"), *val), cancellable=False)
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Apply"), on_apply))
+    actions.append(button(_("Disable"), lambda: _run_oe_admin(
+        center, _("Network drives at login"), ["network-drives", "disable"])))
+    actions.append(button(_("Mount eligible drives now"), on_mount_now))
+    box.append(actions)
+    return box
+
+
+def update_policy_section(center):
+    """Updates & Recovery page: opt-in scheduled update policy (no auto-reboot)."""
+    from .. import update_policy
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(
+        box,
+        _("Update policy"),
+        _("Off by default. Schedules update checks or unattended apply inside a maintenance window, takes a snapper "
+          "snapshot before applying, and never auto-reboots. The whole system is updated, the kernel included, or "
+          "nothing: when a critical package is waiting, users are only told. "
+          "Nothing is installed while a Remote Desktop session is open."),
+    )
+    st = update_policy.status()
+    summary = (_("Active ({mode}, {start}–{end})").format(mode=st["mode"], start=st["window_start"], end=st["window_end"])
+               if st["enabled"] else _("Off"))
+    rows.add(Adw.ActionRow(title=_("Current state"), subtitle=summary))
+    if st["failure"]:
+        failed = st["failure"]
+        when = time.strftime("%Y-%m-%d %H:%M", time.localtime(failed["timestamp"] or 0))
+        title = (_("Last update run postponed ({when})") if failed["status"] in update_policy.RETRIES
+                 else _("Last update run failed ({when})"))
+        rows.add(Adw.ActionRow(
+            title=title.format(when=when), use_markup=False, subtitle_lines=0,
+            subtitle="\n".join(filter(None, (
+                update_policy.failure_text(failed["status"], failed["rollback_snapshot"]), failed["detail"])))))
+    if st["rdp_postponed_days"]:
+        postponed = Adw.ActionRow(
+            title=_("Updates postponed for {days} days by Remote Desktop sessions").format(days=st["rdp_postponed_days"]),
+            subtitle=_("Sessions that are open, or disconnected and never closed, hold the updates back. Close those that "
+                       "are no longer needed on the Remote Desktop page: nothing is closed or installed by force."),
+            subtitle_lines=0)
+        postponed.add_prefix(Gtk.Image.new_from_icon_name("dialog-warning-symbolic"))
+        rows.add(postponed)
+    elif st["rdp_skipped_at"]:
+        rows.add(Adw.ActionRow(
+            title=_("Updates waiting: a Remote Desktop session was open"),
+            subtitle=time.strftime("%Y-%m-%d %H:%M", time.localtime(st["rdp_skipped_at"]))))
+    if st["reboot_required"]:
+        rows.add(Adw.ActionRow(title=_("Restart to use the new kernel"),
+                               subtitle=_("The computer never restarts by itself.")))
+    if st["held"]:
+        rows.add(Adw.ActionRow(
+            title=_("Updates not installed: critical packages are waiting"),
+            subtitle=(_("{packages}. Update this computer by hand (omarchy update), then check Remote Desktop.")
+                      if incoming_rdp_installed() else
+                      _("{packages}. Update this computer by hand (omarchy update).")).format(
+                packages=", ".join(st["held"]))))
+    enabled = _switch(rows, _("Enable scheduled update policy"), bool(st["enabled"]))
+
+    modes = ("notify", "apply")
+    mode_row = Adw.ActionRow(title=_("Mode"))
+    mode_drop = Gtk.DropDown.new_from_strings([_("Notify only"), _("Apply updates (no auto-reboot)")])
+    mode_drop.set_valign(Gtk.Align.CENTER)
+    mode_drop.set_selected(modes.index(st["mode"]) if st["mode"] in modes else 0)
+    mode_row.add_suffix(mode_drop)
+    rows.add(mode_row)
+
+    w_start = _text(rows, _("Window start (HH:MM)"), st["window_start"])
+    w_end = _text(rows, _("Window end (HH:MM)"), st["window_end"])
+    days = _text(rows, _("Days (mon,tue,wed,thu,fri,sat,sun)"), ",".join(st["days"]))
+    snap_sw = _switch(rows, _("Take snapper snapshot before applying updates"), bool(st["snapshot_before_apply"]))
+    crit_sw = _switch(
+        rows,
+        _("Install updates even with critical packages among them"),
+        bool(st["allow_domain_critical"]),
+        _("Off by default: with one of these waiting, nothing is installed: {packages}").format(
+            packages=", ".join(update_policy.holding_packages({}))),
+    )
+    extra = _text(rows, _("Other packages that hold the updates back (comma-separated)"), ", ".join(st["extra_excluded"]))
+
+    def on_apply():
+        if not enabled.get_active():
+            _run_oe_admin(center, _("Update policy"), ["update-policy", "disable"])
+            return
+        cmd = [
+            "update-policy", "apply",
+            "--mode", modes[mode_drop.get_selected()],
+            "--window-start", w_start.get_text().strip() or "02:00",
+            "--window-end", w_end.get_text().strip() or "05:00",
+            "--days", days.get_text().strip() or "mon,tue,wed,thu,fri,sat,sun",
+        ]
+        if not snap_sw.get_active():
+            cmd.append("--no-snapshot")
+        if crit_sw.get_active():
+            cmd.append("--allow-domain-critical")
+        if extra.get_text().strip():
+            cmd += ["--extra-excluded", extra.get_text().strip()]
+        _run_oe_admin(center, _("Update policy"), cmd)
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Apply"), on_apply))
+    actions.append(button(_("Disable"), lambda: _run_oe_admin(
+        center, _("Update policy"), ["update-policy", "disable"])))
+    box.append(actions)
+    return box
+
+
+def _admin_action(center, title, args, *, timeout=300):
+    def operation(_token):
+        return run_admin(args, timeout=timeout)
 
     def done(value):
         _result(center, title, *value)

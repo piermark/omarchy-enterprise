@@ -110,6 +110,22 @@ class LoginScreenTests(unittest.TestCase):
         self.assertIn("system-local-login", self.read(ls.PAM_PATH))
         self.assertFalse((self.root / ls.SSSD_DROPIN.lstrip("/")).exists())
 
+    def test_language_is_read_from_any_line(self):
+        script = (ROOT / "greeter" / "greeter").read_text()
+        start = script.index("lang=$(sed")
+        code = script[start:script.index("\n\n", start)]
+        with tempfile.TemporaryDirectory() as folder:
+            conf = Path(folder) / "locale.conf"
+            code = code.replace("/etc/locale.conf", str(conf)) + '\nprintf %s "${LANG:-}"'
+            for text, expected in (("LANG=it_IT.UTF-8\n", "it_IT.UTF-8"),
+                                   ("# comment\nLC_TIME=en_GB.UTF-8\nLANG=\"it_IT.UTF-8\"\nLC_PAPER=C\n", "it_IT.UTF-8"),
+                                   ("LANGUAGE=de\n  LANG='fr_FR.UTF-8'  ", "fr_FR.UTF-8"),
+                                   ("#LANG=de_DE.UTF-8\n", "C.UTF-8"), ("", "C.UTF-8")):
+                conf.write_text(text)
+                out = subprocess.run(["bash", "-c", code], capture_output=True, text=True, check=True,
+                                     env={"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"})
+                self.assertEqual(out.stdout, expected, text)
+
     def test_missing_greeter_refuses_without_changes(self):
         (self.root / ls.GREETER_QML.lstrip("/")).unlink()
         host = FakeHost(self.root)

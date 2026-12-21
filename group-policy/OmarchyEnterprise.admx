@@ -121,5 +121,80 @@
         </enum>
       </elements>
     </policy>
+    <policy name="BrowserSSO" class="Machine" displayName="$(string.BrowserSSO)" explainText="$(string.BrowserSSO_Help)"
+            presentation="$(presentation.BrowserSSO)" key="Software\Policies\OmarchyEnterprise\BrowserSSO" valueName="Enabled">
+      <parentCategory ref="OmarchyEnterprise"/>
+      <supportedOn ref="SUPPORTED_OmarchyEnterprise20"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+      <elements>
+        <list id="Allowlist" key="Software\Policies\OmarchyEnterprise\BrowserSSO\Allowlist" valuePrefix=""/>
+        <list id="Delegated" key="Software\Policies\OmarchyEnterprise\BrowserSSO\Delegated" valuePrefix=""/>
+        <boolean id="AllowNonFQDN" valueName="AllowNonFQDN">
+          <trueValue><decimal value="1"/></trueValue><falseValue><decimal value="0"/></falseValue>
+        </boolean>
+      </elements>
+    </policy>
+    <policy name="PasswordExpiry" class="Machine" displayName="$(string.PasswordExpiry)" explainText="$(string.PasswordExpiry_Help)"
+            presentation="$(presentation.PasswordExpiry)" key="Software\Policies\OmarchyEnterprise\PasswordExpiry" valueName="Enabled">
+      <parentCategory ref="OmarchyEnterprise"/>
+      <supportedOn ref="SUPPORTED_OmarchyEnterprise20"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+      <elements>
+        <decimal id="WarnDays" valueName="WarnDays" minValue="1" maxValue="90"/>
+        <decimal id="CheckIntervalHours" valueName="CheckIntervalHours" minValue="1" maxValue="168"/>
+      </elements>
+    </policy>
+    <policy name="ScreenLock" class="Machine" displayName="$(string.ScreenLock)" explainText="$(string.ScreenLock_Help)"
+            presentation="$(presentation.ScreenLock)" key="Software\Policies\OmarchyEnterprise\ScreenLock" valueName="Enabled">
+      <parentCategory ref="OmarchyEnterprise"/>
+      <supportedOn ref="SUPPORTED_OmarchyEnterprise20"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+      <elements>
+        <decimal id="IdleTimeoutMinutes" valueName="IdleTimeoutMinutes" minValue="1" maxValue="240"/>
+        <decimal id="DpmsOffMinutes" valueName="DpmsOffMinutes" minValue="0" maxValue="480"/>
+        <boolean id="BannerEnabled" valueName="BannerEnabled">
+          <trueValue><decimal value="1"/></trueValue><falseValue><decimal value="0"/></falseValue>
+        </boolean>
+        <text id="BannerTitle" valueName="BannerTitle" maxLength="120"/>
+        <text id="BannerText" valueName="BannerText" maxLength="1000"/>
+      </elements>
+    </policy>
+    <policy name="NetworkDrives" class="Machine" displayName="$(string.NetworkDrives)" explainText="$(string.NetworkDrives_Help)"
+            presentation="$(presentation.NetworkDrives)" key="Software\Policies\OmarchyEnterprise\NetworkDrives" valueName="Enabled">
+      <parentCategory ref="OmarchyEnterprise"/>
+      <supportedOn ref="SUPPORTED_OmarchyEnterprise20"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+      <elements>
+        <decimal id="TimeoutSeconds" valueName="TimeoutSeconds" minValue="3" maxValue="30"/>
+        <list id="Drives" key="Software\Policies\OmarchyEnterprise\NetworkDrives\Drives" valuePrefix=""/>
+      </elements>
+    </policy>
+    <policy name="UpdatePolicy" class="Machine" displayName="$(string.UpdatePolicy)" explainText="$(string.UpdatePolicy_Help)"
+            presentation="$(presentation.UpdatePolicy)" key="Software\Policies\OmarchyEnterprise\UpdatePolicy" valueName="Enabled">
+      <parentCategory ref="OmarchyEnterprise"/>
+      <supportedOn ref="SUPPORTED_OmarchyEnterprise20"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+      <elements>
+        <enum id="Mode" valueName="Mode">
+          <item displayName="$(string.UpdateModeNotify)"><value><string>notify</string></value></item>
+          <item displayName="$(string.UpdateModeApply)"><value><string>apply</string></value></item>
+        </enum>
+        <text id="WindowStart" valueName="WindowStart" maxLength="5"/>
+        <text id="WindowEnd" valueName="WindowEnd" maxLength="5"/>
+        <text id="Days" valueName="Days" maxLength="40"/>
+        <boolean id="SnapshotBeforeApply" valueName="SnapshotBeforeApply">
+          <trueValue><decimal value="1"/></trueValue><falseValue><decimal value="0"/></falseValue>
+        </boolean>
+        <boolean id="AllowDomainCritical" valueName="AllowDomainCritical">
+          <trueValue><decimal value="1"/></trueValue><falseValue><decimal value="0"/></falseValue>
+        </boolean>
+        <list id="ExtraExcluded" key="Software\Policies\OmarchyEnterprise\UpdatePolicy\ExtraExcluded" valuePrefix=""/>
+      </elements>
+    </policy>
   </policies>
 </policyDefinitions>

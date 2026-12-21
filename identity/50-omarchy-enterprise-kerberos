@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: MIT
+# /usr/share/uwsm/env.d: read (as POSIX shell) at the start of every desktop session, both by uwsm (sign-in at the
+# screen) and by the hyprland-remote of omarchy-enterprise-rdp, whose Hyprland runs outside uwsm and never reaches
+# graphical-session.target. The user's systemd manager may outlive a sign-out, so default.target does not run again
+# either: start the ticket service from here. In the background; a failure never delays or stops the desktop.
+systemctl --user --no-block restart omarchy-enterprise-kerberos-ticket.service >/dev/null 2>&1 || :

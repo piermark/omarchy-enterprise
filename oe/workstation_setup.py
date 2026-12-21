@@ -28,7 +28,7 @@ import tempfile
 import tomllib
 
 from . import enterprise_services as es
-from . import login_screen, proxy, remote_shell
+from . import incoming_rdp, login_screen, proxy, remote_shell
 
 VERSION = 1
 SMB_CONF = "/etc/samba/smb.conf"
@@ -283,6 +283,7 @@ def render_smb(profile, computer):
     netbios name = {computer.upper()}
 
     kerberos method = secrets only
+    client ldap sasl wrapping = seal
     sync machine password to keytab = {KEYTAB}:spn_prefixes=host:account_name:sync_spns:sync_kvno:machine_password
     idmap config * : backend = tdb
     idmap config * : range = 2100000000-2100099999
@@ -551,13 +552,16 @@ def _administrators(host, write, restore, ok, profile, lines):
     lines += [f"administrators (sudo, polkit): {groups}", "visudo -c: ok"]
 
 
-def apply(host, write, restore, ok, profile, *, account="", password="", computer=None):
+def apply(host, write, restore, ok, profile, *, account="", password="", computer=None,
+          rdp_package=None, remove_rdp=False):
     """Make this PC like the profile. Returns report lines; raises on the first blocking failure."""
     profile = validate(profile)
     lines = []
     computer = (computer or computer_name(host)).upper()
     if not COMPUTER.fullmatch(computer):
         raise Invalid("computer")
+    if remove_rdp and profile["rdp"]["enabled"]:
+        raise Invalid("--remove-rdp with rdp.enabled")
     is_member, realm = joined(host, profile)
     if is_member:
         fqdn = f"{computer.lower()}.{profile['domain']['name']}"
@@ -577,20 +581,13 @@ def apply(host, write, restore, ok, profile, *, account="", password="", compute
     if profile["login_screen"]["enabled"]:
         lines += login_screen.enable(host, write, restore, ok)
 
-    rdp = profile["rdp"]
-    if rdp["enabled"]:
-        if not host.path(es.RDP_CONFIG).exists() and host.path(RDP_SETUP).exists():
-            groups = [g for group in rdp["allowed_groups"] for g in ("--allowed-group", group)]
-            setup = host.run(RDP_SETUP, *groups, "--mode", rdp["session_mode"], "--sssd-gpo", "--no-enable",
-                             timeout=120)
-            lines.append(f"oe-rdp-setup: {'ok' if ok(setup) else 'FAILED: ' + (setup.stderr or '').strip()[-200:]}")
-        document = {k: v for k, v in rdp.items() if k != "enabled"}
-        document["enabled_at_boot"] = True
-        write(host, es.RDP_CONFIG, es.rdp_render(es.rdp_validate(document)), 0o644)
-        lines.append(f"wrote {es.RDP_CONFIG}")
-        for step in (("systemctl", "enable", "oe-rdp"), ("systemctl", "restart", "oe-rdp")):
-            result = host.run(*step)
-            lines.append(f"{' '.join(step)}: {'ok' if ok(result) else 'FAILED'}")
+    if profile["rdp"]["enabled"]:
+        lines += _remote_desktop(host, write, ok, profile["rdp"], rdp_package)
+    elif remove_rdp:
+        try:
+            lines += incoming_rdp.disable(host)
+        except RuntimeError as error:
+            lines.append(f"Remote Desktop: FAILED: {error}")
 
     name = profile["domain"]["name"]
     ssh = profile["ssh"]
@@ -601,6 +598,30 @@ def apply(host, write, restore, ok, profile, *, account="", password="", compute
     if px["enabled"]:
         lines += proxy.enable(host, write, restore, ok, px["host"], px["port"], px["exceptions"])
     lines += verify(host, profile)
+    return lines
+
+
+def _remote_desktop(host, write, ok, rdp, package):
+    """Installs the service when it is missing; settings that this PC already has are never changed."""
+    lines = []
+    if not incoming_rdp.installed(host):
+        try:
+            lines += [line for line in incoming_rdp.enable(host, package) if line != incoming_rdp.SETUP_HINT]
+        except RuntimeError as error:
+            return lines + [f"Remote Desktop: FAILED: {error}"]
+    if host.path(es.RDP_CONFIG).exists():
+        return lines + [f"Remote Desktop: existing settings in {es.RDP_CONFIG} kept (change them on the Remote Desktop page)"]
+    if host.path(RDP_SETUP).exists():
+        groups = [g for group in rdp["allowed_groups"] for g in ("--allowed-group", group)]
+        setup = host.run(RDP_SETUP, *groups, "--mode", rdp["session_mode"], "--sssd-gpo", "--no-enable", timeout=120)
+        lines.append(f"oe-rdp-setup: {'ok' if ok(setup) else 'FAILED: ' + (setup.stderr or '').strip()[-200:]}")
+    document = {k: v for k, v in rdp.items() if k != "enabled"}
+    document["enabled_at_boot"] = True
+    write(host, es.RDP_CONFIG, es.rdp_render(es.rdp_validate(document)), 0o644)
+    lines.append(f"wrote {es.RDP_CONFIG}")
+    for step in (("systemctl", "enable", "oe-rdp"), ("systemctl", "restart", "oe-rdp")):
+        result = host.run(*step)
+        lines.append(f"{' '.join(step)}: {'ok' if ok(result) else 'FAILED'}")
     return lines
 
 
@@ -653,6 +674,6 @@ class Host:
         environment = {"PATH": "/usr/bin:/usr/sbin:/bin:/sbin", "LC_ALL": "C.UTF-8", **(env or {})}
         try:
             return subprocess.run(args, input=input_text, text=True, capture_output=True, timeout=timeout,
-                                  env=environment, umask=0o077)
+                                  env=environment, umask=0o022 if args[0] == "pacman" else 0o077)
         except (OSError, subprocess.TimeoutExpired) as error:
             return subprocess.CompletedProcess(args, 124, "", str(error))

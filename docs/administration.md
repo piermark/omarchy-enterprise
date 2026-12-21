@@ -94,7 +94,8 @@ authorized. Inbound RDP to the Linux workstation remains OFF.
 Enterprise Guard checks the managed configuration baseline. Review the
 [example Pacman hook](../templates/90-omarchy-enterprise-guard.hook.example)
 and its managed scope before adopting it. Preserve the current baseline and
-review drift before refreshing it. Keep independent local administrator access
+review drift before refreshing it. Files delivered by an `omarchy-enterprise` upgrade are checked against pacman's
+record of the package and refresh the baseline by themselves (`[PACKAGE]`); any other change is reported. Keep independent local administrator access
 and follow the [filesystem and backup guidance](installation.md#filesystems-and-recovery).
 After an interruption, inspect the journal for the affected workflow and
 review its recovery plan before issuing a new approval. See

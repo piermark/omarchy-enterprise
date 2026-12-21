@@ -12,17 +12,18 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 
 from . import enterprise_services as es
 from . import login_screen
-from . import firewall, group_policy, proxy
+from . import firewall, group_policy, incoming_rdp, proxy
 from . import remote_shell
 from . import vmware_clients
 from . import workstation_setup as ws
 
-RDP_BINARY = os.environ.get("OE_RDP_BINARY", "/usr/lib/oe-rdp/hypr-rdp")
+RDP_BINARY = "/usr/lib/oe-rdp/hypr-rdp"
 MAX_INPUT = 64 * 1024
 
 
@@ -45,17 +46,36 @@ def _write(host, absolute, content, mode):
     target.parent.mkdir(parents=True, exist_ok=True)
     backup = None
     if target.exists():
-        backup = target.with_name(f"{target.name}.bak-{time.strftime('%Y%m%d-%H%M%S')}")
-        backup.write_bytes(target.read_bytes())
-        os.chmod(backup, mode)
-    temporary = target.with_name(f".{target.name}.new")
-    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, mode)
-    with os.fdopen(fd, "w", encoding="utf-8") as stream:
-        stream.write(content)
-        stream.flush()
-        os.fsync(stream.fileno())
-    os.chmod(temporary, mode)
-    os.replace(temporary, target)
+        stamp = time.strftime("%Y%m%d-%H%M%S")
+        raw = target.read_bytes()
+        for seq in range(100):
+            suffix = stamp if seq == 0 else f"{stamp}-{seq}"
+            candidate = target.with_name(f"{target.name}.bak-{suffix}")
+            try:
+                bfd = os.open(candidate, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode)
+                break
+            except FileExistsError:
+                continue
+        else:
+            raise OSError(f"cannot create unique backup for {target}")
+        with os.fdopen(bfd, "wb") as bstream:
+            os.fchmod(bstream.fileno(), mode)
+            bstream.write(raw)
+            bstream.flush()
+            os.fsync(bstream.fileno())
+        backup = candidate
+    tfd, temp_name = tempfile.mkstemp(prefix=f".{target.name}.", suffix=".new", dir=str(target.parent))
+    temporary = Path(temp_name)
+    try:
+        with os.fdopen(tfd, "w", encoding="utf-8") as stream:
+            os.fchmod(stream.fileno(), mode)
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target)
+    except Exception:
+        temporary.unlink(missing_ok=True)
+        raise
     return backup
 
 
@@ -130,6 +150,8 @@ def apply_ldap(host, document, bind_password):
                 _restore(host, es.SSSD_LDAP_SNIPPET, backup)
                 host.run("systemctl", "restart", "sssd")
                 raise RuntimeError("sssd did not restart without the LDAP domain; previous file restored")
+            if backup is not None:
+                backup.unlink(missing_ok=True)
             return [f"removed {es.SSSD_LDAP_SNIPPET}", "systemctl restart sssd"]
         return ["LDAP logins not requested: SSSD unchanged"]
     if bind_password and ("\n" in bind_password or "\r" in bind_password):
@@ -145,6 +167,8 @@ def apply_ldap(host, document, bind_password):
         host.run("systemctl", "restart", "sssd")
         reason = check.stdout.strip() or check.stderr.strip() if not _ok(check) else restart.stderr.strip()
         raise RuntimeError(f"SSSD rejected the LDAP domain; previous configuration restored: {reason}")
+    if backup is not None:
+        backup.unlink(missing_ok=True)
     return [f"wrote {es.SSSD_LDAP_SNIPPET} (0600)", "sssctl config-check: ok", "systemctl restart sssd"]
 
 
@@ -199,6 +223,9 @@ def add_parser(commands):
     parser = commands.add_parser("services-apply", help="write managed RDP/LDAP/Thunderbird files (root)")
     actions = parser.add_subparsers(dest="service", required=True)
     actions.add_parser("rdp").add_argument("document")
+    inc = actions.add_parser("incoming-rdp", help="incoming Remote Desktop: install or remove omarchy-enterprise-rdp")
+    inc.add_argument("action", choices=("enable", "disable", "status"))
+    inc.add_argument("--package", help="enable: package file (default: from the configured repositories)")
     ldap = actions.add_parser("ldap", help="the bind password, if any, is read from standard input")
     ldap.add_argument("document")
     tb = actions.add_parser("thunderbird")
@@ -221,6 +248,9 @@ def add_parser(commands):
     wk.add_argument("--output", help="export: write the profile here (default: standard output)")
     wk.add_argument("--account", default="", help="apply: account allowed to join computers (password on standard input)")
     wk.add_argument("--computer", help="apply: NetBIOS name (default: this PC's host name)")
+    wk.add_argument("--rdp-package", help="apply: package file of omarchy-enterprise-rdp, when Remote Desktop is on and "
+                    "the package is not installed yet")
+    wk.add_argument("--remove-rdp", action="store_true", help="apply: turn incoming Remote Desktop off (removes the package)")
     px = actions.add_parser("proxy", help="HTTP proxy for every account (/etc/environment, kept through sudo)")
     px.add_argument("action", choices=("enable", "disable", "status"))
     px.add_argument("--host")
@@ -261,6 +291,9 @@ def main(args, host=None, stdin=None):
     try:
         if args.service == "status":
             print(json.dumps(status(host), indent=2))
+            return 0
+        if args.service == "incoming-rdp" and args.action == "status":
+            print(json.dumps(incoming_rdp.status(host), indent=2))
             return 0
         if args.service == "login-screen" and args.action == "status":
             print(json.dumps(login_screen.status(host), indent=2))
@@ -306,6 +339,8 @@ def main(args, host=None, stdin=None):
                 return 2
         if args.service == "rdp":
             lines = apply_rdp(host, _read_document(args.document))
+        elif args.service == "incoming-rdp":
+            lines = incoming_rdp.enable(host, args.package) if args.action == "enable" else incoming_rdp.disable(host)
         elif args.service == "ldap":
             password = (stdin or sys.stdin).read(4096).rstrip("\n")
             lines = apply_ldap(host, _read_document(args.document), password)
@@ -383,7 +418,8 @@ def main(args, host=None, stdin=None):
                     profile = ws.parse(Path(args.profile).read_text(encoding="utf-8")[:ws.MAX_PROFILE + 1])
                     password = (stdin or sys.stdin).readline(1024).rstrip("\n") if args.account else ""
                     lines = ws.apply(wh, _write, _restore, _ok, profile, account=args.account,
-                                     password=password, computer=args.computer)
+                                     password=password, computer=args.computer,
+                                     rdp_package=args.rdp_package, remove_rdp=args.remove_rdp)
                     password = ""
             except ws.Invalid as error:
                 raise es.Invalid(str(error)) from error

@@ -59,4 +59,6 @@ SSSD). sshd viene ricaricato: le sessioni SSH aperte restano.
 ## Enterprise Guard
 
 Guard sorveglia questi file (e le impostazioni del Desktop remoto) e segnala ogni modifica. Dopo una
-modifica voluta, registrala con `sudo omarchy-enterprise-guard backup`.
+modifica voluta, registrala con `sudo omarchy-enterprise-guard backup`. Dopo un aggiornamento di
+`omarchy-enterprise` non serve: i file identici a quelli del pacchetto installato compaiono come `[PACKAGE]` e
+vengono registrati da soli (la baseline precedente resta).

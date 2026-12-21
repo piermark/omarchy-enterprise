@@ -31,7 +31,7 @@ import os
 import re
 import time
 
-from . import enterprise_services as es
+from . import browser_sso, enterprise_services as es, network_drives, password_expiry, screen_lock, update_policy
 from . import firewall, laps, login_screen, os_report, proxy, remote_shell, wine_apps
 from . import workstation_setup as ws
 
@@ -42,7 +42,7 @@ TEMPLATES = "/usr/share/omarchy-enterprise/group-policy"
 GPO_LABEL = "gpo rdp"
 GUID = re.compile(r"\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}")
 DOMAIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?")
-AREAS = ("rdp", "ssh", "proxy", "firewall", "admins", "login_screen", "winapps")
+AREAS = ("rdp", "ssh", "proxy", "firewall", "admins", "login_screen", "browser_sso", "password_expiry", "screen_lock", "network_drives", "update_policy", "winapps")
 
 
 class Unavailable(RuntimeError):
@@ -208,6 +208,50 @@ def settings(keys, domain):
                           "engines": engines, "installer_share": (_string(apps, "InstallerShare") or "")[:400],
                           "allow_download": _flag(apps, "AllowDownload") is not False,
                           "wine_runtime": "umu" if (_string(apps, "WineRuntime") or "").lower() == "umu" else "system"}
+    bsso = _section(keys, "BrowserSSO")
+    if bsso and _flag(bsso, "Enabled") is not None:
+        out["browser_sso"] = {
+            "enabled": _flag(bsso, "Enabled"),
+            "allowlist": _list(keys, "BrowserSSO\\Allowlist"),
+            "delegated": _list(keys, "BrowserSSO\\Delegated"),
+            "allow_non_fqdn": bool(_flag(bsso, "AllowNonFQDN")),
+        }
+    pexp = _section(keys, "PasswordExpiry")
+    if pexp and _flag(pexp, "Enabled") is not None:
+        out["password_expiry"] = {
+            "enabled": _flag(pexp, "Enabled"),
+            "warn_days": _number(pexp, "WarnDays") or password_expiry.DEFAULTS["warn_days"],
+            "check_interval_hours": _number(pexp, "CheckIntervalHours") or password_expiry.DEFAULTS["check_interval_hours"],
+        }
+    slock = _section(keys, "ScreenLock")
+    if slock and (_flag(slock, "Enabled") is not None or _flag(slock, "BannerEnabled") is not None):
+        out["screen_lock"] = {
+            "enabled": bool(_flag(slock, "Enabled")),
+            "idle_timeout_minutes": _number(slock, "IdleTimeoutMinutes") or screen_lock.DEFAULTS["idle_timeout_minutes"],
+            "dpms_off_minutes": _number(slock, "DpmsOffMinutes") or 0,
+            "banner_enabled": bool(_flag(slock, "BannerEnabled")),
+            "banner_title": _string(slock, "BannerTitle") or "",
+            "banner_text": _string(slock, "BannerText") or "",
+        }
+    ndrives = _section(keys, "NetworkDrives")
+    if ndrives and _flag(ndrives, "Enabled") is not None:
+        out["network_drives"] = {
+            "enabled": _flag(ndrives, "Enabled"),
+            "timeout_seconds": _number(ndrives, "TimeoutSeconds") or network_drives.DEFAULTS["timeout_seconds"],
+            "drives": _list(keys, "NetworkDrives\\Drives"),
+        }
+    upol = _section(keys, "UpdatePolicy")
+    if upol and _flag(upol, "Enabled") is not None:
+        out["update_policy"] = {
+            "enabled": _flag(upol, "Enabled"),
+            "mode": (_string(upol, "Mode") or "notify").lower(),
+            "window_start": _string(upol, "WindowStart") or update_policy.DEFAULTS["window_start"],
+            "window_end": _string(upol, "WindowEnd") or update_policy.DEFAULTS["window_end"],
+            "days": _string(upol, "Days") or ",".join(update_policy.DAYS_ORDER),
+            "snapshot_before_apply": _flag(upol, "SnapshotBeforeApply") is not False,
+            "allow_domain_critical": bool(_flag(upol, "AllowDomainCritical")),
+            "extra_excluded": _list(keys, "UpdatePolicy\\ExtraExcluded"),
+        }
     return out
 
 
@@ -215,6 +259,10 @@ def settings(keys, domain):
 
 def _apply_rdp(host, write, restore, ok, wanted, lines):
     from . import services_apply as sa
+    if not update_policy.rdp_installed(host.root):
+        lines.append("Remote Desktop: " + ("not applied, omarchy-enterprise-rdp is not installed" if wanted["enabled"]
+                                           else "off (unchanged)"))
+        return False
     path = host.path(es.RDP_CONFIG)
     boot = ok(host.run("systemctl", "is-enabled", "--quiet", "oe-rdp"))
     try:
@@ -311,6 +359,95 @@ def _apply_login(host, write, restore, ok, wanted, lines):
     return True
 
 
+def _apply_browser_sso(host, wanted, lines):
+    current = browser_sso.read_config(host.root)
+    desired = browser_sso.validate(wanted)
+    if not desired["enabled"] or not desired["allowlist"]:
+        st = browser_sso.status(host.root)
+        if not current["enabled"] and not st["firefox_active"] and not st["chromium_files"]:
+            lines.append("Browser Kerberos SSO: off (unchanged)")
+            return False
+        lines += ["Browser Kerberos SSO:"] + [f"  {line}" for line in browser_sso.disable(root=host.root)]
+        return True
+    if current == desired and browser_sso.status(host.root)["chromium_files"]:
+        lines.append("Browser Kerberos SSO: unchanged")
+        return False
+    lines += ["Browser Kerberos SSO:"] + [f"  {line}" for line in browser_sso.apply(desired, root=host.root)]
+    return True
+
+
+def _apply_password_expiry(host, wanted, lines):
+    current = password_expiry.read_config(host.root)
+    desired = password_expiry.validate(wanted)
+    st = password_expiry.status(host.root)
+    if not desired["enabled"]:
+        if not current["enabled"] and not st["timer_installed"]:
+            lines.append("Password expiry notice: off (unchanged)")
+            return False
+        lines += ["Password expiry notice:"] + [f"  {line}" for line in password_expiry.disable(root=host.root)]
+        return True
+    if current == desired and st["timer_enabled"]:
+        lines.append("Password expiry notice: unchanged")
+        return False
+    lines += ["Password expiry notice:"] + [f"  {line}" for line in password_expiry.apply(desired, root=host.root)]
+    return True
+
+
+def _apply_screen_lock(host, wanted, lines):
+    current = screen_lock.read_config(host.root)
+    # Not available without hypridle/hyprlock: tried again at every refresh, so it starts once they are installed.
+    desired, notes = screen_lock.without_unavailable_lock(screen_lock.validate(wanted))
+    lines += notes
+    st = screen_lock.status(host.root)
+    want_lock = desired["enabled"]
+    want_banner = desired["banner_enabled"] and bool(desired["banner_text"])
+    if not want_lock and not want_banner:
+        if not current["enabled"] and not current["banner_enabled"] and not st["service_enabled"] and not st["banner_present"]:
+            lines.append("Screen lock & login banner: off (unchanged)")
+            return False
+        lines += ["Screen lock & login banner:"] + [f"  {line}" for line in screen_lock.disable(root=host.root)]
+        return True
+    if current == desired and st["service_enabled"] == want_lock and st["banner_present"] == want_banner:
+        lines.append("Screen lock & login banner: unchanged")
+        return False
+    lines += ["Screen lock & login banner:"] + [f"  {line}" for line in screen_lock.apply(desired, root=host.root)]
+    return True
+
+
+def _apply_network_drives(host, wanted, lines):
+    current = network_drives.read_config(host.root)
+    desired = network_drives.validate(wanted)
+    st = network_drives.status(host.root)
+    if not desired["enabled"] or not desired["drives"]:
+        if not current["enabled"] and not st["service_installed"]:
+            lines.append("Network drives at login: off (unchanged)")
+            return False
+        lines += ["Network drives at login:"] + [f"  {line}" for line in network_drives.disable(root=host.root)]
+        return True
+    if current == desired and st["service_enabled"]:
+        lines.append("Network drives at login: unchanged")
+        return False
+    lines += ["Network drives at login:"] + [f"  {line}" for line in network_drives.apply(desired, root=host.root)]
+    return True
+
+
+def _apply_update_policy(host, wanted, lines):
+    current = update_policy.read_config(host.root)
+    desired = update_policy.validate(wanted)
+    st = update_policy.status(host.root)
+    if not desired["enabled"]:
+        if not current["enabled"] and not st["timer_installed"]:
+            lines.append("Update policy: off (unchanged)")
+            return False
+        lines += ["Update policy:"] + [f"  {line}" for line in update_policy.disable(root=host.root)]
+        return True
+    if current == desired and st["timer_enabled"]:
+        lines.append("Update policy: unchanged")
+        return False
+    lines += ["Update policy:"] + [f"  {line}" for line in update_policy.apply(desired, root=host.root)]
+    return True
+
+
 def _apply_winapps(host, write, wanted, lines):
     """Writes (or removes, when no GPO configures it any more) the Windows apps policy read by every user."""
     path = host.path(wine_apps.POLICY)
@@ -342,7 +479,12 @@ def apply(host, write, restore, ok, configured, previous=(), dry_run=False):
              ("ssh", lambda w: _apply_ssh(host, write, restore, ok, w, lines)),
              ("proxy", lambda w: _apply_proxy(host, write, restore, ok, w, lines)),
              ("admins", lambda w: _apply_admins(host, write, restore, ok, w, lines)),
-             ("login_screen", lambda w: _apply_login(host, write, restore, ok, w, lines)))
+             ("login_screen", lambda w: _apply_login(host, write, restore, ok, w, lines)),
+             ("browser_sso", lambda w: _apply_browser_sso(host, w, lines)),
+             ("password_expiry", lambda w: _apply_password_expiry(host, w, lines)),
+             ("screen_lock", lambda w: _apply_screen_lock(host, w, lines)),
+             ("network_drives", lambda w: _apply_network_drives(host, w, lines)),
+             ("update_policy", lambda w: _apply_update_policy(host, w, lines)))
     for area, step in steps:
         if area not in configured:
             continue
@@ -493,6 +635,10 @@ def update(host, write, restore, ok, *, fetch=None, dry_run=False, now=time.time
             laps_state = laps.run(host, laps_settings, directory=machine_directory(), force=laps_reset, now=now)
         except Exception as error:  # Samba LDAP errors have their own types; LAPS must not stop the refresh
             laps_state = dict(laps_settings, error=f"{type(error).__name__}: {error}")
+        if laps_state.get("ldap_sealed") is True:
+            applied.append("LAPS: INFO LDAP transport sealed with Kerberos SASL")
+        elif laps_state.get("ldap_sealed") is False:
+            applied.append(f"LAPS: INFO {laps_state.get('ldap_warning') or 'LDAP transport fell back to default SASL wrapping'}")
         if laps_state.get("waiting"):
             applied.append(f"LAPS: {laps_state['waiting']}")
         elif laps_state.get("error"):

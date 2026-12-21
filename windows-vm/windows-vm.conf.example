@@ -3,6 +3,8 @@
 CONTAINER=windows
 HOST=127.0.0.1
 PORT=3389
+# dockur/windows noVNC web viewer port on HOST (an open browser session prevents automatic suspension; 0 = ignore).
+WEB_PORT=8006
 # Window and notification title.
 TITLE=Windows
 # SHA-256 fingerprint of the VM's RDP certificate (recommended). Empty = trust on first use.
@@ -21,3 +23,8 @@ SUSPEND_AFTER_MINUTES=15
 # Start the VM in the background at login: "apps" = for users with Windows apps of the VM in their menu,
 # "all" = for every user, "no" = never (the VM then starts with the first app).
 PRESTART=apps
+# Experimental GPU passthrough (off by default; see `omarchy-enterprise winapp gpu status`):
+# off = disabled (recommended for office/admin use), vfio = dedicated second GPU, sriov = Intel SR-IOV VF.
+GPU_PASSTHROUGH=off
+# PCI address of the GPU or SR-IOV VF (0000:xx:yy.z), or empty to auto-pick a VF in sriov mode.
+GPU_PCI=

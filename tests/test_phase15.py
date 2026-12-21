@@ -64,6 +64,13 @@ class BootstrapTests(unittest.TestCase):
             metadata = f"{bootstrap.PACKAGE} {bootstrap.VERSION}\n"
             self.assertEqual(len(bootstrap.verify(package, keyring, fingerprint,
                                                  run=Mock(side_effect=[(0, status), (0, metadata)]))), 64)
+            for name, accepted in (("omarchy-enterprise-rdp 1.2.3-1", True), (metadata, False)):
+                run = Mock(side_effect=[(0, status), (0, name)])
+                if accepted:
+                    bootstrap.verify(package, keyring, fingerprint, package=bootstrap.RDP_PACKAGE, run=run)
+                else:
+                    with self.assertRaisesRegex(ValueError, "omarchy-enterprise-rdp archive"):
+                        bootstrap.verify(package, keyring, fingerprint, package=bootstrap.RDP_PACKAGE, run=run)
             with self.assertRaisesRegex(ValueError, "authenticity"):
                 bootstrap.verify(package, keyring, "D" * 40, run=Mock(return_value=(0, status)))
             with self.assertRaisesRegex(ValueError, "archive"):
@@ -72,7 +79,8 @@ class BootstrapTests(unittest.TestCase):
 
     def test_consent_and_existing_candidate_handoff(self):
         args = ["--package", "/fixture", "--keyring", "/keyring", "--fingerprint", "B" * 40]
-        with patch.multiple(bootstrap, preflight=Mock(return_value=(None, [])), verify=Mock()), \
+        with patch.multiple(bootstrap, preflight=Mock(return_value=(None, [])), verify=Mock(),
+                            rdp_installed=Mock(return_value=False)), \
              patch("oe.bootstrap.Path.resolve", lambda path, **_: path), \
              patch("sys.stdout", new_callable=io.StringIO) as out, patch("sys.stderr"), \
              patch("sys.stdin.isatty", return_value=True), patch("builtins.input", return_value="NO") as consent:
@@ -80,7 +88,10 @@ class BootstrapTests(unittest.TestCase):
             self.assertNotIn("pacman -U", out.getvalue())
             consent.return_value = "INSTALL"
             self.assertEqual(bootstrap.main(args), 0)
-            self.assertIn("/usr/bin/pacman -U -- /fixture", out.getvalue())
+            self.assertIn("/usr/bin/pacman -U -- /fixture\n", out.getvalue())
+            self.assertIn("(RDP): off", out.getvalue())
+            self.assertEqual(bootstrap.main([*args, "--rdp-package", "/rdp"]), 0)
+            self.assertIn("/usr/bin/pacman -U -- /fixture /rdp\n", out.getvalue())
             out.truncate(0)
             out.seek(0)
             consent.reset_mock()
@@ -88,6 +99,8 @@ class BootstrapTests(unittest.TestCase):
             self.assertEqual(bootstrap.main(args), 0)
             self.assertIn("already installed", out.getvalue())
             consent.assert_not_called()
+            self.assertEqual(bootstrap.main([*args, "--rdp-package", "/rdp"]), 0)
+            self.assertIn("/usr/bin/pacman -U -- /rdp\n", out.getvalue())
 
 
     def test_native_launch_and_interrupt(self):

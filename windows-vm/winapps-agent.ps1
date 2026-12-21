@@ -63,6 +63,13 @@ if(-not $fresh){L 'previous apps session still open: logging off';try{[IO.File]:
 function I{try{[IO.File]::ReadAllText("$q\connection.id").Trim()}catch{''}}
 $cid=I
 L 'start';$scanned=$false;$t1=Get-Date;$ow=$null;$known=@{};$last=@{};$gm=$null;$z=$null;$me=[Diagnostics.Process]::GetCurrentProcess();$seen=$false;$idle=0;$start=Get-Date
+# Windows 11 menus (File in Notepad...) are translucent popups that RemoteApp shows as an empty grey rectangle: turn the
+# transparency effects of this account off, before the first app starts. Nothing is written when they are off already.
+$th='HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize';$tell=$false
+try{if((Get-ItemProperty -LiteralPath $th -Name EnableTransparency -ErrorAction SilentlyContinue).EnableTransparency -eq 0){L 'transparency effects already off'}
+ else{if(-not (Test-Path -LiteralPath $th)){[void](New-Item -Path $th -Force)}
+  [void](New-ItemProperty -LiteralPath $th -Name EnableTransparency -PropertyType DWord -Value 0 -Force -ErrorAction Stop);$tell=$true;L 'transparency effects turned off'}
+}catch{L "transparency effects not changed $($_.Exception.Message)"}
 while($true){
  A
  # A new connection to this session (Windows does not start the program again on reconnection): hand over to the
@@ -76,12 +83,16 @@ while($true){
   if($p -eq '#scan'){S;$scanned=$true;$start=Get-Date}
   elseif($p -match '^[A-Za-z]:\\[^"<>|*?\x00-\x1f]+\.[Ee][Xx][Ee]$' -and $p -notmatch '\.\.'){
    if($a -eq ''){try{Start-Process -FilePath $p;L "run $p"}catch{L "fail $p $($_.Exception.Message)"}}
-   elseif($a -match '^\\\\tsclient\\home\\[^"\x00-\x1f]+$' -and $a -notmatch '\\\.\.\\'){
+   elseif($a -match '^\\\\tsclient\\home\\[^"\x00-\x1f]+$' -and $a -notmatch '\\\.\.(\\|$)'){
     # a PowerShell script runs with -File (execution policy applies) in a window that stays open
     $r=@('"'+$a+'"');if([IO.Path]::GetFileName($p) -ieq 'powershell.exe'){$r=@('-NoExit','-File','"'+$a+'"')}
     try{Start-Process -FilePath $p -ArgumentList $r;L "run $p with a file"}catch{L "fail $p $($_.Exception.Message)"}}
    else{L 'refused file'}}
   else{L 'refused request'}}
+ # Tell the running programs (WM_SETTINGCHANGE to every window), after the first requests: compiling takes seconds. A type
+ # of its own, because OE.W may already be loaded by the starter of an earlier connection.
+ if($tell){$tell=$false;try{Add-Type -Namespace OE -Name T -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, UIntPtr w, string l, uint f, uint t, out UIntPtr r);'
+  $r=[UIntPtr]::Zero;[void][OE.T]::SendMessageTimeout([IntPtr]0xffff,0x1A,[UIntPtr]::Zero,'ImmersiveColorSet',2,500,[ref]$r)}catch{}}
  $w=@(Get-Process -ErrorAction SilentlyContinue|Where-Object{$_.SessionId -eq $me.SessionId -and $_.Id -ne $me.Id -and $_.MainWindowHandle -ne 0})
  if($z -eq $null){try{Add-Type -Namespace OE -Name W -MemberDefinition '[DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i); public struct RECT { public int L; public int T; public int R; public int B; } [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f); [DllImport("user32.dll")] static extern bool EnumWindows(EP cb, IntPtr l); [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n); [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int n); public static int[] Border(IntPtr h) { RECT w, f; if (!GetWindowRect(h, out w) || DwmGetWindowAttribute(h, 9, out f, 16) != 0) return new int[] { 0, 0 }; return new int[] { f.L - w.L, f.T - w.T }; } public delegate bool EP(IntPtr h, IntPtr l); public static System.Collections.Generic.Dictionary<string, IntPtr> Titled() { var d = new System.Collections.Generic.Dictionary<string, IntPtr>(); var dup = new System.Collections.Generic.HashSet<string>(); EnumWindows(delegate (IntPtr h, IntPtr l) { if (!IsWindowVisible(h)) return true; var b = new System.Text.StringBuilder(1024); if (GetWindowText(h, b, 1024) <= 0) return true; string t = b.ToString(); if (d.ContainsKey(t)) dup.Add(t); else d[t] = h; return true; }, IntPtr.Zero); foreach (var t in dup) d.Remove(t); return d; } [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); public static System.Collections.Generic.Dictionary<string, int> Owners() { var o = new System.Collections.Generic.Dictionary<string, int>(); foreach (var e in Titled()) { uint p; GetWindowThreadProcessId(e.Value, out p); o[e.Key] = (int)p; } return o; }';$z=$true;L "desktop $([OE.W]::GetSystemMetrics(78))x$([OE.W]::GetSystemMetrics(79))"}catch{$z=$false;L 'no window restore'}}
  if($z){foreach($x in $w){try{$h="$($x.MainWindowHandle)";if(-not $known.ContainsKey($h)){$known[$h]=1;$r=New-Object OE.W+RECT;[void][OE.W]::GetWindowRect($x.MainWindowHandle,[ref]$r);L "window $($x.ProcessName) at $($r.L),$($r.T) size $($r.R-$r.L)x$($r.B-$r.T)"}}catch{}

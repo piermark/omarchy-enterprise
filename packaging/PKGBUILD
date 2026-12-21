@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: MIT
 pkgname=omarchy-enterprise
-pkgver=1.2.3
+pkgver=1.2.4
 pkgrel=1
 pkgdesc='Workstation policy and administration tools for Omarchy Linux'
 arch=('any')
 url='https://github.com/piermark/omarchy-enterprise'
 license=('MIT')
+backup=('etc/xdg/autostart/omarchy-enterprise-windows-prestart.desktop')
 depends=('bash' 'python' 'python-cryptography')
 makedepends=('gettext')
 optdepends=('python-gobject: native Control Center and installer bindings'
@@ -19,7 +20,8 @@ optdepends=('python-gobject: native Control Center and installer bindings'
             'glib2: SMB resource launcher'
             'gvfs-smb: SMB file manager integration'
             'cups: printing'
-            'smbclient: migration from Windows and printers of Windows print servers (oe-smb)'
+            'smbclient: migration from Windows, Kerberos SMB checks, and Windows print servers (oe-smb)'
+            'jq: Windows VM launcher (window and monitor layout)'
             'openssl: certificate inspection and Remote Desktop TLS provisioning'
             'omarchy-enterprise-rdp: Remote Desktop service (mstsc with Active Directory login)'
             'thunderbird: contacts, calendars and the LDAP address book'
@@ -33,7 +35,6 @@ optdepends=('python-gobject: native Control Center and installer bindings'
             'winetricks: Windows apps with Wine (.NET Framework profile)'
             'umu-launcher: Windows apps with Wine, Proton runtime chosen by Group Policy (needs repo.steampowered.com)'
             'samba: AD trust, Samba and Winbind checks'
-            'smbclient: Kerberos-only SMB connectivity test'
             'sssd: enterprise identity checks'
             'audit: audit status and queries'
             'snapper: snapshots and update recovery'
@@ -159,6 +160,15 @@ package() {
     install -Dm755 identity/nsswitch-ad-restore "$pkgdir/usr/lib/omarchy-enterprise/nsswitch-ad-restore"
     install -Dm644 identity/90-omarchy-enterprise-nsswitch.hook \
         "$pkgdir/usr/share/libalpm/hooks/90-omarchy-enterprise-nsswitch.hook"
+    # At every sign-in: where the SSSD ticket is, for GVfs. default.target runs once per user manager, which outlives
+    # a sign-out; graphical-session.target is reached only by a desktop under uwsm; the uwsm environment file starts
+    # it for every desktop, also the remote ones (hyprland-remote reads the same folder).
+    install -Dm644 -t "$pkgdir/usr/lib/systemd/user" identity/omarchy-enterprise-kerberos-ticket.service
+    for target in default.target graphical-session.target; do
+        install -dm755 "$pkgdir/usr/lib/systemd/user/$target.wants"
+        ln -s ../omarchy-enterprise-kerberos-ticket.service "$pkgdir/usr/lib/systemd/user/$target.wants/"
+    done
+    install -Dm644 -t "$pkgdir/usr/share/uwsm/env.d" identity/50-omarchy-enterprise-kerberos
     # Omarchy lists /usr/bin/omarchy-* in its CLI and menus: give every command a description
     python packaging/omarchy-metadata.py "$pkgdir/usr/bin" packaging/omarchy-command-metadata.json
 }

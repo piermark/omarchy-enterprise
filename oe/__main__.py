@@ -281,6 +281,65 @@ def parser():
     gpupdate.add_argument("--dry-run", action="store_true", help="show what would change, change nothing")
     gpupdate.add_argument("--laps-reset", action="store_true", help="change the LAPS password of the local administrator now")
     commands.add_parser("gpresult", help="Group Policy applied to this PC")
+    bsso = commands.add_parser("browser-sso", help="Kerberos SSO policy for Firefox and Chromium/Chrome")
+    bsso_sub = bsso.add_subparsers(dest="bsso_action", required=True)
+    bsso_sub.add_parser("status", help="show current Browser Kerberos SSO status")
+    bsso_apply = bsso_sub.add_parser("apply", help="apply Browser Kerberos SSO policy")
+    bsso_apply.add_argument("--allowlist", default="", help="comma-separated domain allowlist")
+    bsso_apply.add_argument("--delegated", default="", help="comma-separated delegated domains")
+    bsso_apply.add_argument("--allow-non-fqdn", action="store_true", help="allow non-FQDN hostnames in Firefox")
+    bsso_apply.add_argument("--disable", action="store_true", help="disable Browser Kerberos SSO")
+    bsso_sub.add_parser("disable", help="disable Browser Kerberos SSO and remove OE policy files")
+    pexp = commands.add_parser("password-expiry", help="domain password expiry notice and password change")
+    pexp_sub = pexp.add_subparsers(dest="pexp_action", required=True)
+    pexp_sub.add_parser("status", help="show password expiry notice configuration")
+    pexp_apply = pexp_sub.add_parser("apply", help="enable and configure password expiry notice")
+    pexp_apply.add_argument("--warn-days", type=int, default=14, help="days before expiry to warn (1-90)")
+    pexp_apply.add_argument("--interval-hours", type=int, default=6, help="check interval in hours (1-168)")
+    pexp_sub.add_parser("disable", help="disable password expiry notice and remove user timer")
+    pexp_check = pexp_sub.add_parser("check", help="check current user's AD password expiry")
+    pexp_check.add_argument("--notify", action="store_true", help="send desktop notification if expiring")
+    pexp_sub.add_parser("change", help="open interactive kpasswd to change domain password")
+    slock = commands.add_parser("screen-lock", help="managed screen lock idle timeout and legal login banner")
+    slock_sub = slock.add_subparsers(dest="slock_action", required=True)
+    slock_sub.add_parser("status", help="show screen lock and login banner status")
+    slock_apply = slock_sub.add_parser("apply", help="apply screen lock and/or legal login banner policy")
+    slock_apply.add_argument("--enable-lock", action="store_true", help="enable managed screen lock policy")
+    slock_apply.add_argument("--idle-minutes", type=int, default=10, help="idle minutes before lock (1-240)")
+    slock_apply.add_argument("--dpms-minutes", type=int, default=0, help="idle minutes before DPMS off (0=disabled)")
+    slock_apply.add_argument("--enable-banner", action="store_true", help="enable legal login banner on greeter")
+    slock_apply.add_argument("--banner-title", default="", help="legal login banner title")
+    slock_apply.add_argument("--banner-text", default="", help="legal login banner text")
+    slock_sub.add_parser("disable", help="disable screen lock policy and legal login banner")
+    slock_sub.add_parser("run-idle", help=argparse.SUPPRESS)
+    ndrives = commands.add_parser("network-drives", help="opt-in network drives mounted at login per AD group (no PAM)")
+    ndrives_sub = ndrives.add_subparsers(dest="ndrives_action", required=True)
+    ndrives_sub.add_parser("status", help="show network drives configuration")
+    ndrives_apply = ndrives_sub.add_parser("apply", help="enable and configure network drives at login")
+    ndrives_apply.add_argument("--timeout", type=int, default=10, help="per-drive mount timeout in seconds (3-30)")
+    ndrives_apply.add_argument("--drive", action="append", default=[], help="drive spec 'Name | smb://server/share | group1,group2'")
+    ndrives_sub.add_parser("disable", help="disable network drives at login")
+    ndrives_mount = ndrives_sub.add_parser("mount", help="mount eligible drives for the current user (non-blocking)")
+    ndrives_mount.add_argument("--force", action="store_true", help="mount even if login auto-mount is off")
+    ticket = commands.add_parser("kerberos-ticket", help="tell the user's services where the sign-in ticket is")
+    ticket.add_argument("action", choices=("publish",))
+    upol = commands.add_parser("update-policy", help="opt-in scheduled update policy (no auto-reboot)")
+    upol_sub = upol.add_subparsers(dest="upol_action", required=True)
+    upol_sub.add_parser("status", help="show update policy configuration and last run state")
+    upol_apply = upol_sub.add_parser("apply", help="enable and configure update policy")
+    upol_apply.add_argument("--mode", choices=("notify", "apply"), default="notify")
+    upol_apply.add_argument("--window-start", default="02:00")
+    upol_apply.add_argument("--window-end", default="05:00")
+    upol_apply.add_argument("--days", default="mon,tue,wed,thu,fri,sat,sun")
+    upol_apply.add_argument("--no-snapshot", action="store_true", help="do not require snapper snapshot before apply")
+    upol_apply.add_argument("--allow-domain-critical", action="store_true", help="install updates even when samba, sssd, krb5, omarchy, omarchy-settings or, with omarchy-enterprise-rdp installed, hyprland, aquamarine or hyprutils are among them")
+    upol_apply.add_argument("--extra-excluded", default="", help="comma-separated packages that also hold the updates back")
+    upol_sub.add_parser("disable", help="disable update policy and remove timer")
+    upol_run = upol_sub.add_parser("run", help="run update policy once (never reboots)")
+    upol_run.add_argument("--ignore-window", action="store_true", help="run even outside schedule window")
+    upol_notice = upol_sub.add_parser("notice")  # run by the policy as each signed-in user
+    upol_notice.add_argument("kind", choices=("kernel", "held", "failed"))
+    upol_notice.add_argument("packages", nargs="*")
     receive = commands.add_parser("migrate-receive", help=argparse.SUPPRESS)  # run by the migration as the user
     receive.add_argument("what", choices=("files", "settings"))
     receive.add_argument("kind", nargs="?")
@@ -325,6 +384,18 @@ def parser():
     winapp_engine = winapp_actions.add_parser("engine", help="open an app with Wine, the VM, or automatically")
     winapp_engine.add_argument("id")
     winapp_engine.add_argument("engine", choices=("auto", "wine", "vm"))
+    winapp_gpu = winapp_actions.add_parser("gpu", help="inspect or configure experimental GPU passthrough for the Windows VM")
+    winapp_gpu_actions = winapp_gpu.add_subparsers(dest="gpu_action", required=True)
+    winapp_gpu_actions.add_parser("status", help="show IOMMU, GPUs, SR-IOV capability and current passthrough state")
+    winapp_gpu_enable = winapp_gpu_actions.add_parser("enable", help="enable experimental GPU passthrough (requires root)")
+    winapp_gpu_enable.add_argument("--mode", choices=("vfio", "sriov"), required=True, help="passthrough mode")
+    winapp_gpu_enable.add_argument("--pci", default=None, help="PCI address (0000:xx:yy.z), or omit to auto-pick")
+    winapp_gpu_actions.add_parser("disable", help="disable GPU passthrough and restore the host driver (requires root)")
+    winapp_suspend = winapp_actions.add_parser("suspend", help="inspect or configure automatic suspension of the Windows VM")
+    winapp_suspend_actions = winapp_suspend.add_subparsers(dest="suspend_action", required=True)
+    winapp_suspend_actions.add_parser("status", help="show automatic suspension settings and idle state")
+    winapp_suspend_set = winapp_suspend_actions.add_parser("set", help="set minutes before automatic suspension (0 = off; requires root)")
+    winapp_suspend_set.add_argument("minutes", type=int, help="minutes without connections before suspending (0 = off)")
     work = commands.add_parser("workstation", help="join the domain and configure this PC like a reference workstation")
     work.add_argument("action", choices=("export", "apply", "status"))
     work.add_argument("--profile", help="workstation profile (TOML) to apply")
@@ -704,6 +775,43 @@ def main():
                 checks = winapp_doctor.diagnose()
                 print(winapp_doctor.report(checks))
                 return 1 if any(level == "FAIL" for level, _n, _d in checks) else 0
+            elif args.winapp_action == "gpu":
+                from . import winapp_doctor, windows_gpu
+                if args.gpu_action == "status":
+                    conf = winapp_doctor.read_conf()
+                    info = windows_gpu.detect()
+                    mode = conf.get("GPU_PASSTHROUGH", "off") or "off"
+                    pci = conf.get("GPU_PCI", "")
+                    print(f"configured={mode}" + (f" ({pci})" if pci and mode != "off" else ""))
+                    print(windows_gpu.summary_line(info))
+                elif args.gpu_action == "enable":
+                    state = windows_gpu.enable(args.mode, args.pci)
+                    print(f"enabled experimental GPU passthrough: mode={state['mode']} pci={state['pci']} "
+                          f"(iommu_group={state['iommu_group']})")
+                    print("note: set SUSPEND_AFTER_MINUTES=0 in /etc/omarchy-enterprise/windows-vm.conf "
+                          "while VFIO GPU passthrough is active, and recreate the dockur/windows container "
+                          "with the VFIO devices and ARGUMENTS.")
+                else:
+                    res = windows_gpu.disable()
+                    restored = f" (restored {res['restored_pci']})" if res.get("restored_pci") else ""
+                    print(f"disabled GPU passthrough{restored}")
+            elif args.winapp_action == "suspend":
+                from . import winapp_doctor
+                if args.suspend_action == "status":
+                    conf = winapp_doctor.read_conf()
+                    minutes = conf.get("SUSPEND_AFTER_MINUTES", "15")
+                    timer = winapp_doctor._active(winapp_doctor.IDLE_TIMER, subprocess.run)
+                    elapsed = winapp_doctor.idle_elapsed_minutes()
+                    print(f"SUSPEND_AFTER_MINUTES={minutes}")
+                    print(f"idle_timer={timer}")
+                    if elapsed is not None:
+                        print(f"idle_minutes={elapsed}")
+                else:
+                    value = winapp_doctor.set_suspend_minutes(args.minutes)
+                    if value == 0:
+                        print("automatic suspension of the Windows VM is now off (SUSPEND_AFTER_MINUTES=0)")
+                    else:
+                        print(f"automatic suspension set to {value} minutes (SUSPEND_AFTER_MINUTES={value})")
             elif args.winapp_action == "window-watch":
                 from . import winapp_watch as watcher
                 watcher.watch(args.run_dir, args.owner_pid)
@@ -716,6 +824,135 @@ def main():
                 print("\nRun once in the VM (administrator command prompt):\n" + windows_apps.VM_REGISTRY)
         except (ValueError, RuntimeError, OSError) as error:
             print(f"omarchy-enterprise winapp: {error}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "browser-sso":
+        from . import browser_sso
+        try:
+            if args.bsso_action == "status":
+                print(json.dumps(browser_sso.status(), indent=2))
+            elif args.bsso_action == "disable" or getattr(args, "disable", False):
+                print("\n".join(browser_sso.disable()))
+            else:
+                doc = {
+                    "enabled": True,
+                    "allowlist": args.allowlist,
+                    "delegated": args.delegated,
+                    "allow_non_fqdn": bool(args.allow_non_fqdn),
+                }
+                print("\n".join(browser_sso.apply(doc)))
+        except (browser_sso.Invalid, OSError) as error:
+            print(f"omarchy-enterprise browser-sso: {error}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "password-expiry":
+        from . import password_expiry
+        try:
+            if args.pexp_action == "status":
+                print(json.dumps(password_expiry.status(), indent=2))
+            elif args.pexp_action == "disable":
+                print("\n".join(password_expiry.disable()))
+            elif args.pexp_action == "apply":
+                doc = {
+                    "enabled": True,
+                    "warn_days": args.warn_days,
+                    "check_interval_hours": args.interval_hours,
+                }
+                print("\n".join(password_expiry.apply(doc)))
+            elif args.pexp_action == "check":
+                res = password_expiry.check_expiry(force=not args.notify)
+                if args.notify:
+                    password_expiry.notify(res)
+                else:
+                    print(json.dumps(res, indent=2))
+            elif args.pexp_action == "change":
+                if sys.stdin.isatty():
+                    return subprocess.call(password_expiry.change_command())
+                password_expiry.launch_password_change()
+        except (password_expiry.Invalid, OSError) as error:
+            print(f"omarchy-enterprise password-expiry: {error}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "screen-lock":
+        from . import screen_lock
+        try:
+            if args.slock_action == "status":
+                print(json.dumps(screen_lock.status(), indent=2))
+            elif args.slock_action == "disable":
+                print("\n".join(screen_lock.disable()))
+            elif args.slock_action == "run-idle":
+                return screen_lock.run_idle()
+            else:
+                doc = {
+                    "enabled": bool(args.enable_lock),
+                    "idle_timeout_minutes": args.idle_minutes,
+                    "dpms_off_minutes": args.dpms_minutes,
+                    "banner_enabled": bool(args.enable_banner),
+                    "banner_title": args.banner_title,
+                    "banner_text": args.banner_text,
+                }
+                print("\n".join(screen_lock.apply(doc)))
+        except (screen_lock.Invalid, OSError) as error:
+            print(f"omarchy-enterprise screen-lock: {error}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "network-drives":
+        from . import network_drives
+        try:
+            if args.ndrives_action == "status":
+                print(json.dumps(network_drives.status(), indent=2))
+            elif args.ndrives_action == "disable":
+                print("\n".join(network_drives.disable()))
+            elif args.ndrives_action == "mount":
+                res = network_drives.mount_all(force=bool(args.force))
+                if res:
+                    print(json.dumps(res, indent=2))
+                return 0
+            else:
+                doc = {
+                    "enabled": True,
+                    "timeout_seconds": args.timeout,
+                    "drives": args.drive,
+                }
+                print("\n".join(network_drives.apply(doc)))
+        except (network_drives.Invalid, OSError) as error:
+            print(f"omarchy-enterprise network-drives: {error}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "kerberos-ticket":
+        from . import kerberos_ticket
+        env = kerberos_ticket.environment(newest=True)
+        if env is not None and kerberos_ticket.publish(env, sign_in=True):
+            print("The Kerberos ticket was made known to the user's services.")
+        return 0
+    if args.command == "update-policy":
+        from . import update_policy
+        try:
+            if args.upol_action == "status":
+                print(json.dumps(update_policy.status(), indent=2))
+            elif args.upol_action == "disable":
+                print("\n".join(update_policy.disable()))
+            elif args.upol_action == "notice":
+                return 0 if update_policy.send_notice(args.kind, args.packages) else 1
+            elif args.upol_action == "run":
+                res = update_policy.run_policy(ignore_window=bool(args.ignore_window))
+                print(json.dumps(res, indent=2))
+                return 0 if res.get("status") in ("ok", "applied", "up_to_date", "held_critical", "disabled", "outside_window",
+                                                "rdp_session_open", "already_running", *update_policy.RETRIES) else 1
+            else:
+                doc = {
+                    "enabled": True,
+                    "mode": args.mode,
+                    "window_start": args.window_start,
+                    "window_end": args.window_end,
+                    "days": args.days,
+                    "snapshot_before_apply": not bool(args.no_snapshot),
+                    "allow_domain_critical": bool(args.allow_domain_critical),
+                    "extra_excluded": args.extra_excluded,
+                }
+                print("\n".join(update_policy.apply(doc)))
+        except (update_policy.Invalid, OSError) as error:
+            print(f"omarchy-enterprise update-policy: {error}", file=sys.stderr)
             return 1
         return 0
     if args.command == "gpresult":

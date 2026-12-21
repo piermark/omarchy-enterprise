@@ -14,7 +14,8 @@ BOOTSTRAP_SETTINGS = {"AUTOLOGIN": "N", "WEB": "N", "DISPLAY": "none", "SAMBA": 
 
 
 def compose(image, cpu, memory, disk, *, storage=None, base_dir=None,
-            disk_io=None, disk_cache=None, restart=None, existing=None):
+            disk_io=None, disk_cache=None, restart=None, existing=None,
+            gpu_pci=None, gpu_audio_pci=None, sys_root=Path("/sys")):
     if not IMAGE.fullmatch(image):
         raise ValueError("Supply a reviewed dockurr/windows SHA-256 image digest")
     if not 2 <= cpu <= 64 or not 4 <= memory <= 256 or not 64 <= disk <= 4096:
@@ -51,19 +52,24 @@ def compose(image, cpu, memory, disk, *, storage=None, base_dir=None,
                            (restart_policy.get("restart"), windows_storage.RESTART)):
         if value is not None and value not in choices:
             raise ValueError("Unsupported Windows storage or restart setting")
-    return {
-        "services": {"windows": {
-            "image": image,
-            "environment": {"VERSION": "11", "CPU_CORES": str(cpu),
-                            "RAM_SIZE": f"{memory}G", "DISK_SIZE": f"{disk}G",
-                            **bootstrap, **storage_settings},
-            "devices": ["/dev/kvm", "/dev/net/tun"],
-            "cap_add": ["NET_ADMIN"],
-            "volumes": volumes,
-            **restart_policy,
-            "stop_grace_period": "2m",
-        }},
+    service = {
+        "image": image,
+        "environment": {"VERSION": "11", "CPU_CORES": str(cpu),
+                        "RAM_SIZE": f"{memory}G", "DISK_SIZE": f"{disk}G",
+                        **bootstrap, **storage_settings},
+        "devices": ["/dev/kvm", "/dev/net/tun"],
+        "cap_add": ["NET_ADMIN"],
+        "volumes": volumes,
+        **restart_policy,
+        "stop_grace_period": "2m",
     }
+    if gpu_pci:
+        from . import windows_gpu
+        gpu_cfg = windows_gpu.compose_gpu_config(gpu_pci, sys_root=sys_root, audio_pci=gpu_audio_pci)
+        service["devices"] = [*service["devices"], *gpu_cfg["devices"]]
+        service["environment"] = {**service["environment"], **gpu_cfg["environment"]}
+        service["ulimits"] = gpu_cfg["ulimits"]
+    return {"services": {"windows": service}}
 
 
 def client():

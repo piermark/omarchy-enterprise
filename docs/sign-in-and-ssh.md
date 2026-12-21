@@ -67,4 +67,5 @@ Guard watches these files (and the Remote Desktop settings) and reports any chan
 drop-in, `/etc/sssd/conf.d/50-omarchy-enterprise-login.conf`,
 `/etc/omarchy-enterprise/login-screen.conf`, `/etc/omarchy-enterprise/nsswitch-ad.lines` and
 `/etc/oe-rdp/oe-rdp.toml`. After an intended change, record it with
-`sudo omarchy-enterprise-guard backup`.
+`sudo omarchy-enterprise-guard backup`. Upgrades of `omarchy-enterprise` need nothing: files that are exactly as the
+installed package delivered them are shown as `[PACKAGE]` and recorded automatically (the previous baseline is kept).

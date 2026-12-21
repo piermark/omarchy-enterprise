@@ -6,6 +6,7 @@ import re
 import shutil
 import subprocess
 
+from . import kerberos_ticket
 from .directory import dc_names
 
 TIMEOUT = re.compile(r"timed? out|timeout|nt_status_io_timeout", re.IGNORECASE)
@@ -24,12 +25,15 @@ NETWORK = re.compile(
 WRITABLE = re.compile(r"^\s*Is writable:\s*(yes|no)\s*$", re.IGNORECASE | re.MULTILINE)
 
 
-def execute(command, *args):
+def execute(command, *args, ticket=None):
+    """ticket: the environment of kerberos_ticket.environment(), for programs that use the user's ticket."""
     executable = shutil.which(command, path="/usr/bin:/usr/sbin")
     if not executable:
         return "UNAVAILABLE", ""
     environment = ({"PATH": "/usr/bin:/usr/sbin", "LC_ALL": "C", "HOME": "/nonexistent"}
-                   if os.geteuid() == 0 else dict(os.environ, LC_ALL="C"))
+                   if os.geteuid() == 0 else dict(os.environ if ticket is None else ticket, LC_ALL="C"))
+    if ticket and "KRB5CCNAME" in ticket:
+        environment["KRB5CCNAME"] = ticket["KRB5CCNAME"]
     try:
         result = subprocess.run([executable, *args], stdin=subprocess.DEVNULL,
                                 capture_output=True, text=True, errors="replace",
@@ -66,10 +70,18 @@ def report(*, machine=False, controllers=()):
     if not machine:
         if targets:
             raise ValueError("Explicit DC probes require machine diagnostics")
-        status, _ = execute("klist", "-s")
+        status, _ = execute("klist", "-s", ticket=kerberos_ticket.environment())
         return {"Kerberos session cache": "NO_VALID_CACHE" if status == "FAILED" else status}
 
     checks = {}
+    try:
+        smb_text = open("/etc/samba/smb.conf", encoding="utf-8", errors="replace").read()
+    except OSError:
+        smb_text = ""
+    if re.search(r"^\s*client\s+ldap\s+sasl\s+wrapping\s*=\s*seal\b", smb_text, re.IGNORECASE | re.MULTILINE):
+        checks["LDAP SASL wrapping"] = "INFO: sealed (smb.conf)"
+    else:
+        checks["LDAP SASL wrapping"] = "INFO: default (runtime seal with fallback)"
     checks["ADS membership"], _ = execute("net", "--machine-pass", "ads", "testjoin")
     checks["RPC NETLOGON via Winbind"], _ = execute("wbinfo", "--check-secret")
     checks["Kerberos machine authentication"], _ = execute(

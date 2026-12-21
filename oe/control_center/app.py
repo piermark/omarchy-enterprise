@@ -164,6 +164,7 @@ class Center(Adw.Application):
             self.body.append(overview_hero(rows))
         if self.route == "windows":
             self.body.append(services_page.windows_launcher(self))
+            self.body.append(services_page.windows_gpu_section(self))
             self.body.append(services_page.windows_apps_section(self))
         self.body.append(group(rows))
         if view.advanced is not None and self.route not in ("access", "proxy", "firewall", "grouppolicy", "vmware"):
@@ -174,6 +175,7 @@ class Center(Adw.Application):
             self.body.append(services_page.domain_tools(self))
         elif self.route == "access":
             self.body.append(services_page.access_page(self, view.advanced or {}))
+            self.body.append(services_page.screen_lock_section(self))
         elif self.route == "grouppolicy":
             self.body.append(services_page.group_policy_page(self, (view.advanced or {}).get("grouppolicy") or {}))
         elif self.route == "firewall":
@@ -187,6 +189,8 @@ class Center(Adw.Application):
             self.body.append(label("omarchy-enterprise-admin diagnose", "monospace"))
             self.body.append(product.directory_form(self))
             self.body.append(services_page.ldap_section(self))
+            self.body.append(services_page.browser_sso_section(self))
+            self.body.append(services_page.password_expiry_section(self))
         elif self.route == "windows":
             manual = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
             manual.append(label(_("Ask the VM administrator to verify the effective policy for the selected Dockur container.")))
@@ -210,6 +214,7 @@ class Center(Adw.Application):
             self.body.append(label(_("Use the trusted administrator console for Guard checks, compliance, audit status and certificate management.")))
         elif self.route == "updates":
             self.body.append(services_page.compat_section(self))
+            self.body.append(services_page.update_policy_section(self))
             self.body.append(button(_("Check installed package files"), lambda: self.update_result(
                 view, _("Package integrity"), self.backend.package_integrity)))
             self.body.append(button(_("Check repository updates"), lambda: dialog(
@@ -285,6 +290,7 @@ class Center(Adw.Application):
             _("Save"), lambda: self.work(lambda _: pilot_session.save_draft(self.draft), self.saved_draft,
                                           cancellable=False))))
 
+        self.body.append(services_page.network_drives_section(self))
         self.body.append(operational.panel(self))
         self.show_lab_tools()
 

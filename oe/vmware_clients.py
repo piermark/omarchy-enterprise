@@ -62,18 +62,28 @@ def _desktop_value(text):
     return text.replace("\\", "\\\\").replace("\n", " ")
 
 
+def _unique_name(files, kind, name):
+    base = f"{PREFIX}{kind}-{_slug(name)}"
+    candidate = f"{base}.desktop"
+    n = 2
+    while candidate in files:
+        candidate = f"{base}-{n}.desktop"
+        n += 1
+    return candidate
+
+
 def entries(config):
     """Menu entries {file name: content} for the configured servers."""
     files = {}
     for item in config.get("horizon", []):
         host = re.sub(r"^https://", "", item["url"]).split("/")[0]
-        files[f"{PREFIX}horizon-{_slug(item['name'])}.desktop"] = "\n".join([
+        files[_unique_name(files, "horizon", item["name"])] = "\n".join([
             "[Desktop Entry]", "Type=Application", f"Name=Horizon – {_desktop_value(item['name'])}",
             f"Comment=Virtual desktops of {host} (Omnissa Horizon)", f"TryExec={HORIZON_CLIENT}",
             f"Exec={HORIZON_CLIENT} --serverURL={host}", "Icon=horizon-client", "StartupWMClass=Horizon-client",
             "Categories=Network;RemoteAccess;", "X-Omarchy-Enterprise=vmware", ""])
     for item in config.get("vsphere", []):
-        files[f"{PREFIX}vsphere-{_slug(item['name'])}.desktop"] = "\n".join([
+        files[_unique_name(files, "vsphere", item["name"])] = "\n".join([
             "[Desktop Entry]", "Type=Application", f"Name=vSphere – {_desktop_value(item['name'])}",
             "Comment=vSphere Client (vCenter) in the browser", f"Exec=omarchy-launch-webapp {item['url']}",
             "Icon=network-server", "Categories=Network;System;", "X-Omarchy-Enterprise=vmware", ""])

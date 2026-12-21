@@ -111,8 +111,10 @@ def icon_button(icon, tooltip, action):
     return button
 
 
-def form(parent, heading, fields, on_ok, *, ok=_("OK"), destructive=False, body=""):
+def form(parent, heading, fields, on_ok, *, ok=None, destructive=False, body=""):
     """A dialog with entry rows; fields: [(key, label, value, kind)] where kind is text|password|check|lines|choice."""
+    if ok is None:
+        ok = _("OK")
     box = Adw.PreferencesGroup()
     widgets = {}
     for key, label, value, kind in fields:
@@ -2177,10 +2179,10 @@ class FleetPage(Page):
                 item.add_suffix(pill(_("Inactive"), "warning"))
             if c["laps"] != "ok" and not c["disabled"]:
                 item.add_suffix(pill(_("LAPS %s") % {"expired": _("expired"), "missing": _("missing")}[c["laps"]], "warning"))
-            users = self.window.pages[0]
+            users_page = self.window.pages[0]
             entry = {"dn": c["dn"], "name": c["name"], "kind": "computer"}
-            item.add_suffix(menu_button(((_("LAPS password…"), lambda e=entry: users.laps(e)),
-                                         (_("Properties"), lambda e=entry: users.properties(e)),
+            item.add_suffix(menu_button(((_("LAPS password…"), lambda e=entry, u=users_page: u.laps(e)),
+                                         (_("Properties"), lambda e=entry, u=users_page: u.properties(e)),
                                          (_("Copy the host name"), lambda h=c["host"] or c["name"]: (
                                              self.get_clipboard().set(h), self.window.toast(_("Copied")))))))
             self.list.append(item)

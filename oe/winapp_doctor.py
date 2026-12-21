@@ -12,6 +12,7 @@ import re
 import shutil
 import socket
 import subprocess
+import time
 from pathlib import Path
 
 from . import windows_apps
@@ -19,8 +20,10 @@ from . import windows_apps
 START_UNIT = "omarchy-enterprise-windows-start.service"
 PAUSE_UNIT = "omarchy-enterprise-windows-pause.service"
 IDLE_TIMER = "omarchy-enterprise-windows-idle.timer"
-DEFAULTS = {"CONTAINER": "windows", "HOST": "127.0.0.1", "PORT": "3389", "DOMAIN_LOGIN": "yes", "DOMAIN_NETBIOS": "",
-            "SUSPEND_AFTER_MINUTES": "15", "PRESTART": "apps"}
+IDLE_STATE = Path("/run/omarchy-enterprise/windows-vm-idle-since")
+DEFAULTS = {"CONTAINER": "windows", "HOST": "127.0.0.1", "PORT": "3389", "WEB_PORT": "8006", "DOMAIN_LOGIN": "yes",
+            "DOMAIN_NETBIOS": "", "SUSPEND_AFTER_MINUTES": "15", "PRESTART": "apps",
+            "GPU_PASSTHROUGH": "off", "GPU_PCI": ""}
 # FreeRDP messages of the last connection → (level, what it means)
 LOG_PATTERNS = (
     (re.compile(r"NOT_IN_ALLOWLIST|RAIL_EXEC_E_NOT_IN_ALLOWLIST"), "FAIL",
@@ -105,7 +108,7 @@ def _tail(path, size=200_000):
         return ""
 
 
-def diagnose(*, run=subprocess.run, env=None, conf=None, port_open=_port_open, which=shutil.which):
+def diagnose(*, run=subprocess.run, env=None, conf=None, port_open=_port_open, which=shutil.which, idle_state=IDLE_STATE, sys_root=Path("/sys")):
     env = env if env is not None else os.environ
     conf = conf or read_conf()
     checks = []
@@ -138,12 +141,33 @@ def diagnose(*, run=subprocess.run, env=None, conf=None, port_open=_port_open, w
             add("FAIL", "port", f"{conf['HOST']}:{conf['PORT']} is used by another service: the VM cannot start")
     minutes = conf.get("SUSPEND_AFTER_MINUTES", "15")
     timer = _active(IDLE_TIMER, run)
-    if minutes == "0":
+    if not re.fullmatch(r"\d+", minutes):
+        add("WARN", "suspend", f"invalid SUSPEND_AFTER_MINUTES={minutes!r} in windows-vm.conf (expected a non-negative integer)")
+    elif minutes == "0":
         add("INFO", "suspend", "automatic suspension is off (SUSPEND_AFTER_MINUTES=0)")
     else:
-        add("OK" if timer == "active" else "WARN", "suspend",
-            f"after {minutes} minutes without connections" + ("" if timer == "active" else f" — but {IDLE_TIMER} is not active"))
+        if not which("ss"):
+            add("WARN", "suspend", "ss (iproute2) is not installed: automatic suspension cannot check active connections")
+        else:
+            add("OK" if timer == "active" else "WARN", "suspend",
+                f"after {minutes} minutes without connections" + ("" if timer == "active" else f" — but {IDLE_TIMER} is not active"))
+        if state == "active" and not paused and idle_state is not None:
+            try:
+                since = int(Path(idle_state).read_text(encoding="utf-8").strip())
+                elapsed = max(0, int((time.time() - since) // 60))
+                add("INFO", "idle", f"no active connections for {elapsed} min (suspends at {minutes} min)")
+            except (OSError, ValueError):
+                pass
     add("INFO", "prestart", {"no": "off", "all": "at login for every user"}.get(conf.get("PRESTART"), "at login for users with Windows apps"))
+    # Read-only GPU capability check (INFO only, never WARN/FAIL for lacking a GPU)
+    from . import windows_gpu
+    gpu_info = windows_gpu.detect(sys_root)
+    gpu_mode = conf.get("GPU_PASSTHROUGH", "off") or "off"
+    gpu_pci = conf.get("GPU_PCI", "")
+    gpu_cfg = f"configured={gpu_mode}" + (f" ({gpu_pci})" if gpu_pci and gpu_mode != "off" else "")
+    add("INFO", "GPU", f"{gpu_cfg}; {windows_gpu.summary_line(gpu_info)}")
+    if gpu_mode != "off" and minutes != "0":
+        add("INFO", "GPU", "note: VM suspension (docker pause) may be incompatible with VFIO GPU passthrough")
     # Account and password (never shown)
     account = windows_account(conf, env=env)
     if not account:
@@ -197,3 +221,45 @@ def diagnose(*, run=subprocess.run, env=None, conf=None, port_open=_port_open, w
 
 def report(checks):
     return "\n".join(f"{level:<5} {name}: {detail}" for level, name, detail in checks)
+
+def idle_elapsed_minutes(idle_state=IDLE_STATE):
+    """Return elapsed idle minutes from the idle state file, or None if not idle."""
+    if idle_state is None:
+        return None
+    try:
+        since = int(Path(idle_state).read_text(encoding="utf-8").strip())
+        return max(0, int((time.time() - since) // 60))
+    except (OSError, ValueError):
+        return None
+
+
+def set_suspend_minutes(minutes, *, conf_path=None, run=subprocess.run):
+    """Update SUSPEND_AFTER_MINUTES in windows-vm.conf (0 = off, 1..1440 = minutes) and enable the idle timer."""
+    try:
+        value = int(minutes)
+    except (TypeError, ValueError) as exc:
+        raise ValueError("SUSPEND_AFTER_MINUTES must be a non-negative integer") from exc
+    if not 0 <= value <= 1440:
+        raise ValueError("SUSPEND_AFTER_MINUTES must be between 0 and 1440")
+    target = Path(conf_path or windows_apps.VM_CONF)
+    lines = target.read_text(encoding="utf-8").splitlines() if target.exists() else []
+    out, seen = [], False
+    for line in lines:
+        key, sep, _val = line.partition("=")
+        if sep and key == "SUSPEND_AFTER_MINUTES":
+            out.append(f"SUSPEND_AFTER_MINUTES={value}")
+            seen = True
+        else:
+            out.append(line)
+    if not seen:
+        out.append(f"SUSPEND_AFTER_MINUTES={value}")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    tmp = target.with_suffix(target.suffix + ".tmp")
+    tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
+    tmp.replace(target)
+    if value > 0:
+        res = run(["systemctl", "enable", "--now", IDLE_TIMER], capture_output=True, text=True, timeout=15)
+        if res.returncode != 0:
+            raise RuntimeError(f"Saved SUSPEND_AFTER_MINUTES={value}, but could not enable {IDLE_TIMER}: "
+                               f"{(res.stderr or res.stdout).strip()}")
+    return value

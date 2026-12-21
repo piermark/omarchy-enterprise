@@ -83,6 +83,18 @@ Disattivato o Non configurato: ogni utente sceglie (Automatico come predefinito)
       <string id="WineRuntime">Runtime Wine per le nuove app</string>
       <string id="WineRuntimeSystem">Wine del sistema (pacchetti Arch, nessun download)</string>
       <string id="WineRuntimeUmu">umu-launcher con Proton fissato (serve repo.steampowered.com)</string>
+      <string id="BrowserSSO">SSO Kerberos nei browser</string>
+      <string id="BrowserSSO_Help">Configura l'accesso singolo Kerberos (SPNEGO/Negotiate) in Firefox e Chromium/Chrome per i domini elencati. Spento per impostazione predefinita.</string>
+      <string id="PasswordExpiry">Avviso di scadenza password di dominio</string>
+      <string id="PasswordExpiry_Help">Avvisa gli utenti di dominio connessi N giorni prima della scadenza della password Active Directory. Spento per impostazione predefinita.</string>
+      <string id="ScreenLock">Blocco schermo e banner legale al login</string>
+      <string id="ScreenLock_Help">Imposta il blocco schermo per inattività (servono hypridle e hyprlock sul computer; senza non è disponibile) sulle sessioni locali (escluse le sessioni oe-rdp) e un avviso legale opzionale sulla schermata di accesso Enterprise. Spento per impostazione predefinita.</string>
+      <string id="NetworkDrives">Unità di rete al login</string>
+      <string id="NetworkDrives_Help">Monta in modo asincrono dopo l'accesso le unità di rete SMB per gruppo AD tramite Kerberos (senza modificare PAM). Un montaggio lento o fallito non blocca mai il login. Spento per impostazione predefinita.</string>
+      <string id="UpdatePolicy">Policy aggiornamenti</string>
+      <string id="UpdatePolicy_Help">Configura una finestra oraria per gli aggiornamenti (solo notifica o applicazione con snapshot snapper prima di aggiornare). Si aggiorna tutto il sistema, kernel compreso, o niente: se sono in attesa samba, sssd, krb5, omarchy o, solo sui PC con omarchy-enterprise-rdp (Desktop remoto in entrata) installato, hyprland, aquamarine o hyprutils non viene installato nulla e gli utenti vengono avvisati che il computer va aggiornato a mano, salvo consenso esplicito. Dopo un aggiornamento del kernel viene chiesto di riavviare. Non si installa niente finché è aperta una sessione di Desktop remoto e gli utenti vengono avvisati se un aggiornamento fallisce. Non riavvia mai in automatico. Spento per impostazione predefinita.</string>
+      <string id="UpdateModeNotify">Solo notifica</string>
+      <string id="UpdateModeApply">Applica aggiornamenti (senza riavvio automatico)</string>
     </stringTable>
     <presentationTable>
       <presentation id="RemoteDesktop">
@@ -117,6 +129,35 @@ Disattivato o Non configurato: ogni utente sceglie (Automatico come predefinito)
         <textBox refId="InstallerShare"><label>Cartella condivisa dei programmi di installazione</label></textBox>
         <checkBox refId="AllowDownload" defaultChecked="true">I programmi del catalogo possono essere scaricati dai siti ufficiali</checkBox>
         <dropdownList refId="WineRuntime" defaultItem="0" noSort="true">Runtime Wine per le nuove app</dropdownList>
+      </presentation>
+      <presentation id="BrowserSSO">
+        <listBox refId="Allowlist">Domini consentiti (es. .example.com, intranet.example.com)</listBox>
+        <listBox refId="Delegated">Domini consentiti per la delega Kerberos (opzionale)</listBox>
+        <checkBox refId="AllowNonFQDN" defaultChecked="false">Consenti nomi host non-FQDN in Firefox</checkBox>
+      </presentation>
+      <presentation id="PasswordExpiry">
+        <decimalTextBox refId="WarnDays" defaultValue="14">Avvisa questo numero di giorni prima della scadenza</decimalTextBox>
+        <decimalTextBox refId="CheckIntervalHours" defaultValue="6">Intervallo di controllo (ore)</decimalTextBox>
+      </presentation>
+      <presentation id="ScreenLock">
+        <decimalTextBox refId="IdleTimeoutMinutes" defaultValue="10">Blocca lo schermo dopo minuti di inattività</decimalTextBox>
+        <decimalTextBox refId="DpmsOffMinutes" defaultValue="0">Spegni il monitor dopo minuti di inattività (0 = disabilitato)</decimalTextBox>
+        <checkBox refId="BannerEnabled" defaultChecked="false">Mostra il banner legale sulla schermata di accesso Enterprise</checkBox>
+        <textBox refId="BannerTitle"><label>Titolo del banner legale</label></textBox>
+        <textBox refId="BannerText"><label>Testo del banner legale</label></textBox>
+      </presentation>
+      <presentation id="NetworkDrives">
+        <decimalTextBox refId="TimeoutSeconds" defaultValue="10">Timeout per unità (secondi)</decimalTextBox>
+        <listBox refId="Drives">Unità (Nome | smb://server/share | gruppo1, gruppo2)</listBox>
+      </presentation>
+      <presentation id="UpdatePolicy">
+        <dropdownList refId="Mode" defaultItem="0" noSort="true">Modalità</dropdownList>
+        <textBox refId="WindowStart"><label>Inizio finestra (HH:MM)</label></textBox>
+        <textBox refId="WindowEnd"><label>Fine finestra (HH:MM)</label></textBox>
+        <textBox refId="Days"><label>Giorni (mon,tue,wed,thu,fri,sat,sun)</label></textBox>
+        <checkBox refId="SnapshotBeforeApply" defaultChecked="true">Crea snapshot snapper prima di applicare gli aggiornamenti</checkBox>
+        <checkBox refId="AllowDomainCritical" defaultChecked="false">Installa gli aggiornamenti anche se includono pacchetti critici (samba, sssd, krb5, omarchy, omarchy-settings; con il Desktop remoto in entrata installato anche hyprland, aquamarine, hyprutils)</checkBox>
+        <listBox refId="ExtraExcluded">Altri pacchetti che bloccano gli aggiornamenti</listBox>
       </presentation>
     </presentationTable>
   </resources>
