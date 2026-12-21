@@ -101,6 +101,15 @@ class VMwareTests(unittest.TestCase):
                                     "omarchy-pkg-aur-add omnissa-horizon-client"]])
 
 
+    def test_colliding_server_slugs_get_distinct_desktop_files(self):
+        cfg = vc.check(["Office 1=https://a.example.com", "Office-1=https://b.example.com"], [])
+        out = vc.entries(cfg)
+        self.assertEqual(len(out), 2)
+        self.assertEqual(sorted(out.keys()), [
+            "omarchy-enterprise-vmware-horizon-office-1-2.desktop",
+            "omarchy-enterprise-vmware-horizon-office-1.desktop",
+        ])
+
 if __name__ == "__main__":
     unittest.main()
 

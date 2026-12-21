@@ -194,7 +194,7 @@ connection_alive() {
   local pid
   pid=$(cat "$WINAPP_RUN/connection.pid" 2>/dev/null) || return 1
   [[ $pid =~ ^[0-9]+$ ]] && kill -0 "$pid" 2>/dev/null \
-    && tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | grep -Eq 'omarchy-enterprise-windows --(app|scan)'
+    && grep -Eq 'omarchy-enterprise-windows --(app|scan)' < <(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)
 }
 enqueue() {
   local tmp req
@@ -472,7 +472,10 @@ if [[ -n $APP_PATH ]]; then
   exec 9>"$WINAPP_RUN/lock"
   flock 9
   if [[ $(cat "$WINAPP_RUN/connection.pid" 2>/dev/null) == "$$" ]]; then
-    left=$(command ls "$QUEUE"/*.req 2>/dev/null | head -1)
+    left=
+    for req_file in "$QUEUE"/*.req; do
+      [[ -e $req_file ]] && { left=$req_file; break; }
+    done
     next=; [[ -n $left ]] && next=$(cat "$left" 2>/dev/null)
     # Session left from before (see agent.stale): open the requests once more in a new session, only once.
     if [[ -e $QUEUE/agent.stale ]]; then
@@ -482,7 +485,7 @@ if [[ -n $APP_PATH ]]; then
       fi
       export OE_WINAPP_RELAUNCHED=1
     fi
-    rm -f "$WINAPP_RUN/connection.pid" "$QUEUE"/*.req; trap - EXIT
+    rm -f "$WINAPP_RUN/connection.pid" ${left:+"$left"}; trap - EXIT
     exec 9>&-
     [[ $next == '#scan' ]] && exec "$0" --scan
     [[ -n $next && $next == *$'\t'* ]] && OE_WINAPP_RAW=$next exec "$0" --app "${next%%$'\t'*}"

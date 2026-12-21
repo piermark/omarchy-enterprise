@@ -24,7 +24,7 @@ if [[ -r /etc/omarchy-enterprise/login-screen.conf ]]; then
 fi
 
 # The language of the screen's messages.
-lang=$(grep -m1 "^LANG=" /etc/locale.conf 2>/dev/null) && export "$lang"
+lang=$(sed -n 's/^LANG=["'\''"]\{0,1\}\([^"'\'']*\)["'\''"]\{0,1\}$/\1/p;q' /etc/locale.conf 2>/dev/null) && [[ -n $lang ]] && export LANG="$lang"
 
 # The greeter user has no home of its own to keep caches and state in.
 export XDG_CACHE_HOME=$XDG_RUNTIME_DIR/cache XDG_STATE_HOME=$XDG_RUNTIME_DIR/state XDG_DATA_HOME=$XDG_RUNTIME_DIR/data

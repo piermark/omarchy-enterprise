@@ -92,8 +92,7 @@ case "${1:-list}" in
             exit 1
         fi
 
-        if ! openssl x509 -in "$TMP" -noout \
-            -ext basicConstraints | grep -q 'CA:TRUE'; then
+        if ! grep -q 'CA:TRUE' < <(openssl x509 -in "$TMP" -noout -ext basicConstraints); then
             echo "ERROR: Not a CA certificate."
             exit 1
         fi

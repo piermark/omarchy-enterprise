@@ -198,6 +198,20 @@ esac''',
                     self.assertTrue(domain.startswith("example."), f"{path.name}: domain {domain}")
 
 
+    def test_launcher_relaunch_preserves_queued_requests_and_scripts_avoid_pipefail_grep_race(self):
+        from pathlib import Path
+        repo = Path(__file__).resolve().parent.parent
+        src = (repo / "windows-vm/omarchy-enterprise-windows").read_text(encoding="utf-8")
+        self.assertNotIn("| grep -Eq", src)
+        self.assertNotIn('rm -f "$WINAPP_RUN/connection.pid" "$QUEUE"/*.req', src)
+        self.assertIn('${left:+"$left"}', src)
+        ps = (repo / "windows-vm/winapps-agent.ps1").read_text(encoding="utf-8")
+        self.assertIn(r"\\\.\.(\\|$)", ps)
+        cert = (repo / "reference-import/omarchy-enterprise-certificates").read_text(encoding="utf-8")
+        self.assertNotIn("| grep -q 'CA:TRUE'", cert)
+        gr = (repo / "greeter/greeter").read_text(encoding="utf-8")
+        self.assertIn('export LANG="$lang"', gr)
+
 if __name__ == "__main__":
     unittest.main()
 
