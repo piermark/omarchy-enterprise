@@ -89,6 +89,8 @@ Disabled or Not configured: each user chooses (Automatic by default).</string>
       <string id="PasswordExpiry_Help">Notifies signed-in domain users N days before their Active Directory password expires. Off by default.</string>
       <string id="ScreenLock">Screen lock and legal login banner</string>
       <string id="ScreenLock_Help">Sets an idle screen-lock policy (hypridle/hyprlock) for local console sessions (excluding oe-rdp) and an optional legal notice on the Enterprise login screen. Off by default.</string>
+      <string id="NetworkDrives">Network drives at login</string>
+      <string id="NetworkDrives_Help">Mounts SMB network drives asynchronously after login per AD group using Kerberos (no PAM modifications). Failed or slow mounts never block login. Off by default.</string>
     </stringTable>
     <presentationTable>
       <presentation id="RemoteDesktop">
@@ -139,6 +141,10 @@ Disabled or Not configured: each user chooses (Automatic by default).</string>
         <checkBox refId="BannerEnabled" defaultChecked="false">Show legal banner on the Enterprise login screen</checkBox>
         <textBox refId="BannerTitle"><label>Legal banner title</label></textBox>
         <textBox refId="BannerText"><label>Legal banner text</label></textBox>
+      </presentation>
+      <presentation id="NetworkDrives">
+        <decimalTextBox refId="TimeoutSeconds" defaultValue="10">Timeout per drive (seconds)</decimalTextBox>
+        <listBox refId="Drives">Drives (Name | smb://server/share | group1, group2)</listBox>
       </presentation>
     </presentationTable>
   </resources>

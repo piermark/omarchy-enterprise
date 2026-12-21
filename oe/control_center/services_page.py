@@ -1399,6 +1399,55 @@ def screen_lock_section(center):
     return box
 
 
+def network_drives_section(center):
+    """File Servers page: opt-in asynchronous network drives at login per AD group."""
+    from .. import network_drives
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(
+        box,
+        _("Network drives at login"),
+        _("Off by default. Mounts SMB shares asynchronously after login per AD group using your Kerberos ticket "
+          "(without modifying PAM). A slow or unreachable share never blocks sign-in. Managed Nautilus bookmarks "
+          "remain independent."),
+    )
+    st = network_drives.status()
+    summary = (_("Active ({count} drive(s))").format(count=len(st["drives"]))
+               if st["enabled"] and st["drives"] else _("Off"))
+    rows.add(Adw.ActionRow(title=_("Current state"), subtitle=summary))
+    enabled = _switch(rows, _("Enable network drives at login"), bool(st["enabled"]))
+    timeout = _spin(rows, _("Per-drive mount timeout (seconds)"), int(st["timeout_seconds"]), 3, 30)
+    specs_text = "; ".join(network_drives.format_spec_line(d) for d in st["drives"])
+    drives_entry = _text(rows, _("Drives (semicolon-separated: Name | smb://server/share | group1, group2)"),
+                         specs_text)
+
+    def on_apply():
+        raw_items = [item.strip() for item in drives_entry.get_text().split(";") if item.strip()]
+        if not enabled.get_active() or not raw_items:
+            _run_oe_admin(center, _("Network drives at login"), ["network-drives", "disable"])
+            return
+        cmd = ["network-drives", "apply", "--timeout", str(int(timeout.get_value()))]
+        for item in raw_items:
+            cmd += ["--drive", item]
+        _run_oe_admin(center, _("Network drives at login"), cmd)
+
+    def on_mount_now():
+        def operation(_token):
+            res = network_drives.mount_all(force=True)
+            if not res:
+                return True, _("No eligible drives to mount (or no Kerberos ticket).")
+            return True, "\n".join(f"{r.get('name', r['uri'])}: {r['status']}" for r in res)
+
+        center.work(operation, lambda val: _result(center, _("Mount network drives"), *val), cancellable=False)
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Apply"), on_apply))
+    actions.append(button(_("Disable"), lambda: _run_oe_admin(
+        center, _("Network drives at login"), ["network-drives", "disable"])))
+    actions.append(button(_("Mount eligible drives now"), on_mount_now))
+    box.append(actions)
+    return box
+
+
 def _admin_action(center, title, args):
     def operation(_token):
         return run_admin(args, timeout=300)

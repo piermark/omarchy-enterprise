@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: MIT
+"""Unit tests for oe.network_drives and NetworkDrives Group Policy integration."""
+
+from pathlib import Path
+from subprocess import CompletedProcess, TimeoutExpired
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from oe import group_policy as gp, network_drives, services_apply as sa
+
+
+class NetworkDrivesTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_off_by_default_writes_nothing_and_does_not_touch_pam(self):
+        st = network_drives.status(self.root)
+        self.assertFalse(st["enabled"])
+        self.assertFalse(st["service_installed"])
+        lines = network_drives.apply({"enabled": False, "drives": ["Shared | smb://fs.example.com/shared"]}, root=self.root)
+        self.assertEqual(lines, ["Network drives at login: off (unchanged)"])
+        self.assertFalse((self.root / "etc/pam.d").exists())
+        self.assertEqual(network_drives.mount_all(root=self.root), [])
+
+    def test_apply_and_disable_manage_user_service_only(self):
+        network_drives.apply({
+            "enabled": True,
+            "timeout_seconds": 8,
+            "drives": [
+                r"Finance | \\files.example.com\finance | finance@example.com",
+                "Public | smb://files.example.com/public",
+            ],
+        }, root=self.root)
+        st = network_drives.status(self.root)
+        self.assertTrue(st["enabled"])
+        self.assertTrue(st["service_enabled"])
+        self.assertEqual(st["drives"][0]["uri"], "smb://files.example.com/finance")
+        self.assertFalse((self.root / "etc/pam.d").exists())
+
+        unit = (self.root / network_drives.USER_SERVICE.lstrip("/")).read_text(encoding="utf-8")
+        self.assertIn("ExecStart=-/usr/bin/omarchy-enterprise network-drives mount", unit)
+
+        network_drives.disable(root=self.root)
+        st2 = network_drives.status(self.root)
+        self.assertFalse(st2["enabled"])
+        self.assertFalse(st2["service_installed"])
+        self.assertFalse(st2["service_enabled"])
+
+    def test_group_filtering_and_nonblocking_timeout_and_failure(self):
+        network_drives.apply({
+            "enabled": True,
+            "timeout_seconds": 5,
+            "drives": [
+                {"name": "Finance", "uri": "smb://fs.example.com/finance", "groups": ["finance@example.com"]},
+                {"name": "IT", "uri": "smb://fs.example.com/it", "groups": ["it-staff"]},
+                {"name": "Public", "uri": "smb://fs.example.com/public", "groups": []},
+            ],
+        }, root=self.root)
+
+        def fake_run(cmd, **_kwargs):
+            if "klist" in cmd[0]:
+                return CompletedProcess(cmd, 0, "", "")
+            if cmd[-1].endswith("/finance"):
+                raise TimeoutExpired(cmd, 5)
+            return CompletedProcess(cmd, 0, "", "")
+
+        with patch("oe.network_drives.shutil.which", side_effect=lambda name: f"/usr/bin/{name}"):
+            res = network_drives.mount_all(
+                root=self.root,
+                run=fake_run,
+                user_groups={"finance", "domain users@example.com"},
+            )
+        by_name = {r["name"]: r["status"] for r in res}
+        self.assertEqual(by_name, {"Finance": "timeout", "Public": "mounted"})
+        self.assertNotIn("IT", by_name)
+
+    def test_validation_rejects_bad_uri_and_traversal(self):
+        with self.assertRaises(network_drives.Invalid):
+            network_drives.normalize_uri("http://files.example.com/share")
+        with self.assertRaises(network_drives.Invalid):
+            network_drives.normalize_uri("smb://files.example.com/../etc")
+
+    def test_gpo_network_drives_integration(self):
+        K = "Software\\Policies\\OmarchyEnterprise"
+        entry = ({"guid": "{ND}", "name": "ND", "link": "", "omarchy_settings": 2}, [
+            (K + "\\NetworkDrives", "Enabled", 1),
+            (K + "\\NetworkDrives", "TimeoutSeconds", 12),
+            (K + "\\NetworkDrives\\Drives", "1", "Shared | smb://fs.example.com/shared | domain users"),
+        ])
+        keys = gp.merge([entry])
+        cfg = gp.settings(keys, "example.com")
+        host = sa.Host(self.root)
+        lines, changed, errors = gp.apply(host, sa._write, sa._restore, sa._ok, cfg)
+        self.assertEqual(errors, [])
+        self.assertIn("network_drives", changed)
+        self.assertTrue(network_drives.status(self.root)["service_enabled"])
+
+
+if __name__ == "__main__":
+    unittest.main()

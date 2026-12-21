@@ -162,5 +162,16 @@
         <text id="BannerText" valueName="BannerText" maxLength="1000"/>
       </elements>
     </policy>
+    <policy name="NetworkDrives" class="Machine" displayName="$(string.NetworkDrives)" explainText="$(string.NetworkDrives_Help)"
+            presentation="$(presentation.NetworkDrives)" key="Software\Policies\OmarchyEnterprise\NetworkDrives" valueName="Enabled">
+      <parentCategory ref="OmarchyEnterprise"/>
+      <supportedOn ref="SUPPORTED_OmarchyEnterprise20"/>
+      <enabledValue><decimal value="1"/></enabledValue>
+      <disabledValue><decimal value="0"/></disabledValue>
+      <elements>
+        <decimal id="TimeoutSeconds" valueName="TimeoutSeconds" minValue="3" maxValue="30"/>
+        <list id="Drives" key="Software\Policies\OmarchyEnterprise\NetworkDrives\Drives" valuePrefix=""/>
+      </elements>
+    </policy>
   </policies>
 </policyDefinitions>

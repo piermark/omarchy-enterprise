@@ -5776,3 +5776,30 @@ msgstr "Titolo del banner legale"
 
 msgid "Legal banner text"
 msgstr "Testo del banner legale"
+
+msgid "Network drives at login"
+msgstr "Unità di rete al login"
+
+msgid "Off by default. Mounts SMB shares asynchronously after login per AD group using your Kerberos ticket (without modifying PAM). A slow or unreachable share never blocks sign-in. Managed Nautilus bookmarks remain independent."
+msgstr "Spento per impostazione predefinita. Monta le condivisioni SMB in modo asincrono dopo il login per gruppo AD usando il ticket Kerberos (senza modificare PAM). Una condivisione lenta o irraggiungibile non blocca mai l'accesso. I segnalibri Nautilus gestiti restano indipendenti."
+
+msgid "Active ({count} drive(s))"
+msgstr "Attivo ({count} unità)"
+
+msgid "Enable network drives at login"
+msgstr "Attiva montaggio unità di rete al login"
+
+msgid "Per-drive mount timeout (seconds)"
+msgstr "Timeout di montaggio per unità (secondi)"
+
+msgid "Drives (semicolon-separated: Name | smb://server/share | group1, group2)"
+msgstr "Unità (separate da punto e virgola: Nome | smb://server/share | gruppo1, gruppo2)"
+
+msgid "Mount network drives"
+msgstr "Monta unità di rete"
+
+msgid "No eligible drives to mount (or no Kerberos ticket)."
+msgstr "Nessuna unità idonea da montare (o nessun ticket Kerberos)."
+
+msgid "Mount eligible drives now"
+msgstr "Monta ora le unità idonee"

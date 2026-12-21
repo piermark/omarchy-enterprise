@@ -31,7 +31,7 @@ import os
 import re
 import time
 
-from . import browser_sso, enterprise_services as es, password_expiry, screen_lock
+from . import browser_sso, enterprise_services as es, network_drives, password_expiry, screen_lock
 from . import firewall, laps, login_screen, os_report, proxy, remote_shell, wine_apps
 from . import workstation_setup as ws
 
@@ -42,7 +42,7 @@ TEMPLATES = "/usr/share/omarchy-enterprise/group-policy"
 GPO_LABEL = "gpo rdp"
 GUID = re.compile(r"\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}")
 DOMAIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?")
-AREAS = ("rdp", "ssh", "proxy", "firewall", "admins", "login_screen", "browser_sso", "password_expiry", "screen_lock", "winapps")
+AREAS = ("rdp", "ssh", "proxy", "firewall", "admins", "login_screen", "browser_sso", "password_expiry", "screen_lock", "network_drives", "winapps")
 
 
 class Unavailable(RuntimeError):
@@ -233,6 +233,13 @@ def settings(keys, domain):
             "banner_title": _string(slock, "BannerTitle") or "",
             "banner_text": _string(slock, "BannerText") or "",
         }
+    ndrives = _section(keys, "NetworkDrives")
+    if ndrives and _flag(ndrives, "Enabled") is not None:
+        out["network_drives"] = {
+            "enabled": _flag(ndrives, "Enabled"),
+            "timeout_seconds": _number(ndrives, "TimeoutSeconds") or network_drives.DEFAULTS["timeout_seconds"],
+            "drives": _list(keys, "NetworkDrives\\Drives"),
+        }
     return out
 
 
@@ -389,6 +396,23 @@ def _apply_screen_lock(host, wanted, lines):
     return True
 
 
+def _apply_network_drives(host, wanted, lines):
+    current = network_drives.read_config(host.root)
+    desired = network_drives.validate(wanted)
+    st = network_drives.status(host.root)
+    if not desired["enabled"] or not desired["drives"]:
+        if not current["enabled"] and not st["service_installed"]:
+            lines.append("Network drives at login: off (unchanged)")
+            return False
+        lines += ["Network drives at login:"] + [f"  {line}" for line in network_drives.disable(root=host.root)]
+        return True
+    if current == desired and st["service_enabled"]:
+        lines.append("Network drives at login: unchanged")
+        return False
+    lines += ["Network drives at login:"] + [f"  {line}" for line in network_drives.apply(desired, root=host.root)]
+    return True
+
+
 def _apply_winapps(host, write, wanted, lines):
     """Writes (or removes, when no GPO configures it any more) the Windows apps policy read by every user."""
     path = host.path(wine_apps.POLICY)
@@ -423,7 +447,8 @@ def apply(host, write, restore, ok, configured, previous=(), dry_run=False):
              ("login_screen", lambda w: _apply_login(host, write, restore, ok, w, lines)),
              ("browser_sso", lambda w: _apply_browser_sso(host, w, lines)),
              ("password_expiry", lambda w: _apply_password_expiry(host, w, lines)),
-             ("screen_lock", lambda w: _apply_screen_lock(host, w, lines)))
+             ("screen_lock", lambda w: _apply_screen_lock(host, w, lines)),
+             ("network_drives", lambda w: _apply_network_drives(host, w, lines)))
     for area, step in steps:
         if area not in configured:
             continue

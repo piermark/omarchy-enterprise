@@ -289,6 +289,7 @@ class Center(Adw.Application):
             _("Save"), lambda: self.work(lambda _: pilot_session.save_draft(self.draft), self.saved_draft,
                                           cancellable=False))))
 
+        self.body.append(services_page.network_drives_section(self))
         self.body.append(operational.panel(self))
         self.show_lab_tools()
 

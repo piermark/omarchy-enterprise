@@ -312,6 +312,15 @@ def parser():
     slock_apply.add_argument("--banner-text", default="", help="legal login banner text")
     slock_sub.add_parser("disable", help="disable screen lock policy and legal login banner")
     slock_sub.add_parser("run-idle", help=argparse.SUPPRESS)
+    ndrives = commands.add_parser("network-drives", help="opt-in network drives mounted at login per AD group (no PAM)")
+    ndrives_sub = ndrives.add_subparsers(dest="ndrives_action", required=True)
+    ndrives_sub.add_parser("status", help="show network drives configuration")
+    ndrives_apply = ndrives_sub.add_parser("apply", help="enable and configure network drives at login")
+    ndrives_apply.add_argument("--timeout", type=int, default=10, help="per-drive mount timeout in seconds (3-30)")
+    ndrives_apply.add_argument("--drive", action="append", default=[], help="drive spec 'Name | smb://server/share | group1,group2'")
+    ndrives_sub.add_parser("disable", help="disable network drives at login")
+    ndrives_mount = ndrives_sub.add_parser("mount", help="mount eligible drives for the current user (non-blocking)")
+    ndrives_mount.add_argument("--force", action="store_true", help="mount even if login auto-mount is off")
     receive = commands.add_parser("migrate-receive", help=argparse.SUPPRESS)  # run by the migration as the user
     receive.add_argument("what", choices=("files", "settings"))
     receive.add_argument("kind", nargs="?")
@@ -869,6 +878,29 @@ def main():
                 print("\n".join(screen_lock.apply(doc)))
         except (screen_lock.Invalid, OSError) as error:
             print(f"omarchy-enterprise screen-lock: {error}", file=sys.stderr)
+            return 1
+        return 0
+    if args.command == "network-drives":
+        from . import network_drives
+        try:
+            if args.ndrives_action == "status":
+                print(json.dumps(network_drives.status(), indent=2))
+            elif args.ndrives_action == "disable":
+                print("\n".join(network_drives.disable()))
+            elif args.ndrives_action == "mount":
+                res = network_drives.mount_all(force=bool(args.force))
+                if res:
+                    print(json.dumps(res, indent=2))
+                return 0
+            else:
+                doc = {
+                    "enabled": True,
+                    "timeout_seconds": args.timeout,
+                    "drives": args.drive,
+                }
+                print("\n".join(network_drives.apply(doc)))
+        except (network_drives.Invalid, OSError) as error:
+            print(f"omarchy-enterprise network-drives: {error}", file=sys.stderr)
             return 1
         return 0
     if args.command == "gpresult":
