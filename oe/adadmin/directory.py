@@ -163,15 +163,20 @@ def check_account(value):
 class Directory:
     """One connection to a domain controller."""
 
-    def __init__(self, samdb):
+    def __init__(self, samdb, *, sealed=None, ldap_warning=""):
         self.db = samdb
         self.base = str(samdb.domain_dn())
+        self.sealed = sealed
+        self.ldap_warning = ldap_warning
 
     @classmethod
-    def connect(cls, domain, lp, creds):
-        from samba.samdb import SamDB
+    def connect(cls, domain, lp, creds, *, samdb_cls=None):
+        from ..laps import open_samdb
+        if samdb_cls is None:
+            from samba.samdb import SamDB as samdb_cls
         try:
-            return cls(SamDB(url=f"ldap://{domain.dc}", credentials=creds, lp=lp))
+            db, sealed, warning = open_samdb(domain.dc, lp, creds, samdb_cls=samdb_cls)
+            return cls(db, sealed=sealed, ldap_warning=warning)
         except Exception as error:
             raise AdminError(_("Cannot open the directory on %(dc)s: %(error)s") % {"dc": domain.dc, "error": error}) from error
 

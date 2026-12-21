@@ -21,8 +21,11 @@ Linux equivalent of the built-in Administrator). SSH with a password for root st
 """
 from __future__ import annotations
 
+import logging
 import secrets
 import time
+
+LOGGER = logging.getLogger(__name__)
 
 LEGACY = "software\\policies\\microsoft services\\admpwd"
 PASSWORD_ATTRIBUTE = "ms-Mcs-AdmPwd"
@@ -94,8 +97,27 @@ def due(expiration, settings, now):
     return ""
 
 
+def open_samdb(dc, lp, creds, *, samdb_cls, session_info=None):
+    """Opens SamDB over ldap:// trying Kerberos SASL sealing first, falling back to the previous default if needed.
+    Returns (db, sealed, warning). Never requires LDAPS/StartTLS or certificates."""
+    kwargs = {"url": f"ldap://{dc}", "credentials": creds, "lp": lp}
+    if session_info is not None:
+        kwargs["session_info"] = session_info
+    previous = lp.get("client ldap sasl wrapping") if hasattr(lp, "get") else None
+    try:
+        lp.set("client ldap sasl wrapping", "seal")
+        return samdb_cls(**kwargs), True, ""
+    except Exception as seal_error:  # noqa: BLE001 - Samba/LDB errors vary; fall back cleanly
+        fallback = previous if previous and str(previous).lower() != "seal" else "sign"
+        lp.set("client ldap sasl wrapping", fallback)
+        warning = (f"LDAP SASL seal unavailable on {dc} ({type(seal_error).__name__}: {seal_error}); "
+                   f"fell back to {fallback}")
+        LOGGER.warning("%s", warning)
+        return samdb_cls(**kwargs), False, warning
+
+
 class Directory:
-    """The computer object in AD, through Samba's LDAP client with the machine account (sealed Kerberos)."""
+    """The computer object in AD, through Samba's LDAP client with the machine account (Kerberos SASL seal with fallback)."""
 
     def __init__(self):
         from samba.auth import system_session
@@ -111,7 +133,8 @@ class Directory:
         creds.guess(lp)
         creds.set_machine_account(lp)
         self.dc = gpclass.get_dc_hostname(creds, lp)
-        self.db = SamDB(url=f"ldap://{self.dc}", session_info=system_session(), credentials=creds, lp=lp)
+        self.db, self.sealed, self.ldap_warning = open_samdb(
+            self.dc, lp, creds, samdb_cls=SamDB, session_info=system_session())
         found = self.db.search(self.db.domain_dn(), scope=ldb.SCOPE_SUBTREE,
                                expression=f"(sAMAccountName={ldb.binary_encode(creds.get_username())})",
                                attrs=["allowedAttributesEffective", EXPIRATION_ATTRIBUTE, "operatingSystem",
@@ -159,6 +182,10 @@ def run(host, settings, *, directory=None, force=False, now=time.time):
     name = account(host, settings["account"])
     state["account"] = name
     directory = directory or Directory()
+    if hasattr(directory, "sealed"):
+        state["ldap_sealed"] = bool(directory.sealed)
+    if getattr(directory, "ldap_warning", ""):
+        state["ldap_warning"] = directory.ldap_warning
     if not directory.may_write():
         # Not an error: the domain has not granted the permission yet (computer still in CN=Computers?).
         state["waiting"] = ("waiting for the domain's permission: this computer may not write its LAPS password yet "

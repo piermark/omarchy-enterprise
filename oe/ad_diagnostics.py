@@ -70,6 +70,14 @@ def report(*, machine=False, controllers=()):
         return {"Kerberos session cache": "NO_VALID_CACHE" if status == "FAILED" else status}
 
     checks = {}
+    try:
+        smb_text = open("/etc/samba/smb.conf", encoding="utf-8", errors="replace").read()
+    except OSError:
+        smb_text = ""
+    if re.search(r"^\s*client\s+ldap\s+sasl\s+wrapping\s*=\s*seal\b", smb_text, re.IGNORECASE | re.MULTILINE):
+        checks["LDAP SASL wrapping"] = "INFO: sealed (smb.conf)"
+    else:
+        checks["LDAP SASL wrapping"] = "INFO: default (runtime seal with fallback)"
     checks["ADS membership"], _ = execute("net", "--machine-pass", "ads", "testjoin")
     checks["RPC NETLOGON via Winbind"], _ = execute("wbinfo", "--check-secret")
     checks["Kerberos machine authentication"], _ = execute(

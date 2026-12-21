@@ -283,6 +283,7 @@ def render_smb(profile, computer):
     netbios name = {computer.upper()}
 
     kerberos method = secrets only
+    client ldap sasl wrapping = seal
     sync machine password to keytab = {KEYTAB}:spn_prefixes=host:account_name:sync_spns:sync_kvno:machine_password
     idmap config * : backend = tdb
     idmap config * : range = 2100000000-2100099999

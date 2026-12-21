@@ -493,6 +493,10 @@ def update(host, write, restore, ok, *, fetch=None, dry_run=False, now=time.time
             laps_state = laps.run(host, laps_settings, directory=machine_directory(), force=laps_reset, now=now)
         except Exception as error:  # Samba LDAP errors have their own types; LAPS must not stop the refresh
             laps_state = dict(laps_settings, error=f"{type(error).__name__}: {error}")
+        if laps_state.get("ldap_sealed") is True:
+            applied.append("LAPS: INFO LDAP transport sealed with Kerberos SASL")
+        elif laps_state.get("ldap_sealed") is False:
+            applied.append(f"LAPS: INFO {laps_state.get('ldap_warning') or 'LDAP transport fell back to default SASL wrapping'}")
         if laps_state.get("waiting"):
             applied.append(f"LAPS: {laps_state['waiting']}")
         elif laps_state.get("error"):
