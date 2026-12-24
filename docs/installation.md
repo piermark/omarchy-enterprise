@@ -43,6 +43,24 @@ to `/etc/pacman.conf`, then run `sudo pacman -Syu omarchy-enterprise`. Updates
 arrive with `sudo pacman -Syu`. The [availability matrix](availability.md)
 lists the acceptance still pending; evaluate on a disposable system first.
 
+## Active Directory packages (optional)
+
+`samba`, `sssd`, `krb5` and `smbclient` are optional dependencies, not installed
+with `omarchy-enterprise`. The **Standalone profile does not need them**: install
+them only on a workstation that will join an Active Directory domain or use the
+domain tools. Before joining, the domain setup checks for the commands `net` and
+`testparm` (Samba), `kinit` (krb5), `sssctl` (SSSD) and `visudo` (sudo, normally
+already present); Group Policy and SMB checks also use `smbclient`. Install them
+with:
+
+```sh
+sudo pacman -S --needed samba sssd krb5 smbclient
+```
+
+For Active Directory DNS diagnostics, also install `bind` (`dig`, `nslookup`).
+The other optional dependencies are listed by `pacman -Qi omarchy-enterprise`.
+See [Active Directory](active-directory.md) for the domain setup.
+
 ## Manually verified package installation
 
 The Arch package `omarchy-enterprise-0.5.0-1-any.pkg.tar.zst` (Pacman version
