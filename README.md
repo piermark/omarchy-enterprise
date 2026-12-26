@@ -118,6 +118,10 @@ with the release key; Pacman refuses unsigned or altered files. For a manually
 verified install, see [Install the prebuilt package](#install-the-prebuilt-package)
 or [Build the package from source](#build-the-package-from-source).
 
+Joining an Active Directory domain needs a few extra packages, which the
+Standalone profile does not need: see
+[Active Directory packages](docs/installation.md#active-directory-packages-optional).
+
 ---
 
 ## Contents
