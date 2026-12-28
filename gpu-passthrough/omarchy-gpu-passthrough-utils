@@ -1,5 +1,12 @@
 #!/bin/bash
 #
+# SPDX-License-Identifier: MIT
+# Copyright (c) Sławomir Andreasik (GitHub slawomir-andreasik) and the Omarchy contributors
+# (Copyright (c) David Heinemeier Hansson). From omacom/omarchy pull request #3454, commit 30257e2:
+# https://github.com/omacom/omarchy/pull/3454
+# Adapted for Omarchy Enterprise: run through `omarchy-enterprise gpu`; see CHANGES.md next to this file.
+#
+#
 # omarchy-gpu-passthrough-utils - Shared utilities
 # This file is sourced by omarchy-gpu-passthrough-* binaries
 #
@@ -28,7 +35,7 @@ STATE_MARKER_FILE="/var/run/omarchy-vm-gpu-mode"
 VFIO_SERVICE="/etc/systemd/system/omarchy-gpu-passthrough.service"
 
 # Logging configuration
-LOG_DIR="/var/log/omarchy-gpu-passthrough"
+LOG_DIR="/var/log/omarchy-enterprise gpu"
 LOG_FILE="$LOG_DIR/gpu-passthrough.log"
 LOG_MAX_SIZE=$((10 * 1024 * 1024)) # 10 MB
 
@@ -276,14 +283,9 @@ check_dependencies() {
   done
 
   if [[ "${#missing[@]}" -gt 0 ]]; then
-    msg_info "Installing optional diagnostic tools: ${missing[*]}"
-
-    if sudo pacman -S --needed --noconfirm "${missing[@]}" >/dev/null 2>&1; then
-      msg_success "Diagnostic tools installed"
-    else
-      msg_warning "Optional tools not installed (diagnostics may be limited)"
-      msg_info "  Install manually if needed: sudo pacman -S ${missing[*]}"
-    fi
+    # Omarchy Enterprise: suggested, never installed without asking.
+    msg_info "Optional diagnostic tools not installed: ${missing[*]}"
+    msg_info "  Install them if needed: sudo pacman -S ${missing[*]}"
   fi
 
   return 0

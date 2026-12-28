@@ -1,6 +1,13 @@
 #!/bin/bash
 #
-# omarchy-gpu-passthrough - GPU Passthrough for VMs
+# SPDX-License-Identifier: MIT
+# Copyright (c) Sławomir Andreasik (GitHub slawomir-andreasik) and the Omarchy contributors
+# (Copyright (c) David Heinemeier Hansson). From omacom/omarchy pull request #3454, commit 30257e2:
+# https://github.com/omacom/omarchy/pull/3454
+# Adapted for Omarchy Enterprise: run through `omarchy-enterprise gpu`; see CHANGES.md next to this file.
+#
+#
+# omarchy-enterprise gpu - GPU Passthrough for VMs
 # Purpose: Main entry point for GPU passthrough tool suite
 #
 
@@ -20,7 +27,7 @@ show_main_help() {
 GPU Passthrough for Virtual Machines
 
 USAGE:
-  omarchy-gpu-passthrough <command> [options]
+  omarchy-enterprise gpu <command> [options]
 
 COMMANDS:
   mode [none|vm|host]   Control GPU driver binding
@@ -47,15 +54,15 @@ GPU MODES:
   host  - GPU bound to native driver (available for host: CUDA, gaming)
 
 EXAMPLES:
-  omarchy-gpu-passthrough info detect   # Check if hardware compatible
-  omarchy-gpu-passthrough setup         # Run setup wizard (one-time)
-  omarchy-gpu-passthrough mode vm       # Before starting VM
-  omarchy-gpu-passthrough mode host     # After stopping VM (optional)
-  omarchy-gpu-passthrough info status   # Check current state
+  omarchy-enterprise gpu info detect   # Check if hardware compatible
+  omarchy-enterprise gpu setup         # Run setup wizard (one-time)
+  omarchy-enterprise gpu mode vm       # Before starting VM
+  omarchy-enterprise gpu mode host     # After stopping VM (optional)
+  omarchy-enterprise gpu info status   # Check current state
 
 TROUBLESHOOTING:
-  omarchy-gpu-passthrough info diagnose # Full diagnostic report
-  omarchy-gpu-passthrough info verify   # Verify configuration
+  omarchy-enterprise gpu info diagnose # Full diagnostic report
+  omarchy-enterprise gpu info verify   # Verify configuration
 
 BIOS REQUIREMENTS (one-time setup):
   • Enable CPU Virtualization (AMD-V/SVM or Intel VT-x)
@@ -63,21 +70,21 @@ BIOS REQUIREMENTS (one-time setup):
   • Set Primary Display to IGD (integrated graphics)
   • Connect monitor to MOTHERBOARD ports (not GPU)
 
-  After BIOS changes, run: omarchy-gpu-passthrough setup
+  After BIOS changes, run: omarchy-enterprise gpu setup
 
 QUICK START (typical workflow):
-  1. omarchy-gpu-passthrough info detect   # Verify hardware
+  1. omarchy-enterprise gpu info detect   # Verify hardware
   2. Configure BIOS (see BIOS REQUIREMENTS above)
-  3. omarchy-gpu-passthrough setup         # One-time setup
+  3. omarchy-enterprise gpu setup         # One-time setup
   4. reboot                                # Apply kernel parameters
-  5. omarchy-gpu-passthrough mode vm       # Before starting VM
+  5. omarchy-enterprise gpu mode vm       # Before starting VM
   6. [start your VM with GPU passthrough]
-  7. omarchy-gpu-passthrough mode host     # After VM (optional)
+  7. omarchy-enterprise gpu mode host     # After VM (optional)
 
 MORE HELP:
-  omarchy-gpu-passthrough mode --help   # GPU mode operations details
-  omarchy-gpu-passthrough info --help   # Information commands details
-  omarchy-gpu-passthrough setup --help  # Setup wizard details
+  omarchy-enterprise gpu mode --help   # GPU mode operations details
+  omarchy-enterprise gpu info --help   # Information commands details
+  omarchy-enterprise gpu setup --help  # Setup wizard details
 EOF
 }
 
@@ -104,7 +111,7 @@ info)
   ;;
 *)
   echo "Unknown command: \"$1\""
-  echo "Run 'omarchy-gpu-passthrough --help' for usage information"
+  echo "Run 'omarchy-enterprise gpu --help' for usage information"
   exit 1
   ;;
 esac

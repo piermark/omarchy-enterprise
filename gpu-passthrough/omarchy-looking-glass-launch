@@ -1,4 +1,11 @@
 #!/bin/bash
+#
+# SPDX-License-Identifier: MIT
+# Copyright (c) Sławomir Andreasik (GitHub slawomir-andreasik) and the Omarchy contributors
+# (Copyright (c) David Heinemeier Hansson). From omacom/omarchy pull request #3454, commit 30257e2:
+# https://github.com/omacom/omarchy/pull/3454
+# Adapted for Omarchy Enterprise: run through `omarchy-enterprise gpu`; see CHANGES.md next to this file.
+#
 # omarchy-looking-glass-launch - Launch Looking Glass client for VM display
 
 # Preserve original script arguments for exec sg kvm (group refresh)
@@ -49,7 +56,7 @@ ensure_user_in_kvm_group() {
     return 0
   fi
 
-  if sudo -n usermod -aG kvm "$USER" 2>/dev/null; then
+  if sudo usermod -aG kvm "$USER" 2>/dev/null; then
     return 1
   else
     return 2
@@ -73,7 +80,7 @@ diagnose_kvmfr_issue() {
     echo "  Headers: $headers_pkg installed"
   else
     echo "  Headers: $headers_pkg NOT installed"
-    echo "   Reinstall: omarchy-looking-glass-install"
+    echo "   Reinstall: omarchy-enterprise gpu looking-glass install"
   fi
 
   # DKMS status
@@ -84,7 +91,7 @@ diagnose_kvmfr_issue() {
       echo "  DKMS: $dkms_status"
     else
       echo "  DKMS: looking-glass NOT found"
-      echo "   Reinstall: omarchy-looking-glass-install"
+      echo "   Reinstall: omarchy-enterprise gpu looking-glass install"
     fi
   else
     echo "  DKMS: not installed"
@@ -129,7 +136,7 @@ diagnose_kvmfr_issue() {
     echo "  Udev rules: Found"
   else
     echo "  Udev rules: MISSING"
-    echo "   Reinstall: omarchy-looking-glass-install"
+    echo "   Reinstall: omarchy-enterprise gpu looking-glass install"
   fi
 
   # User in kvm group
@@ -137,13 +144,13 @@ diagnose_kvmfr_issue() {
     echo "  KVM group: $USER is member"
   else
     echo "  KVM group: $USER NOT in kvm group"
-    echo "   Reinstall: omarchy-looking-glass-install"
+    echo "   Reinstall: omarchy-enterprise gpu looking-glass install"
   fi
 
   # Kernel log (use sudo if available for full access)
   local dmesg_errors
-  if sudo -n dmesg &>/dev/null; then
-    dmesg_errors=$(sudo -n dmesg 2>/dev/null | grep -i kvmfr | tail -5 || echo "")
+  if sudo dmesg &>/dev/null; then
+    dmesg_errors=$(sudo dmesg 2>/dev/null | grep -i kvmfr | tail -5 || echo "")
   else
     dmesg_errors=$(dmesg 2>/dev/null | grep -i kvmfr | tail -5 || echo "")
   fi
@@ -176,13 +183,13 @@ get_container_status() {
 
 if ! command -v looking-glass-client &>/dev/null; then
   msg_error "Looking Glass is not installed"
-  echo "   Install: omarchy-looking-glass-install"
+  echo "   Install: omarchy-enterprise gpu looking-glass install"
   exit 1
 fi
 
 if ! lsmod | grep -q kvmfr; then
   msg_warning "kvmfr module not loaded, attempting to load..."
-  if timeout 10 sudo -n /usr/bin/modprobe kvmfr 2>/dev/null; then
+  if timeout 10 sudo /usr/bin/modprobe kvmfr 2>/dev/null; then
     msg_success "Module loaded successfully"
     sleep 1
   else
@@ -221,22 +228,18 @@ if [[ ! -r /dev/kvmfr0 ]]; then
   esac
 fi
 
-COMPOSE_FILE="$HOME/.config/windows/docker-compose.yml"
+COMPOSE_FILE="${OE_WINDOWS_COMPOSE:-$HOME/.config/windows/docker-compose.yml}"
 if [[ ! -f "$COMPOSE_FILE" ]]; then
   msg_error "Windows VM not configured"
-  echo "   Run: omarchy-windows-vm install"
+  echo "   Set OE_WINDOWS_COMPOSE or see /usr/share/doc/omarchy-enterprise/gpu-passthrough.md"
   exit 1
 fi
 
 if ! grep -q "ivshmem-plain" "$COMPOSE_FILE"; then
   msg_error "Windows VM is not configured with Looking Glass support!"
   echo "   Your VM was installed without IVSHMEM device."
-  echo "   To enable Looking Glass, you need to reinstall:"
-  echo "     omarchy-windows-vm remove"
-  echo "     omarchy-windows-vm install"
-  echo "   During installation, select 'Yes' when asked about Looking Glass."
-  echo "   Alternatively, connect via RDP:"
-  echo "     omarchy-windows-vm launch"
+  echo "   Add the Looking Glass device to the container (see /usr/share/doc/omarchy-enterprise/gpu-passthrough.md)."
+  echo "   Meanwhile Windows works through RemoteApp and Remote Desktop as usual."
   exit 1
 fi
 
@@ -244,10 +247,10 @@ if ! check_docker_running; then
   exit 1
 fi
 
-CONTAINER_STATUS=$(get_container_status "omarchy-windows")
+CONTAINER_STATUS=$(get_container_status "${OE_WINDOWS_CONTAINER:-omarchy-windows}")
 if [[ "$CONTAINER_STATUS" != "running" ]]; then
   msg_error "Windows VM is not running"
-  echo "   Start: omarchy-windows-vm launch --keep-alive"
+  echo "   Start: omarchy-enterprise-windows --resume (or open a Windows app)"
   exit 1
 fi
 
@@ -263,8 +266,8 @@ echo "$escape_key: release | $escape_key + F: fullscreen | $escape_key + Q: quit
 
 if [[ -S "$SPICE_SOCKET_PATH" ]] && [[ ! -r "$SPICE_SOCKET_PATH" ]]; then
   msg_info "Fixing SPICE socket permissions..."
-  sudo -n chmod 660 "$SPICE_SOCKET_PATH" 2>/dev/null || true
-  sudo -n chgrp kvm "$SPICE_SOCKET_PATH" 2>/dev/null || true
+  sudo chmod 660 "$SPICE_SOCKET_PATH" 2>/dev/null || true
+  sudo chgrp kvm "$SPICE_SOCKET_PATH" 2>/dev/null || true
 fi
 
 if [[ "$#" -eq 0 ]]; then

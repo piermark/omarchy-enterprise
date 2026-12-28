@@ -1,5 +1,12 @@
 #!/bin/bash
 #
+# SPDX-License-Identifier: MIT
+# Copyright (c) Sławomir Andreasik (GitHub slawomir-andreasik) and the Omarchy contributors
+# (Copyright (c) David Heinemeier Hansson). From omacom/omarchy pull request #3454, commit 30257e2:
+# https://github.com/omacom/omarchy/pull/3454
+# Adapted for Omarchy Enterprise: run through `omarchy-enterprise gpu`; see CHANGES.md next to this file.
+#
+#
 # omarchy-gpu-passthrough-bind - Bind/unbind GPU operations
 #
 
@@ -77,8 +84,7 @@ check_gpu_processes() {
       log_info "Detected idle file handles, attempting to close (${gpu_memory_usage}MiB usage)"
       log_info "Sending HUP signal to close idle handles..."
 
-      sudo -n fuser -k -HUP /dev/nvidia* 2>/dev/null || true
-      sleep 1
+      # Omarchy Enterprise: no signal is sent to the programs holding the GPU.
 
       gpu_processes=$(sudo -n /usr/bin/fuser -v /dev/nvidia* 2>/dev/null | grep -v "USER" | tr -d '\n')
 
@@ -96,14 +102,19 @@ check_gpu_processes() {
           echo ""
           msg_warning "Solution: Run from TTY or SSH"
           echo "   1. Switch to TTY (Ctrl+Alt+F2) or SSH from another machine"
-          echo "   2. Run: omarchy-gpu-passthrough mode vm"
+          echo "   2. Run: omarchy-enterprise gpu mode vm"
           echo "   3. Start VM from there"
           echo ""
           log_error "Bind aborted: Compositor (${compositor_pids}) holding NVIDIA handle (would crash on unbind)"
           exit 1
         fi
 
-        log_info "Handles still present but GPU is idle (${gpu_memory_usage}MiB), proceeding with caution"
+        echo ""
+        msg_error "GPU still opened by programs (idle, ${gpu_memory_usage}MiB):"
+        sudo -n /usr/bin/fuser -v /dev/nvidia* 2>&1 | grep -v "USER\|kernel" | head -20
+        msg_info "Close them (nvidia-persistenced: sudo systemctl stop nvidia-persistenced), then try again"
+        log_error "Bind aborted: GPU opened by programs (nothing was closed)"
+        exit 1
       else
         log_success "Idle file handles closed successfully"
       fi
@@ -114,39 +125,10 @@ check_gpu_processes() {
       echo "$GPU_PROCESSES"
       echo ""
 
-      # Offer to kill processes interactively
-      if command -v gum &>/dev/null; then
-        if gum confirm "Kill all GPU processes and continue?"; then
-          # Extract process names and kill
-          PROCESS_NAMES=$(echo "$GPU_PROCESSES" | awk '{print $NF}' | grep -v "^$" | sort -u)
-
-          for proc in $PROCESS_NAMES; do
-            echo "Killing $proc..."
-            sudo -n pkill -9 "$proc" 2>/dev/null || true
-          done
-
-          sleep 2
-
-          # Re-check GPU usage
-          gpu_memory_usage=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits 2>/dev/null | awk '{print int($1)}')
-          if [[ "$gpu_memory_usage" -lt 10 ]]; then
-            log_success "GPU processes terminated, continuing..."
-          else
-            echo ""
-            msg_error "GPU still in use (${gpu_memory_usage}MiB memory)"
-            log_error "Cannot bind: GPU actively in use after kill attempt"
-            exit 1
-          fi
-        else
-          msg_info "Close GPU apps manually: sudo pkill -9 -f '<name>'"
-          log_error "Cannot bind: GPU actively in use (${gpu_memory_usage}MiB memory used)"
-          exit 1
-        fi
-      else
-        msg_info "Close GPU apps or kill processes: sudo pkill -9 -f '<name>'"
-        log_error "Cannot bind: GPU actively in use (${gpu_memory_usage}MiB memory used)"
-        exit 1
-      fi
+      # Omarchy Enterprise: programs using the GPU are never killed: stop and explain.
+      msg_info "Close these programs (or sign out and run the command from a text console, Ctrl+Alt+F2), then try again"
+      log_error "Cannot bind: GPU actively in use (${gpu_memory_usage}MiB memory used)"
+      exit 1
     fi
   elif [[ "$current_driver" == "vfio-pci" ]]; then
     echo ""
@@ -167,13 +149,13 @@ check_gpu_processes() {
 
     msg_warning "GPU is bound to vfio-pci and in use (likely by running VM)"
     echo "To unbind GPU:"
-    echo "   1. Stop your VM: omarchy-windows-vm stop"
+    echo "   1. Shut the Windows VM down: sudo systemctl stop omarchy-enterprise-windows-start.service"
     if [[ -n "$first_pid" ]]; then
       echo "   2. Or kill QEMU: sudo kill -9 $first_pid"
     else
-      echo "   2. Or kill QEMU: sudo pkill -9 qemu-system-x86_64"
+      echo "   2. Or shut Windows down from its Start menu"
     fi
-    echo "   3. Then retry: omarchy-gpu-passthrough mode host"
+    echo "   3. Then retry: omarchy-enterprise gpu mode host"
     echo ""
     log_error "Cannot unbind: GPU in use by VFIO process (VM likely running)"
     exit 1
@@ -189,44 +171,10 @@ check_gpu_processes() {
     echo "$GPU_PROCESSES"
     echo ""
 
-    # Offer to kill processes interactively
-    if command -v gum &>/dev/null; then
-      if gum confirm "Kill all GPU processes and continue?"; then
-        # Extract process names and kill
-        PROCESS_NAMES=$(echo "$GPU_PROCESSES" | awk '{print $NF}' | grep -v "^$" | sort -u)
-
-        for proc in $PROCESS_NAMES; do
-          echo "Killing $proc..."
-          sudo -n pkill -9 "$proc" 2>/dev/null || true
-        done
-
-        sleep 2
-
-        # Re-check GPU usage (passthrough GPU only)
-        if [[ -n "$drm_card" ]]; then
-          GPU_PROCESSES_AFTER=$(sudo -n /usr/bin/fuser -v "/dev/dri/$drm_card" "/dev/dri/renderD${render_num}" 2>&1 | grep -v "USER\|kernel" || true)
-        else
-          GPU_PROCESSES_AFTER=$(sudo -n /usr/bin/fuser -v /dev/dri/* 2>&1 | grep -v "USER\|kernel" || true)
-        fi
-        if [[ -z "$GPU_PROCESSES_AFTER" ]]; then
-          log_success "GPU processes terminated, continuing..."
-        else
-          echo ""
-          msg_error "GPU still in use by processes"
-          echo "$GPU_PROCESSES_AFTER"
-          log_error "Cannot bind: GPU still in use after kill attempt"
-          exit 1
-        fi
-      else
-        msg_info "Close GPU apps manually: sudo pkill -9 -f '<name>'"
-        log_error "Cannot bind: GPU in use by processes"
-        exit 1
-      fi
-    else
-      msg_info "Close GPU apps or kill processes: sudo pkill -9 -f '<name>'"
-      log_error "Cannot bind: GPU in use by processes"
-      exit 1
-    fi
+    # Omarchy Enterprise: programs using the GPU are never killed: stop and explain.
+    msg_info "Close these programs (or sign out and run the command from a text console, Ctrl+Alt+F2), then try again"
+    log_error "Cannot bind: GPU in use by processes"
+    exit 1
   fi
 
   return 0
@@ -244,7 +192,8 @@ check_display_safety() {
   msg_info "Checking display safety..."
   log_info "Checking if display is using dedicated GPU..."
 
-  if [[ -n "${WAYLAND_DISPLAY:-}" ]] || [[ -n "${XDG_SESSION_TYPE:-}" ]]; then
+  # Omarchy Enterprise: always checked, also when run as root through sudo (no WAYLAND_DISPLAY there).
+  if true; then
     local connected_displays=$(count_connected_monitors_for_pci "$GPU_PCI_ADDR")
 
     if [[ "$connected_displays" -gt 0 ]]; then
@@ -256,7 +205,7 @@ check_display_safety() {
       msg_warning "Solution:"
       echo "   1. Move monitor cable to iGPU port (motherboard HDMI/DP)"
       echo "   2. Set BIOS: Primary Display = IGD"
-      echo "   3. Reboot and run: omarchy-gpu-passthrough setup"
+      echo "   3. Reboot and run: omarchy-enterprise gpu setup"
       echo ""
       log_error "Bind aborted: Monitor connected to dedicated GPU (would cause blackscreen)"
       exit 1
@@ -373,7 +322,7 @@ cmd_bind() {
   if ! load_gpu_config; then
     msg_section "GPU Mode: VM"
     msg_error "GPU passthrough not configured"
-    msg_info "Run: omarchy-gpu-passthrough setup"
+    msg_info "Run: omarchy-enterprise gpu setup"
     log_error "Bind failed: GPU passthrough not configured"
     exit 1
   fi
@@ -517,7 +466,7 @@ cmd_bind() {
   done
 
   if [[ "$bind_issues" -eq 1 ]]; then
-    msg_info "Fix: Re-run 'omarchy-gpu-passthrough setup' then reboot"
+    msg_info "Fix: Re-run 'omarchy-enterprise gpu setup' then reboot"
   fi
 
   show_spinner 1 "Verifying GPU binding..."
@@ -562,7 +511,7 @@ cmd_set_none() {
   if ! load_gpu_config; then
     msg_section "GPU Mode: None"
     msg_error "GPU passthrough not configured"
-    msg_info "Run: omarchy-gpu-passthrough setup"
+    msg_info "Run: omarchy-enterprise gpu setup"
     log_error "Set none failed: GPU passthrough not configured"
     exit 1
   fi
@@ -649,7 +598,7 @@ cmd_unbind() {
   if ! load_gpu_config; then
     msg_section "GPU Mode: Host"
     msg_error "GPU passthrough not configured"
-    msg_info "Run: omarchy-gpu-passthrough setup"
+    msg_info "Run: omarchy-enterprise gpu setup"
     log_error "Unbind failed: GPU passthrough not configured"
     exit 1
   fi
@@ -734,7 +683,7 @@ cmd_unbind() {
       # Fallback without gum
       if [[ "$has_persistent" == "true" ]]; then
         echo "To use GPU on host:"
-        echo "  1. Disable persistent mode: omarchy-gpu-passthrough persistent off"
+        echo "  1. Disable persistent mode: omarchy-enterprise gpu persistent off"
         echo "  2. Reboot: sudo reboot"
       else
         echo "To use GPU on host: sudo reboot"
@@ -800,7 +749,7 @@ cmd_unbind() {
     8086) inferred_driver="i915" ;;
     *)
       msg_error "Cannot determine native driver for vendor: $GPU_VENDOR_ID"
-      msg_info "Re-run setup: omarchy-gpu-passthrough setup"
+      msg_info "Re-run setup: omarchy-enterprise gpu setup"
       log_error "Invalid GPU_DRIVER_ORIGINAL and cannot infer from vendor ID"
       exit 1
       ;;
@@ -980,7 +929,7 @@ cmd_persistent() {
   if ! load_gpu_config; then
     msg_section "GPU Persistent Mode"
     msg_error "GPU passthrough not configured"
-    msg_info "Run: omarchy-gpu-passthrough setup"
+    msg_info "Run: omarchy-enterprise gpu setup"
     exit 1
   fi
 
@@ -1035,11 +984,11 @@ cmd_persistent() {
       echo "GPU will boot with native driver ($GPU_DRIVER_ORIGINAL)"
     fi
     echo ""
-    echo "Usage: omarchy-gpu-passthrough persistent [on|off]"
+    echo "Usage: omarchy-enterprise gpu persistent [on|off]"
     ;;
   *)
     msg_error "Invalid action: $action"
-    echo "Usage: omarchy-gpu-passthrough persistent [on|off]"
+    echo "Usage: omarchy-enterprise gpu persistent [on|off]"
     exit 1
     ;;
   esac
@@ -1067,7 +1016,7 @@ cmd_mode_set() {
     echo ""
     msg_error "Invalid mode: $target"
     echo "Valid modes: none, vm, host"
-    echo "Usage: omarchy-gpu-passthrough mode [none|vm|host]"
+    echo "Usage: omarchy-enterprise gpu mode [none|vm|host]"
     echo ""
     exit 1
     ;;
@@ -1083,7 +1032,7 @@ cmd_mode_get() {
   if ! load_gpu_config; then
     echo ""
     msg_error "GPU passthrough not configured"
-    msg_info "Run: omarchy-gpu-passthrough setup"
+    msg_info "Run: omarchy-enterprise gpu setup"
     exit 1
   fi
 
@@ -1163,8 +1112,8 @@ show_bind_help() {
   cat <<EOF
 GPU Passthrough Binding Operations
 
-Usage: omarchy-gpu-passthrough mode [none|vm|host]
-       omarchy-gpu-passthrough persistent [on|off]
+Usage: omarchy-enterprise gpu mode [none|vm|host]
+       omarchy-enterprise gpu persistent [on|off]
 
 MODE COMMANDS:
   mode              Show current GPU mode
@@ -1181,10 +1130,10 @@ OPTIONS:
   -h, --help        Show this help
 
 EXAMPLES:
-  omarchy-gpu-passthrough mode         # Show current mode
-  omarchy-gpu-passthrough mode vm      # Switch to VM mode
-  omarchy-gpu-passthrough persistent   # Show persistent status
-  omarchy-gpu-passthrough persistent off  # Disable, then reboot for host
+  omarchy-enterprise gpu mode         # Show current mode
+  omarchy-enterprise gpu mode vm      # Switch to VM mode
+  omarchy-enterprise gpu persistent   # Show persistent status
+  omarchy-enterprise gpu persistent off  # Disable, then reboot for host
 
 AMD RESET BUG:
   Some AMD GPUs (Vega, Navi, Polaris) cannot rebind to native driver
@@ -1216,7 +1165,7 @@ persistent)
 *)
   if [[ -z "${1:-}" ]]; then
     echo ""
-    echo "Missing command. Usage: omarchy-gpu-passthrough mode [none|vm|host]"
+    echo "Missing command. Usage: omarchy-enterprise gpu mode [none|vm|host]"
     echo ""
   else
     echo ""

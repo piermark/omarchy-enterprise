@@ -1,5 +1,12 @@
 #!/bin/bash
 #
+# SPDX-License-Identifier: MIT
+# Copyright (c) Sławomir Andreasik (GitHub slawomir-andreasik) and the Omarchy contributors
+# (Copyright (c) David Heinemeier Hansson). From omacom/omarchy pull request #3454, commit 30257e2:
+# https://github.com/omacom/omarchy/pull/3454
+# Adapted for Omarchy Enterprise: run through `omarchy-enterprise gpu`; see CHANGES.md next to this file.
+#
+#
 # omarchy-gpu-passthrough-info - Information and diagnostics
 #
 
@@ -32,7 +39,7 @@ verify_hardware_requirements() {
     else
       iommu_status=", IOMMU not detected"
       [[ "$quiet" != "true" ]] && msg_error "  IOMMU not detected"
-      [[ "$quiet" != "true" ]] && echo "    Fix: omarchy-gpu-passthrough setup (adds kernel params + BIOS guidance)"
+      [[ "$quiet" != "true" ]] && echo "    Fix: omarchy-enterprise gpu setup (adds kernel params + BIOS guidance)"
       ((errors++))
     fi
     [[ "$quiet" != "true" ]] && msg_success "  $GPU_COUNT GPUs detected$iommu_status"
@@ -247,7 +254,7 @@ verify_usb_controller_setup() {
   if [[ "$found_usb_issue" == "true" ]]; then
     [[ "$quiet" != "true" ]] && echo ""
     [[ "$quiet" != "true" ]] && msg_info "USB controller is bound to wrong driver. Possible fixes:"
-    [[ "$quiet" != "true" ]] && echo "    1. Re-run: omarchy-gpu-passthrough setup"
+    [[ "$quiet" != "true" ]] && echo "    1. Re-run: omarchy-enterprise gpu setup"
     [[ "$quiet" != "true" ]] && echo "    2. Reboot after setup"
     if [[ "$has_usb_ids" != "true" ]]; then
       [[ "$quiet" != "true" ]] && echo "    Note: vfio.conf missing ids= line"
@@ -370,9 +377,9 @@ verify_setup() {
       msg_info "Status: Not configured"
       echo ""
       echo "Next steps:"
-      echo "   1. Run: omarchy-gpu-passthrough setup"
+      echo "   1. Run: omarchy-enterprise gpu setup"
       echo "   2. Reboot system"
-      echo "   3. Run: omarchy-gpu-passthrough info verify"
+      echo "   3. Run: omarchy-enterprise gpu info verify"
     elif [[ "$total_errors" -eq 0 ]] && [[ "$vfio_gpus" -gt 0 ]]; then
       msg_success "Status: Ready for GPU passthrough!"
       echo ""
@@ -397,8 +404,8 @@ verify_setup() {
         msg_success "Kernel parameters active"
         echo ""
         echo "To use GPU:"
-        echo "  • For VM: omarchy-gpu-passthrough mode vm"
-        echo "  • For host (CUDA/compute): omarchy-gpu-passthrough mode host"
+        echo "  • For VM: omarchy-enterprise gpu mode vm"
+        echo "  • For host (CUDA/compute): omarchy-enterprise gpu mode host"
         ;;
       host)
         msg_success "Status: GPU bound to native driver"
@@ -422,26 +429,26 @@ verify_setup() {
             fi
           else
             msg_warning "nvidia_drm not loaded (external displays won't work)"
-            echo "  Fix: re-run 'omarchy-gpu-passthrough setup' then reboot"
+            echo "  Fix: re-run 'omarchy-enterprise gpu setup' then reboot"
           fi
         fi
         echo ""
         echo "To use GPU in VM:"
-        echo "  • Run: omarchy-gpu-passthrough mode vm"
+        echo "  • Run: omarchy-enterprise gpu mode vm"
         ;;
       *)
         # Unknown state (shouldn't happen, but keep old message as fallback)
         msg_warning "Status: Configured (GPU mode: $gpu_mode)"
         echo ""
         echo "Configuration exists. GPU not bound to vfio-pci."
-        echo "   Hint: Use 'omarchy-gpu-passthrough mode vm' to bind for VM"
-        echo "   Hint: Use 'omarchy-gpu-passthrough mode host' for host use"
+        echo "   Hint: Use 'omarchy-enterprise gpu mode vm' to bind for VM"
+        echo "   Hint: Use 'omarchy-enterprise gpu mode host' for host use"
         ;;
       esac
     else
       msg_error "Status: $total_errors issue(s) found"
       echo ""
-      msg_info "Fix issues above and run: omarchy-gpu-passthrough info verify"
+      msg_info "Fix issues above and run: omarchy-enterprise gpu info verify"
     fi
   fi
 
@@ -1110,7 +1117,7 @@ cmd_diagnose() {
       echo '```'
       echo ""
     else
-      echo "GPU passthrough not configured (run: omarchy-gpu-passthrough setup)"
+      echo "GPU passthrough not configured (run: omarchy-enterprise gpu setup)"
       echo ""
     fi
 
@@ -1401,7 +1408,7 @@ cmd_diagnose() {
       # Check if GPU has AMD reset bug
       if gpu_has_reset_bug "$GPU_DEVICE_ID" 2>/dev/null; then
         echo "AMD Reset Bug: ⚠️  This GPU (${GPU_DEVICE_ID}) has known reset issues"
-        echo "  Consider: omarchy-gpu-passthrough mode persistent enable"
+        echo "  Consider: omarchy-enterprise gpu mode persistent enable"
       fi
     else
       echo "GPU Health: N/A (not configured)"
@@ -1802,7 +1809,7 @@ cmd_detect() {
     msg_warning "IOMMU: Not detected"
     echo "  Possible causes:"
     echo "    1. IOMMU not enabled in BIOS (AMD-Vi or Intel VT-d)"
-    echo "    2. Kernel parameters not set → run: omarchy-gpu-passthrough setup"
+    echo "    2. Kernel parameters not set → run: omarchy-enterprise gpu setup"
     echo "    3. Reboot needed after setup"
   fi
 
@@ -1824,9 +1831,9 @@ cmd_status() {
     msg_warning "GPU passthrough not configured"
     echo ""
     echo "Next steps:"
-    echo "   1. omarchy-gpu-passthrough setup"
+    echo "   1. omarchy-enterprise gpu setup"
     echo "   2. Reboot"
-    echo "   3. omarchy-gpu-passthrough info verify"
+    echo "   3. omarchy-enterprise gpu info verify"
     echo ""
     return
   fi
@@ -2511,12 +2518,12 @@ cmd_hardware_report() {
     if [[ "$current_mode" == "vm" ]]; then
       echo "  VM Ready: Yes"
     else
-      echo "  VM Ready: No (run 'omarchy-gpu-passthrough mode vm')"
+      echo "  VM Ready: No (run 'omarchy-enterprise gpu mode vm')"
     fi
   else
     echo "  Current Mode: not configured"
     echo ""
-    echo "  Run: omarchy-gpu-passthrough setup"
+    echo "  Run: omarchy-enterprise gpu setup"
     issues+=("GPU passthrough not configured")
   fi
 
