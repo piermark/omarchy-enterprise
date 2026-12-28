@@ -80,7 +80,8 @@ class BootstrapTests(unittest.TestCase):
     def test_consent_and_existing_candidate_handoff(self):
         args = ["--package", "/fixture", "--keyring", "/keyring", "--fingerprint", "B" * 40]
         with patch.multiple(bootstrap, preflight=Mock(return_value=(None, [])), verify=Mock(),
-                            rdp_installed=Mock(return_value=False)), \
+                            rdp_installed=Mock(return_value=False),
+                            pending_system_update=Mock(return_value=([], []))), \
              patch("oe.bootstrap.Path.resolve", lambda path, **_: path), \
              patch("sys.stdout", new_callable=io.StringIO) as out, patch("sys.stderr"), \
              patch("sys.stdin.isatty", return_value=True), patch("builtins.input", return_value="NO") as consent:

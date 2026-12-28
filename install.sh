@@ -5,8 +5,11 @@ set -euo pipefail
 usage() {
     cat <<'TEXT'
 Usage:
-  ./install.sh --bootstrap --package ARCHIVE [--rdp-package ARCHIVE] --keyring KEYRING --fingerprint FINGERPRINT
+  ./install.sh --bootstrap --package ARCHIVE [--rdp-package ARCHIVE] --keyring KEYRING --fingerprint FINGERPRINT [--force]
   ./install.sh --bootstrap --launch
+
+Before installing, the bootstrap stops if an `omarchy update` is pending or the PC was not restarted after a
+kernel update ("Run omarchy update and restart, then run the installation again"). --force installs anyway.
 
 --rdp-package turns on "Incoming Remote Desktop (RDP)" (omarchy-enterprise-rdp). Without it
 this computer accepts no Remote Desktop connections; the Windows VM and its apps still work.

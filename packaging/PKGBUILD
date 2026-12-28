@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 pkgname=omarchy-enterprise
-pkgver=1.2.4
-pkgrel=1
+pkgver=1.3.0
+pkgrel=15
 pkgdesc='Workstation policy and administration tools for Omarchy Linux'
 arch=('any')
 url='https://github.com/piermark/omarchy-enterprise'
@@ -16,6 +16,7 @@ optdepends=('python-gobject: native Control Center and installer bindings'
             'bind: Active Directory DNS diagnostics'
             'freerdp: Windows remote desktop and the Windows VM launcher'
             'openbsd-netcat: Windows VM launcher (VM readiness check)'
+            'xorg-xrandr: Windows apps on two or more monitors'
             'libnotify: Windows VM launcher notifications'
             'glib2: SMB resource launcher'
             'gvfs-smb: SMB file manager integration'
@@ -39,7 +40,7 @@ optdepends=('python-gobject: native Control Center and installer bindings'
             'audit: audit status and queries'
             'snapper: snapshots and update recovery'
             'sudo: explicitly authorized administrative console actions'
-            'gum: reference terminal console'
+            'gum: reference terminal console and the experimental GPU passthrough wizard'
             'ncurses: terminal console screen handling'
             'p11-kit: system certificate trust extraction'
             'net-snmp: printer monitoring'
@@ -56,7 +57,8 @@ optdepends=('python-gobject: native Control Center and installer bindings'
             'polkit: enterprise authorization checks'
             'sddm: graphical display manager checks'
             'dmidecode: hardware inventory'
-            'pciutils: PCI hardware inventory'
+            'pciutils: PCI hardware inventory and experimental GPU passthrough'
+            'psmisc: experimental GPU passthrough (programs that use the GPU)'
             'usbutils: USB hardware inventory'
             'procps-ng: memory and process inventory'
             'util-linux: storage and login diagnostics'
@@ -136,6 +138,14 @@ package() {
     # CUPS backend for printers of Windows print servers (Kerberos of whoever prints); 0700: CUPS runs it as root
     install -Dm700 cups/oe-smb "$pkgdir/usr/lib/cups/backend/oe-smb"
     install -Dm644 docs/windows-vm.md "$pkgdir/usr/share/doc/$pkgname/windows-vm.md"
+    # EXPERIMENTAL GPU passthrough (omacom/omarchy#3454, Sławomir Andreasik, MIT): not in PATH, only through
+    # `omarchy-enterprise gpu`, which does nothing until `gpu setup --experimental`
+    for script in omarchy-gpu-passthrough omarchy-gpu-passthrough-bind omarchy-gpu-passthrough-info \
+                  omarchy-gpu-passthrough-setup omarchy-gpu-passthrough-utils \
+                  omarchy-looking-glass-install omarchy-looking-glass-launch; do
+        install -Dm755 "gpu-passthrough/$script" "$pkgdir/usr/lib/omarchy-enterprise/gpu-passthrough/$script"
+    done
+    install -Dm644 -t "$pkgdir/usr/share/doc/$pkgname/gpu-passthrough" gpu-passthrough/UPSTREAM.md gpu-passthrough/CHANGES.md
     install -Dm644 -t "$pkgdir/usr/lib/systemd/system" \
         group-policy/omarchy-enterprise-gpupdate.service group-policy/omarchy-enterprise-gpupdate.timer
     install -Dm644 group-policy/OmarchyEnterprise.admx "$pkgdir/usr/share/$pkgname/group-policy/OmarchyEnterprise.admx"
@@ -144,7 +154,7 @@ package() {
             "$pkgdir/usr/share/$pkgname/group-policy/$language/OmarchyEnterprise.adml"
     done
     for guide in domain-administration.md sign-in-and-ssh.md proxy.md configure-this-pc.md firewall.md group-policy.md laps.md \
-                 migration-from-windows.md vmware.md; do
+                 migration-from-windows.md vmware.md gpu-passthrough.md; do
         install -Dm644 "docs/$guide" "$pkgdir/usr/share/doc/$pkgname/$guide"
         install -Dm644 "docs/it/$guide" "$pkgdir/usr/share/doc/$pkgname/it/$guide"
     done

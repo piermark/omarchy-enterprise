@@ -5,8 +5,9 @@
 #  - asks each user once for the Windows account and password; the password stays in the user's keyring
 #    (libsecret) and is never passed on a command line
 #  - reports problems with desktop notifications
-#  - resumes a suspended VM (docker pause by omarchy-enterprise-windows-idle after SUSPEND_AFTER_MINUTES without
-#    connections) in under a second; --prestart (autostart at login) starts it in the background
+#  - resumes a suspended VM (docker pause by `omarchy-enterprise vm idle check` after SUSPEND_AFTER_MINUTES without
+#    connections) in under a second, and starts a VM shut down for inactivity (AUTO_SHUTDOWN), with a notice; the
+#    program opens once Windows answers RDP; --prestart (autostart at login) starts it in the background
 # Configuration: /etc/omarchy-enterprise/windows-vm.conf (see windows-vm.conf.example).
 # Usage: omarchy-enterprise-windows [--stop | --pause | --resume | --status | --forget-password
 #                                    | --prestart | --scan | --app 'C:\path\app.exe' [NAME] [ID] [FILE]]
@@ -24,22 +25,36 @@ set -uo pipefail
 
 SYS_CONF=/etc/omarchy-enterprise/windows-vm.conf
 CONTAINER=windows HOST=127.0.0.1 PORT=3389 WAIT=240 TITLE="Windows" CERT_FINGERPRINT="" KRB5_CONFIG_FILE=""
-DOMAIN_LOGIN=yes DOMAIN_NETBIOS="" PRESTART=apps SUSPEND_AFTER_MINUTES=15
+DOMAIN_LOGIN=yes DOMAIN_NETBIOS="" PRESTART=apps SUSPEND_AFTER_MINUTES=15 APP_GRAPHICS=classic APP_TITLE_BARS=omarchy GPU_PASSTHROUGH=off
 if [[ -r $SYS_CONF ]]; then
   while IFS='=' read -r key value; do
     value=${value%\"}; value=${value#\"}
     case $key in
-      CONTAINER|HOST|PORT|WAIT|TITLE|CERT_FINGERPRINT|KRB5_CONFIG_FILE|DOMAIN_LOGIN|DOMAIN_NETBIOS|PRESTART|SUSPEND_AFTER_MINUTES) printf -v "$key" '%s' "$value" ;;
+      CONTAINER|HOST|PORT|WAIT|TITLE|CERT_FINGERPRINT|KRB5_CONFIG_FILE|DOMAIN_LOGIN|DOMAIN_NETBIOS|PRESTART|SUSPEND_AFTER_MINUTES|APP_GRAPHICS|APP_TITLE_BARS|GPU_PASSTHROUGH) printf -v "$key" '%s' "$value" ;;
     esac
   done < <(grep -E '^[A-Z0-9_]+=' "$SYS_CONF")
 fi
 USER_CONF="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy-enterprise-windows.conf"   # WIN_USER=<Windows account>
 WIN_USER=""
 [[ -r $USER_CONF ]] && WIN_USER=$(sed -n 's/^WIN_USER=//p' "$USER_CONF" | head -1)
+# How the app windows are drawn: classic (default) = from the Windows desktop at each window's real position;
+# gfx = one picture per window (FreeRDP's graphics pipeline): with it the picture stayed where the window was when
+# Omarchy moved, resized or tiled/floated it (1.3.0: Edge, then Notepad). The user's file may choose too.
+if [[ -r $USER_CONF ]] && grep -qE '^APP_GRAPHICS=(gfx|classic)$' "$USER_CONF"; then APP_GRAPHICS=$(sed -nE 's/^APP_GRAPHICS=(gfx|classic)$/\1/p' "$USER_CONF" | tail -1); fi
+[[ $APP_GRAPHICS == gfx ]] || APP_GRAPHICS=classic
+# Title bars of the app windows: omarchy (default) = Windows' own title bar is taken off where Windows draws one, so
+# the windows look like the other Omarchy windows; windows = kept. The user's file may choose too.
+if [[ -r $USER_CONF ]] && grep -qE '^APP_TITLE_BARS=(omarchy|windows)$' "$USER_CONF"; then APP_TITLE_BARS=$(sed -nE 's/^APP_TITLE_BARS=(omarchy|windows)$/\1/p' "$USER_CONF" | tail -1); fi
+[[ $APP_TITLE_BARS == windows ]] || APP_TITLE_BARS=omarchy
 SECRET=(service omarchy-enterprise-windows container "$CONTAINER" account)
 
 note() { notify-send -a "$TITLE" -i windows "$TITLE" "$1" 2>/dev/null || echo "$TITLE: $1" >&2; }
 port_open() { nc -z -w 1 "$HOST" "$PORT" 2>/dev/null; }
+# Notices of the VM on demand, in the user's language (omarchy-enterprise vm notice); the English text if that fails.
+notice() { omarchy-enterprise vm notice "$1" >/dev/null 2>&1 || note "$2"; }
+# Windows answers RDP (an X.224 handshake, not only an open port: Docker opens the port long before Windows is ready).
+# $1 = seconds to wait (0 = ask once).
+rdp_ready() { omarchy-enterprise vm wait-rdp --timeout "${1:-0}" >/dev/null 2>&1; }
 UNIT=omarchy-enterprise-windows-start.service
 # The start unit stays active while the container runs (docker start -a), so the VM is "on" only when the unit
 # is active: an open port alone may belong to another service (for example oe-rdp listening on every address).
@@ -48,7 +63,9 @@ vm_running() { systemctl is-active --quiet "$UNIT"; }
 # password; elsewhere (a Remote Desktop session) polkit asks for an administrator password, and
 # `omarchy-enterprise authorize` shows that request in a window of this session instead of on the physical screen.
 manage() {
-  if [[ -n ${WAYLAND_DISPLAY:-}${DISPLAY:-} ]] && command -v omarchy-enterprise >/dev/null; then
+  # From a terminal systemctl asks for the password there itself (its own polkit agent): a second agent for the same
+  # program was refused ("An authentication agent already exists for the given subject").
+  if [[ ! -t 0 && -n ${WAYLAND_DISPLAY:-}${DISPLAY:-} ]] && command -v omarchy-enterprise >/dev/null; then
     omarchy-enterprise authorize -- systemctl "$@"
   else
     systemctl "$@"
@@ -59,8 +76,9 @@ PAUSE_UNIT=omarchy-enterprise-windows-pause.service
 vm_paused() { systemctl is-active --quiet "$PAUSE_UNIT"; }
 resume_vm() {
   vm_paused || return 0
+  notice resuming "Resuming Windows…"
   manage stop "$PAUSE_UNIT" || { note "Could not resume the Windows VM"; return 1; }
-  for ((i = 0; i < 40; i++)); do port_open && return 0; sleep 0.25; done
+  rdp_ready 30 && return 0
   note "The Windows VM resumed, but $HOST:$PORT is not answering yet"
   return 1
 }
@@ -74,6 +92,35 @@ desktop_open() {
 }
 # RemoteApp needs xfreerdp3 on XWayland; without it the Windows desktop opens with sdl-freerdp3 (native Wayland).
 use_x11_client() { command -v xfreerdp3 >/dev/null && [[ -n ${DISPLAY:-} ]]; }
+# The X11 monitors of XWayland, as FreeRDP sees them: "index name x y width height" (pixels). XWayland lays the
+# monitors out in Hyprland's monitor order, not at Hyprland's positions (two monitors: the one on the right in
+# Omarchy can be at X 0), and FreeRDP puts RemoteApp windows at X coordinates = Windows coordinates.
+x_monitors() {
+  command -v xrandr >/dev/null && [[ -n ${DISPLAY:-} ]] || return 1
+  xrandr --listmonitors 2>/dev/null | sed -nE 's#^ *([0-9]+): [+*]*([^ ]+) ([0-9]+)/[0-9]+x([0-9]+)/[0-9]+\+(-?[0-9]+)\+(-?[0-9]+) .*#\1 \2 \5 \6 \3 \4#p' | grep .
+}
+# Omarchy's theme for the Windows apps (light or dark, title bar and accent colours), resolved by Omarchy's own
+# omarchy-theme-color like for GNOME and the terminals: the starter in the VM applies it to the Windows account.
+write_theme() {
+  local f=${HOME}/.local/state/omarchy/current/theme/colors.toml mode accent bg fg
+  rm -f "$QUEUE/theme.txt"
+  command -v omarchy-theme-color >/dev/null && [[ -f $f ]] || return 0
+  mode=$(omarchy-theme-color --file "$f" mode 2>/dev/null); accent=$(omarchy-theme-color --file "$f" accent 2>/dev/null)
+  bg=$(omarchy-theme-color --file "$f" background 2>/dev/null); fg=$(omarchy-theme-color --file "$f" foreground 2>/dev/null)
+  [[ $mode =~ ^(light|dark)$ && $accent =~ ^#[0-9a-fA-F]{6}$ && $bg =~ ^#[0-9a-fA-F]{6}$ && $fg =~ ^#[0-9a-fA-F]{6}$ ]] || return 0
+  ( umask 077; printf 'mode=%s\naccent=%s\nbackground=%s\nforeground=%s\n' "$mode" "${accent#\#}" "${bg#\#}" "${fg#\#}" > "$QUEUE/theme.txt" )
+}
+# FreeRDP arguments for the monitors given as x_monitors lines: none for one monitor; for more, all of them with
+# the one at X 0,0 first (it becomes Windows' primary at 0,0). None if no monitor is at 0,0.
+multimon_args() {
+  (($# > 1)) || return 0
+  local first ids l i
+  first=$(printf '%s\n' "$@" | awk '$3 == 0 && $4 == 0 { print $1; exit }')
+  [[ $first =~ ^[0-9]+$ ]] || return 0
+  ids=$first
+  for l in "$@"; do read -r i _ <<<"$l"; [[ $i != "$first" ]] && ids+=",$i"; done
+  printf '%s\n' /multimon "/monitors:$ids"
+}
 
 case "${1:-}" in
   --stop)
@@ -215,32 +262,125 @@ agent_gone() {
 # floating; Super+T floats a tiled app again. 2 minutes max. The watcher must not keep the launcher's lock
 # (fd 9): the next app would wait until this window appeared.
 # FreeRDP does not pass to Windows the size Hyprland gives a RemoteApp window, so the app kept its Windows size and
-# looked cut. While the connection runs, write the rectangle of each app window (desktop coordinates: the
-# RemoteApp desktop starts at the top-left corner of the monitors) and its title to the private shared folder;
-# the starter in the VM moves the matching Windows window there. Only with every monitor at the same scale (sizes in
-# physical pixels with force_zero_scaling, see PIXEL).
+# looked cut. While the connection runs, write the rectangle of each app window (X11 coordinates, which FreeRDP
+# keeps as Windows coordinates; sizes in physical pixels with force_zero_scaling, each monitor at its own scale)
+# and its title to the private shared folder; the starter in the VM moves the matching Windows window there.
 sync_geometry() {
   (
     exec 9>&-
-    prev=
+    declare -A sized=() still=()
+    prev= prev_mon= xmon='{}' theme_seen=$(stat -c %Y "$HOME/.local/state/omarchy/current/theme/colors.toml" 2>/dev/null)
     while sleep 0.5; do
+      # Theme changed in Omarchy: the starter applies the new one to the open apps
+      t=$(stat -c %Y "$HOME/.local/state/omarchy/current/theme/colors.toml" 2>/dev/null)
+      [[ $t != "$theme_seen" ]] && { theme_seen=$t; write_theme; }
       mon=$(hyprctl monitors -j 2>/dev/null) || continue
-      jq -e '[.[].scale] | unique | length == 1' >/dev/null 2>&1 <<<"$mon" || continue
+      # Each window's position on its monitor, moved to where XWayland (and so FreeRDP and Windows) has that monitor.
+      # Without xrandr: the old way (the desktop starts at the top-left corner of the monitors).
+      if [[ $mon != "$prev_mon" ]]; then
+        xmon=$(x_monitors | jq -Rn '[inputs | split(" ") | {key: .[1], value: {x: (.[2] | tonumber), y: (.[3] | tonumber)}}] | from_entries' 2>/dev/null) || xmon='{}'
+        prev_mon=$mon
+      fi
       ox=$(jq '(map(select((.name | startswith("hypr-rdp")) | not)) as $o | if ($o | length) > 0 then $o else . end) | map(.x) | min // 0' <<<"$mon")
       oy=$(jq '(map(select((.name | startswith("hypr-rdp")) | not)) as $o | if ($o | length) > 0 then $o else . end) | map(.y) | min // 0' <<<"$mon")
+      # per monitor id: Hyprland position, X position and pixels per Hyprland unit (its own scale with Omarchy's
+      # force_zero_scaling: monitors of different resolutions and scales side by side)
+      mmap=$(jq -c --argjson x "$xmon" --argjson ox "$ox" --argjson oy "$oy" --argjson zs "${ZERO_SCALING:-1}" \
+        'map((if $zs == 1 then (.scale // 1) else 1 end) as $p | {key: (.id | tostring), value: {hx: .x, hy: .y, p: $p,
+           xx: ($x[.name].x // (((.x - $ox) * $p) | floor)), xy: ($x[.name].y // (((.y - $oy) * $p) | floor)), xw: .width, xh: .height}}) | from_entries' <<<"$mon") || continue
       # Only windows on a workspace shown now: during a workspace switch the others are off screen, and Windows
       # moved them there too
       ws=$(jq -c '[.[] | .activeWorkspace.id, .specialWorkspace.id]' <<<"$mon")
-      cur=$(hyprctl clients -j 2>/dev/null | jq -r --argjson ox "$ox" --argjson oy "$oy" --argjson p "${PIXEL:-1}" --argjson ws "$ws" '.[]
-        | select((.class | startswith("oe-winapp")) and .mapped and (.hidden | not) and (.title != ""))
-        | select(.workspace.id as $w | any($ws[]; . == $w))
-        | "\(((.at[0] - $ox) * $p) | floor)\t\(((.at[1] - $oy) * $p) | floor)\t\((.size[0] * $p) | floor)\t\((.size[1] * $p) | floor)\t\(.title | gsub("[\t\r\n]"; " "))"') || continue
+      # Popups (menus, tooltips, Edge's hover popups: fixed.txt "popup") keep the size Windows gives them: never sent back
+      pops=$(sed -nE 's/^0*([0-9A-Fa-f]+)\t[0-9]+\t[0-9]+\tpopup\t.*/\1/p' "$QUEUE/fixed.txt" 2>/dev/null | tr 'a-f' 'A-F' | jq -Rn '[inputs]')
+      [[ -n $pops ]] || pops='[]'
+      cur=$(hyprctl clients -j 2>/dev/null | jq -r --argjson m "$mmap" --argjson ws "$ws" --argjson pops "$pops" '.[]
+        | select(((.class | startswith("oe-winapp")) or (.initialClass | test("^RAIL:[0-9A-Fa-f]+$"))) and .mapped and (.hidden | not))
+        | select(.workspace.id as $w | any($ws[]; . == $w)) | select(.workspace.name != "special:oe-winapp-hidden")
+        | select((.initialClass | test("^RAIL:")) as $r | ($r and ((.initialClass[5:] | ascii_upcase | sub("^0+"; "")) as $i | any($pops[]; . == $i))) | not)
+        | select(((.class | test("^RAIL:")) and ((.title // "") == "")) | not)
+        | $m[.monitor | tostring] as $o | select($o != null)
+        | "\(($o.xx + (.at[0] - $o.hx) * $o.p) | floor)\t\(($o.xy + (.at[1] - $o.hy) * $o.p) | floor)\t\((.size[0] * $o.p) | floor)\t\((.size[1] * $o.p) | floor)\t\((.initialClass | capture("^RAIL:(?<h>[0-9A-Fa-f]+)$") | .h) // "")\t\(.title | gsub("[\t\r\n]"; " "))"') || continue
       # Helper windows of the RemoteApp session (rdpinit, ShellAppRuntime) are 0x0 in Windows but became an empty
       # tile in Omarchy: they go to a hidden special workspace (they must stay open for the session)
       for a in $(hyprctl clients -j 2>/dev/null | jq -r '.[] | select((.class | test("^oe-winapp-(rdpinit|shellappruntime)$"))
           and (.workspace.name != "special:oe-winapp-hidden")) | .address'); do
         [[ $a =~ ^0x[0-9a-f]+$ ]] && hyprctl eval "hl.dispatch(hl.dsp.window.move({ workspace = \"special:oe-winapp-hidden\", follow = false, window = \"address:$a\" }))" >/dev/null 2>&1
       done
+      # A floating app window that goes past the edge of its monitor (Edge opened floating, larger than the space left)
+      # was cut: the part outside is drawn by Windows on the other monitor, or nowhere. Once it has stopped moving
+      # (never while it is dragged) it is made to fit inside the monitor, as large as it can be.
+      # (windows in fixed.txt are left out: popups, fixed-size dialogs and apps at their minimum size have their own rules)
+      keep=$(sed -nE 's/^0*([0-9A-Fa-f]+)\t.*/\1/p' "$QUEUE/fixed.txt" 2>/dev/null | tr 'a-f' 'A-F' | jq -Rn '[inputs]')
+      [[ -n $keep ]] || keep='[]'
+      while read -r a nw nh nx ny key; do
+        [[ $a =~ ^0x[0-9a-f]+$ && $nw =~ ^[0-9]+$ && $nh =~ ^[0-9]+$ && $nx =~ ^-?[0-9]+$ && $ny =~ ^-?[0-9]+$ ]] || continue
+        if [[ ${still[$a]:-} != "$key" ]]; then still[$a]=$key; continue; fi
+        unset 'still[$a]'
+        hyprctl eval "hl.dispatch(hl.dsp.window.resize({ x = $nw, y = $nh, relative = false, window = \"address:$a\" })) hl.dispatch(hl.dsp.window.move({ x = $nx, y = $ny, relative = false, window = \"address:$a\" }))" >/dev/null 2>&1
+      done < <(hyprctl clients -j 2>/dev/null | jq -r --argjson mon "$mon" --argjson pops "$keep" '
+        ($mon | map({key: (.id | tostring), value: .}) | from_entries) as $mm
+        | .[] | select(((.class | startswith("oe-winapp")) or (.initialClass | test("^RAIL:[0-9A-Fa-f]+$"))) and .mapped and (.hidden | not) and .floating)
+        | select((.workspace.name // "" | startswith("special:")) | not)
+        | select((.initialClass | test("^RAIL:")) as $r | ($r and ((.initialClass[5:] | ascii_upcase | sub("^0+"; "")) as $i | any($pops[]; . == $i))) | not)
+        | $mm[.monitor | tostring] as $o | select($o != null)
+        | ($o.reserved // [0, 0, 0, 0]) as $r | ($o.scale // 1) as $sc
+        | {x: ($o.x + $r[0]), y: ($o.y + $r[1]), w: ((($o.width / $sc) | floor) - $r[0] - $r[2]), h: ((($o.height / $sc) | floor) - $r[1] - $r[3])} as $A
+        | select($A.w > 100 and $A.h > 100)
+        | select(.at[0] < $A.x or .at[1] < $A.y or .at[0] + .size[0] > $A.x + $A.w or .at[1] + .size[1] > $A.y + $A.h)
+        | ([.size[0], $A.w] | min) as $nw | ([.size[1], $A.h] | min) as $nh
+        | ([[.at[0], $A.x] | max, $A.x + $A.w - $nw] | min) as $nx | ([[.at[1], $A.y] | max, $A.y + $A.h - $nh] | min) as $ny
+        | "\(.address) \($nw) \($nh) \($nx) \($ny) \(.at[0]),\(.at[1]),\(.size[0]),\(.size[1])"')
+      # fixed.txt from the starter in the VM: window id, visible width and height, and what to do:
+      #   fixed  - cannot be resized in Windows (dialogs such as PuTTY's configuration): floating at its own size,
+      #            centred, as fixed-size dialogs of Linux apps; tiled it was larger, with the app in a corner and the
+      #            rest grey. Tiled again (Super+T) it floats back.
+      #   min    - Omarchy's tile was smaller than the app's minimum size (the app was cut): floated at that size, once
+      #   hidden - helper windows of Windows (input, shell, rdpinit) or of no size: hidden workspace (they must stay open)
+      #   popup  - menus, tooltips, Edge's hover popups (with Windows' position): floating exactly where and as large as
+      #            Windows has them; Hyprland's own placement (a large cascaded floating window) made them large black boxes
+      if [[ -s $QUEUE/fixed.txt ]]; then
+        listed=" "
+        while read -r a w h fl kind hid now; do
+          [[ $a =~ ^0x[0-9a-f]+$ && $w =~ ^[0-9]+$ && $h =~ ^[0-9]+$ ]] || continue
+          listed+="$a "
+          if [[ $kind == popup ]]; then
+            # w h = Windows' size in Hyprland units, hid = "x,y" Hyprland position of Windows' rectangle
+            [[ $hid =~ ^-?[0-9]+,-?[0-9]+$ ]] || continue
+            # Compared with where the window is now, not with what was done before: Windows shows and hides the same popup
+            # (Edge's link bubble) and Hyprland places it again, large and cascaded, each time it comes back
+            [[ $now == "$hid,$w,$h" ]] && continue
+            hyprctl eval "hl.dispatch(hl.dsp.window.float({ action = \"on\", window = \"address:$a\" })) hl.dispatch(hl.dsp.window.resize({ x = $w, y = $h, relative = false, window = \"address:$a\" })) hl.dispatch(hl.dsp.window.move({ x = ${hid%,*}, y = ${hid#*,}, relative = false, window = \"address:$a\" }))" >/dev/null 2>&1
+            continue
+          fi
+          if [[ $kind == hidden ]]; then
+            [[ $hid == true ]] || hyprctl eval "hl.dispatch(hl.dsp.window.move({ workspace = \"special:oe-winapp-hidden\", follow = false, window = \"address:$a\" }))" >/dev/null 2>&1
+            continue
+          fi
+          [[ ${sized[$a]:-} == "$w $h" && ( $fl == true || $kind == min ) ]] && continue
+          sized[$a]="$w $h"
+          hyprctl eval "hl.dispatch(hl.dsp.window.float({ action = \"on\", window = \"address:$a\" })) hl.dispatch(hl.dsp.window.resize({ x = $w, y = $h, relative = false, window = \"address:$a\" })) hl.dispatch(hl.dsp.window.center({ window = \"address:$a\" }))" >/dev/null 2>&1
+        done < <(hyprctl clients -j 2>/dev/null | jq -r --rawfile f "$QUEUE/fixed.txt" --argjson m "$mmap" '
+          ($f | split("\n") | map(select(test("^[0-9A-Fa-f]+\t[0-9]+\t[0-9]+(\t(fixed|min|hidden|popup\t-?[0-9]+\t-?[0-9]+))?$")) | split("\t")
+            | {key: (.[0] | ascii_upcase | sub("^0+"; "")), value: [(.[1] | tonumber), (.[2] | tonumber), (.[3] // "fixed"),
+               ((.[4] // "0") | tonumber), ((.[5] // "0") | tonumber)]}) | from_entries) as $fx
+          | .[] | select(.mapped and (.initialClass | test("^RAIL:[0-9A-Fa-f]+$")))
+          | $fx[.initialClass[5:] | ascii_upcase | sub("^0+"; "")] as $s | select($s != null)
+          | if $s[2] == "popup" then
+              # the monitor whose X rectangle holds the top-left corner of the popup (or is nearest to it: the link bubble of Edge
+              # sits at the edge of the window, which can be outside every monitor in Windows): its Hyprland position and scale
+              ([$m[] | select(.xw != null) | {o: ., d: (((if $s[3] < .xx then .xx - $s[3] elif $s[3] >= .xx + .xw then $s[3] - .xx - .xw + 1 else 0 end) | . * .)
+                 + ((if $s[4] < .xy then .xy - $s[4] elif $s[4] >= .xy + .xh then $s[4] - .xy - .xh + 1 else 0 end) | . * .))}]
+               | min_by(.d) | .o) as $o
+              | select($o != null)
+              | "\(.address) \(($s[0] / $o.p) | floor) \(($s[1] / $o.p) | floor) \(.floating) popup \((($o.hx + ($s[3] - $o.xx) / $o.p) | floor)),\((($o.hy + ($s[4] - $o.xy) / $o.p) | floor)) \(.at[0]),\(.at[1]),\(.size[0]),\(.size[1])"
+            else
+              ($m[.monitor | tostring].p // 1) as $p
+              | "\(.address) \(($s[0] / $p) | floor) \(($s[1] / $p) | floor) \(.floating) \($s[2]) \(.workspace.name == "special:oe-winapp-hidden")"
+            end' 2>/dev/null)
+        # a window no longer listed (a later tile fitted) is floated again if it is once more too small
+        for k in "${!sized[@]}"; do [[ $listed == *" $k "* ]] || unset "sized[$k]"; done
+      fi
       [[ $cur == "$prev" ]] && continue
       printf '%s\n' "$cur" > "$QUEUE/geometry.tmp" && mv -f "$QUEUE/geometry.tmp" "$QUEUE/geometry.txt" && prev=$cur
     done
@@ -251,7 +391,7 @@ sync_geometry() {
 settle_new_window() {
   (
     exec 9>&-
-    before=" $(hyprctl clients -j 2>/dev/null | jq -r '[.[] | select(.class | startswith("oe-winapp")) | .address] | join(" ")') "
+    before=" $(hyprctl clients -j 2>/dev/null | jq -r '[.[] | select((.class | startswith("oe-winapp")) or (.initialClass | startswith("RAIL:"))) | .address] | join(" ")') "
     # Each new window is claimed by one watcher only (mkdir is atomic): two apps opened a moment apart both took
     # the first new window, and the second stayed floating. Claims of closed windows are removed.
     claims=$WINAPP_RUN/settled
@@ -262,12 +402,15 @@ settle_new_window() {
     for ((i = 0; i < 120; i++)); do
       sleep 1
       for a in $(hyprctl clients -j 2>/dev/null | jq -r --arg b "$before" \
-        '.[] | .address as $a | select((.class | startswith("oe-winapp")) and ($b | contains(" " + $a + " ") | not)) | $a'); do
+        '.[] | .address as $a | select(((.class | startswith("oe-winapp")) or (.initialClass | startswith("RAIL:"))) and ($b | contains(" " + $a + " ") | not)) | $a'); do
         [[ $a =~ ^0x[0-9a-f]+$ ]] && mkdir "$claims/$a" 2>/dev/null && { addr=$a; break 2; }
       done
     done
     [[ -n $addr ]] || exit 0
     sleep 3
+    # A window that cannot be resized in Windows stays floating at its own size (sync_geometry places it)
+    hex=$(hyprctl clients -j 2>/dev/null | jq -r --arg a "$addr" '.[] | select(.address == $a) | (.initialClass | capture("^RAIL:(?<h>[0-9A-Fa-f]+)$") | .h) // empty')
+    [[ $hex =~ ^[0-9A-Fa-f]+$ && -s $QUEUE/fixed.txt ]] && grep -qiE "^0*${hex#"${hex%%[!0]*}"}"$'\t' "$QUEUE/fixed.txt" && exit 0
     floating=$(hyprctl clients -j 2>/dev/null | jq -r --arg a "$addr" '.[] | select(.address == $a) | .floating')
     if [[ $floating == false ]]; then
       hyprctl eval "hl.dispatch(hl.dsp.window.float({ action = \"on\", window = \"address:$addr\" }))" >/dev/null 2>&1
@@ -297,9 +440,10 @@ if [[ -n $APP_PATH ]]; then
     pkill -TERM -P "$old" xfreerdp3 2>/dev/null
     for ((i = 0; i < 20; i++)); do kill -0 "$old" 2>/dev/null || break; sleep 0.25; done
   fi
-  rm -f "$QUEUE"/*.req "$QUEUE"/.req.* "$QUEUE"/agent.alive "$QUEUE"/agent.ended "$QUEUE"/agent.stale "$QUEUE"/geometry.txt "$QUEUE"/geometry.tmp "$QUEUE"/apps.tmp
+  rm -f "$QUEUE"/*.req "$QUEUE"/.req.* "$QUEUE"/agent.alive "$QUEUE"/agent.ended "$QUEUE"/agent.stale "$QUEUE"/geometry.txt "$QUEUE"/geometry.tmp "$QUEUE"/fixed.txt "$QUEUE"/apps.tmp
   [[ -e $QUEUE/agent.log ]] && mv -f "$QUEUE/agent.log" "$QUEUE/agent.log.1"
   install -m 600 "$WINAPP_AGENT" "$QUEUE/agent.ps1" || { note "Windows apps starter missing: $WINAPP_AGENT"; exit 1; }
+  write_theme
   # New id for each connection: a starter left running in a session this connection goes back to hands over to the
   # starter just copied (Windows does not run the program again when it reconnects to a session).
   ( umask 077; od -An -N16 -tx1 /dev/urandom | tr -d ' \n' > "$QUEUE/connection.id" )
@@ -327,9 +471,23 @@ fi
 if vm_running && vm_paused; then
   resume_vm || exit 1
 fi
+# The GPU was given to the VM ("Use the GPU in the VM"), but after a restart it is back with Omarchy (gpu mode vm
+# lasts until then): the container made for it cannot start. Say what to do instead of a failed start.
+gpu_vm_blocked() {
+  local state=/var/lib/omarchy-enterprise/gpu-vm.json gpu driver
+  [[ -r $state ]] || return 1
+  gpu=$(jq -r '.gpu // empty' "$state" 2>/dev/null)
+  [[ $gpu =~ ^[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-7]$ ]] || return 1
+  driver=$(readlink "/sys/bus/pci/devices/$gpu/driver" 2>/dev/null)
+  [[ ${driver##*/} != vfio-pci ]]
+}
+if ! vm_running && gpu_vm_blocked; then
+  note "Windows uses the GPU, which went back to Omarchy at the last restart: open \"Windows (GPU)\" from the menu (it gives the GPU to the VM again), or Control Center → GPU → Give the GPU back to Omarchy"
+  exit 1
+fi
 if ! vm_running; then
   port_busy=no; port_open && port_busy=yes
-  note "Starting the Windows VM…"
+  notice starting "Starting Windows… The app opens as soon as Windows is ready."
   if ! manage start "$UNIT"; then
     note "Could not start the Windows VM (permission denied or Docker unavailable)"
     exit 1
@@ -343,15 +501,15 @@ if ! vm_running; then
       fi
       exit 1
     fi
-    [[ $port_busy == no ]] && port_open && break
-    [[ $port_busy == yes && $i -ge 10 ]] && port_open && break   # port already open: wait until the unit has survived its first seconds
+    [[ $port_busy == no ]] && rdp_ready && break
+    [[ $port_busy == yes && $i -ge 10 ]] && rdp_ready && break   # port already open: wait until the unit has survived its first seconds
+    ((i == 30)) && notice slow "Windows is taking longer than usual to start. The app opens as soon as it is ready."
     sleep 2
   done
-  if ! port_open; then
+  if ! rdp_ready; then
     note "The Windows VM does not answer on $HOST:$PORT after $WAIT s"
     exit 1
   fi
-  sleep 5   # Windows opens the port before its RDP service is ready
 fi
 
 # 2. Password from the user's keyring, asked once
@@ -382,18 +540,32 @@ if [[ -n $APP_PATH ]]; then
   # Omarchy windows (borders, title bar where Omarchy shows one, tiling, workspaces); menus and pop-ups are
   # separate windows, so focus must not jump to whatever the mouse crosses. The 1.0.0-17 rule that hid the
   # Omarchy title bar is switched off.
-  hyprctl eval 'hl.window_rule({ name = "oe-winapp-focus", match = { class = "^oe-winapp.*$" }, no_follow_mouse = true })' >/dev/null 2>&1 || true
+  hyprctl eval 'hl.window_rule({ name = "oe-winapp-focus", match = { class = "^(oe-winapp.*|RAIL:[0-9A-Fa-f]+)$" }, no_follow_mouse = true })' >/dev/null 2>&1 || true
   hyprctl eval 'hl.window_rule({ name = "oe-winapp-frame", enabled = false })' >/dev/null 2>&1 || true
+  # Untitled RAIL windows are Windows popups (menus, tooltips, Edge link bubble and hover cards). On an Omarchy
+  # floating workspace every new window opened at the mode's size (up to 1100x734, centred, cascaded): a large black
+  # box at each mouse move over a link. Floating on their own account (o.window records it, so the floating mode
+  # leaves them alone) they keep the size and place Windows gives them. Once per Hyprland instance.
+  hyprctl eval 'if not _G.oe_winapp_popup_rule then _G.oe_winapp_popup_rule = true; if o and o.window then o.window({ class = "^RAIL:[0-9A-Fa-f]+$", title = "^$" }, { name = "oe-winapp-popup", float = true }) else hl.window_rule({ name = "oe-winapp-popup", match = { class = "^RAIL:[0-9A-Fa-f]+$", title = "^$" }, float = true }) end end' >/dev/null 2>&1 || true
   # RemoteApp: only the program's windows, as Omarchy windows (one class per app for the dock and rules)
   RDP_ARGS=("/u:$WIN_USER" "/p:$WIN_PASS" "/v:$HOST:$PORT" /sound /clipboard "/drive:oelaunch,$QUEUE" "/drive:home,$HOME"
-    "/app:program:$CONHOST,cmd:$HEADLESS_PS $AGENT_SCRIPT,name:Windows apps"
-    "/wm-class:oe-winapp")
+    "/app:program:$CONHOST,cmd:$HEADLESS_PS $AGENT_SCRIPT,name:Windows apps")
+  # No fixed window class: FreeRDP then names each window RAIL:<window id> (the Windows window handle), which Hyprland
+  # keeps as its initial class. The launcher sends that id with each window's place, so the starter in Windows finds
+  # windows without a title or with the same title as another; the watcher then gives the window its app class.
+  ( umask 077; printf '%s\n' "$APP_TITLE_BARS" > "$QUEUE/titlebars.txt"
+    # a real GPU in the VM (gpu use-in-vm): Edge and Chrome keep their hardware acceleration
+    if [[ $GPU_PASSTHROUGH =~ ^(vfio|sriov)$ ]]; then echo gpu > "$QUEUE/gpu.txt"; else rm -f "$QUEUE/gpu.txt"; fi )
+  [[ $APP_GRAPHICS == classic ]] && RDP_ARGS+=(-gfx /bpp:32)
   # Windows draws RemoteApp windows only inside the session's desktop (1024x768 unless told otherwise): a
   # maximized or tiled app bigger than that is cut. The desktop spans the Omarchy monitors (pixels; the
   # hypr-rdp virtual output is ignored), so every window size Hyprland gives is drawn whole. In a Remote Desktop
   # session every output is a hypr-rdp one: then they are the desktop (1.2.1-5 asked for none, Windows used
   # 1024x768 and Edge was cut).
-  APP_SIZE=$(hyprctl monitors -j 2>/dev/null | jq -r --argjson p "${PIXEL:-1}" '(map(select((.name | startswith("hypr-rdp")) | not)) as $o | if ($o | length) > 0 then $o else . end)
+  # XWayland's monitors (pixels, any mix of resolutions and scales); without xrandr, Hyprland's layout times PIXEL
+  mapfile -t XMONS < <(x_monitors)
+  APP_SIZE=$( ((${#XMONS[@]})) && printf '%s\n' "${XMONS[@]}" | awk '{ r = $3 + $5; b = $4 + $6; if (r > w) w = r; if (b > h) h = b } END { if (w && h) print w "x" h }')
+  [[ -n $APP_SIZE ]] || APP_SIZE=$(hyprctl monitors -j 2>/dev/null | jq -r --argjson p "${PIXEL:-1}" '(map(select((.name | startswith("hypr-rdp")) | not)) as $o | if ($o | length) > 0 then $o else . end)
     | if length == 0 then empty else
       ([map(.x + .width / (.scale // 1)) | max] | first) as $x1 | ([map(.x) | min] | first) as $x0
       | ([map(.y + .height / (.scale // 1)) | max] | first) as $y1 | ([map(.y) | min] | first) as $y0
@@ -403,9 +575,17 @@ if [[ -n $APP_PATH ]]; then
     W=$(( BASH_REMATCH[1] > 8192 ? 8192 : BASH_REMATCH[1] )) H=$(( BASH_REMATCH[2] > 8192 ? 8192 : BASH_REMATCH[2] ))
     RDP_ARGS+=("/size:$(( W / 2 * 2 ))x$(( H / 2 * 2 ))")
   fi
+  # Two or more monitors: without /multimon FreeRDP gives Windows only the monitor under the mouse, and Windows
+  # does not draw app windows outside it (1.3.0: Notepad transparent, Edge white on the other monitor). All the
+  # monitors go to Windows, the one at X 0,0 first: it becomes Windows' primary at 0,0, so Windows coordinates stay
+  # X coordinates (FreeRDP does not shift RemoteApp windows).
+  mapfile -t MULTIMON < <(multimon_args "${XMONS[@]}")
+  RDP_ARGS+=("${MULTIMON[@]}")
   # For diagnosis: the RemoteApp desktop size asked for (FreeRDP's default is 1024x768)
   echo "$(date +%H:%M:%S) ${APP_SIZE:-none} -> $(printf '%s\n' "${RDP_ARGS[@]}" | sed -n 's|^/size:||p' | grep . || echo default)" \
     > "$WINAPP_RUN/connection.size" 2>/dev/null || true
+  { printf 'X monitors:'; printf ' [%s]' "${XMONS[@]}"; printf '\nFreeRDP monitors: %s\ngraphics: %s\ntitle bars: %s\n' "$(printf '%s\n' "${RDP_ARGS[@]}" | grep -E '^/(multimon|monitors:)' | tr '\n' ' ' || true)" "$APP_GRAPHICS" "$APP_TITLE_BARS"; } \
+    >> "$WINAPP_RUN/connection.size" 2>/dev/null || true
 elif use_x11_client; then
   RDP_ARGS=("/u:$WIN_USER" "/p:$WIN_PASS" "/v:$HOST:$PORT" -grab-keyboard /sound /microphone /clipboard
     "/title:$TITLE" /dynamic-resolution /gfx:AVC444 /floatbar:sticky:off,default:visible,show:fullscreen)
@@ -440,10 +620,22 @@ if [[ -z $APP_PATH ]]; then
   fi
 fi
 [[ -d $WINAPP_RUN ]] || LOG=/dev/null
-# FreeRDP's messages (no password: it is read from stdin) for `omarchy-enterprise winapp doctor`
+# FreeRDP's messages (no password: it is read from stdin) for `omarchy-enterprise winapp doctor`.
+# The log is in XDG_RUNTIME_DIR (memory): FreeRDP repeats some messages many times a second for as long as the
+# connection lasts (xf_rail_notify_icon_common "TODO: implement" for every tray icon of Windows), so those are
+# dropped and at most LOG_MAX_LINES lines are kept for each connection.
+LOG_MAX_LINES=2000
+log_filter() {
+  awk -v max="$LOG_MAX_LINES" '
+    /TODO: implement/ { next }
+    n < max { print; fflush(); n++; next }
+    n == max { print "== more FreeRDP messages were not kept"; fflush(); n++ }
+  '
+}
 connect() {
   { echo "== $(date '+%F %T') $CLIENT"; } > "$LOG" 2>/dev/null
-  printf '%s\n' "${RDP_ARGS[@]}" | "$CLIENT" /args-from:stdin 2>>"$LOG" >>"$LOG"
+  printf '%s\n' "${RDP_ARGS[@]}" | "$CLIENT" /args-from:stdin 2>&1 | log_filter >>"$LOG" 2>/dev/null
+  return "${PIPESTATUS[1]}"
 }
 connect
 rc=$?

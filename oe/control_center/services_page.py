@@ -969,17 +969,15 @@ def windows_launcher(center):
         state_label = _("Stopped")
     rows.add(Adw.ActionRow(title=_("State"), subtitle=state_label))
 
-    # Automatic suspension controls (managed via polkit/pkexec, no terminal needed)
-    raw_minutes = conf.get("SUSPEND_AFTER_MINUTES", "15")
-    try:
-        cur_minutes = max(0, int(raw_minutes))
-    except ValueError:
-        cur_minutes = 15
+    # Windows VM on demand (managed via polkit/pkexec, no terminal needed)
+    from .. import vm_idle
+    idle = vm_idle.settings(conf)
+    cur_minutes = idle["pause_minutes"] if idle["pause"] else 0
     timer_active = winapp_doctor._active(winapp_doctor.IDLE_TIMER, subprocess.run) == "active"
     auto_row = Adw.ActionRow(
         title=_("Automatic suspension"),
         subtitle=(_("Suspends the VM when no RDP or web viewer session is open")
-                  if (cur_minutes == 0 or timer_active)
+                  if (not (idle["pause"] or idle["shutdown"]) or timer_active)
                   else _("Timer inactive: save to enable automatic suspension")),
     )
     auto_switch = Gtk.Switch(active=cur_minutes > 0, valign=Gtk.Align.CENTER)
@@ -997,12 +995,37 @@ def windows_launcher(center):
     minutes_row.add_suffix(spin)
     rows.add(minutes_row)
 
+    shutdown_row = Adw.ActionRow(
+        title=_("Automatic shutdown"),
+        subtitle=_("Shuts Windows down cleanly after a longer time without connections; never while someone is "
+                   "connected or Windows is busy (updates). It starts again with the next app."),
+        subtitle_lines=3,
+    )
+    shutdown_switch = Gtk.Switch(active=idle["shutdown"], valign=Gtk.Align.CENTER)
+    shutdown_row.add_suffix(shutdown_switch)
+    rows.add(shutdown_row)
+    shutdown_minutes_row = Adw.ActionRow(
+        title=_("Minutes before shutdown"),
+        subtitle=_("Time without active connections before Windows is shut down"),
+    )
+    shutdown_adj = Gtk.Adjustment(value=idle["shutdown_minutes"], lower=vm_idle.SHUTDOWN_RANGE[0],
+                                  upper=vm_idle.SHUTDOWN_RANGE[1], step_increment=5, page_increment=30)
+    shutdown_spin = Gtk.SpinButton(adjustment=shutdown_adj, numeric=True, valign=Gtk.Align.CENTER)
+    shutdown_spin.set_sensitive(idle["shutdown"])
+    shutdown_switch.connect("notify::active", lambda s, _p: shutdown_spin.set_sensitive(s.get_active()))
+    shutdown_minutes_row.add_suffix(shutdown_spin)
+    rows.add(shutdown_minutes_row)
+
     def save_suspend():
-        target_min = int(spin.get_value()) if auto_switch.get_active() else 0
+        command = ["/usr/bin/omarchy-enterprise", "vm", "idle", "set",
+                   "--pause", "on" if auto_switch.get_active() else "off",
+                   "--timeout", str(int(spin.get_value())),
+                   "--shutdown", "on" if shutdown_switch.get_active() else "off",
+                   "--shutdown-timeout", str(int(shutdown_spin.get_value()))]
 
         def operation(_token):
             try:
-                done = admin_auth.run(["/usr/bin/omarchy-enterprise", "winapp", "suspend", "set", str(target_min)], timeout=30)
+                done = admin_auth.run(command, timeout=30)
             except (OSError, subprocess.SubprocessError) as error:
                 return False, str(error)
             if done.returncode in (126, 127):
@@ -1028,7 +1051,7 @@ def windows_launcher(center):
         actions.append(button(_("Resume"), lambda: run("--resume")))
     elif vm_state == "active":
         actions.append(button(_("Suspend now"), lambda: run("--pause")))
-    actions.append(button(_("Save suspension settings"), save_suspend))
+    actions.append(button(_("Save suspension and shutdown settings"), save_suspend))
     actions.append(button(_("Shut down the VM"), lambda: dialog(
         center.window, _("Shut down the Windows VM?"), _("Windows is shut down for every user connected to it."),
         _("Shut down"), lambda: run("--stop"))))
@@ -1162,7 +1185,87 @@ def windows_gpu_section(center):
         _("Enable"), do_enable,
     ))
     disable_btn.connect("clicked", lambda _b: do_disable())
+    _gpu_passthrough_rows(center, box)
     return box
+
+
+def _gpu_passthrough_rows(center, box):
+    """Full GPU passthrough (omacom/omarchy#3454): boot configuration, modes, Looking Glass. Every action opens a
+    terminal running `omarchy-enterprise gpu …`, where the warnings, confirmations and password prompt show."""
+    from .. import gpu_passthrough
+    rows = _section(box, _("Full GPU passthrough (experimental)"),
+                    _("Gives a second graphics card of this PC to the Windows VM. Changes the boot configuration: on "
+                      "some hardware the screen stays black at the first start; recovery from a text console "
+                      "(Ctrl+Alt+F2) with: omarchy-enterprise gpu setup --uninstall. Not possible with a single GPU. "
+                      "Based on the work of Sławomir Andreasik (omacom/omarchy#3454)."))
+    try:
+        state = gpu_passthrough.panel_state()
+    except OSError as problem:
+        rows.add(Adw.ActionRow(title=_("Check"), subtitle=str(problem)))
+        return
+    rows.add(Adw.ActionRow(title=_("Graphics cards"), subtitle=state["gpus"] or _("None found"), subtitle_lines=2))
+    rows.add(Adw.ActionRow(title=_("Check"), subtitle=state["verdict"], subtitle_lines=4))
+    rows.add(Adw.ActionRow(title=_("Setup"), subtitle=_("Done") if state["setup_done"] else _("Not done")))
+    rows.add(Adw.ActionRow(title=_("GPU in the Windows VM"),
+                           subtitle=_("Yes: Windows (GPU) in the menu opens the Windows desktop with Looking Glass")
+                           if state.get("in_vm") else _("No")))
+
+    def run(action):
+        try:
+            gpu_passthrough.open_terminal(action)
+        except (OSError, RuntimeError, ValueError) as problem:
+            _result(center, _("Full GPU passthrough (experimental)"), False, str(problem))
+
+    def ask(title, text, action):
+        return lambda: dialog(center.window, title, text, _("Open the terminal"), lambda: run(action))
+
+    # The one button: GPU to the VM, VM made again with the GPU and Looking Glass (same Windows disk), then the VM and
+    # Looking Glass start. Its opposite gives the GPU back.
+    main = Gtk.Box(spacing=8)
+    use = button(_("Use the GPU in the VM"), ask(
+        _("Use the GPU in the Windows VM?"),
+        _("A terminal opens. It installs Looking Glass if it is missing (after asking), shuts the Windows VM down "
+          "(save your work first), gives the GPU to the VM and adds it to the VM with Looking Glass without touching "
+          "the Windows disk, turns the automatic suspension of the VM off, then starts Windows and Looking Glass. "
+          "sudo asks for your password."), "use-in-vm"))
+    use.add_css_class("suggested-action")
+    use.set_sensitive(state.get("can_use_in_vm", False))
+    main.append(use)
+    back = button(_("Give the GPU back to Omarchy…"), ask(
+        _("Take the GPU out of the Windows VM?"),
+        _("A terminal opens: the Windows VM is shut down (save your work first) and made again without the GPU (same "
+          "disk), the automatic suspension is set as before and the GPU goes back to Omarchy."), "stop-using-in-vm"))
+    back.set_sensitive(state.get("in_vm", False))
+    main.append(back)
+    box.append(main)
+
+    actions = Gtk.Box(spacing=8)
+    setup = button(_("Set up (experimental)…"), ask(
+        _("Set up GPU passthrough?"),
+        _("EXPERIMENTAL. A terminal opens with the warning and the recovery steps; a copy of every file is made "
+          "before any change; the wizard asks again before it changes the bootloader and the initramfs, and asks "
+          "for your password."), "setup"))
+    setup.set_sensitive(state["can_setup"])
+    actions.append(setup)
+    for action, text in (("vm", _("GPU to the VM")), ("host", _("GPU to the host")), ("none", _("No driver"))):
+        mode_button = button(text, ask(_("Change where the GPU is?"),
+                                        _("A terminal opens and asks for your password. Refused while a monitor is "
+                                          "connected to the GPU or programs use it."), action))
+        mode_button.set_sensitive(state["can_change"])
+        actions.append(mode_button)
+    undo = button(_("Undo the setup…"), ask(
+        _("Undo the GPU passthrough setup?"),
+        _("A terminal opens: every file is put back as it was before the setup; then restart the PC."), "uninstall"))
+    undo.set_sensitive(state["setup_done"])
+    actions.append(undo)
+    box.append(actions)
+    lg = button(_("Install Looking Glass (optional)…"), ask(
+        _("Install Looking Glass?"),
+        _("Only for the whole Windows desktop while the GPU is given to the VM; Windows apps keep using RemoteApp. "
+          "A terminal opens and lists the packages (some from the AUR, community packages) before installing them."),
+        "looking-glass"))
+    lg.set_sensitive(state["can_change"])
+    box.append(lg)
 
 
 # ------------------------------------------------------------------------ Domain administration
@@ -1473,6 +1576,115 @@ def screen_lock_section(center):
     actions.append(button(_("Disable"), lambda: _run_oe_admin(
         center, _("Screen lock & legal login banner"), ["screen-lock", "disable"])))
     box.append(actions)
+    return box
+
+
+def monitor_standby_section(center):
+    """Sign-in & SSH page: monitors that disconnect in standby (screens lighting up again on the lock screen)."""
+    from .. import monitor_standby as ms
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(
+        box, _("Screens that light up again on the lock screen"),
+        _("Some monitors disconnect a few seconds after the screen switches off, and come back switched on: on the "
+          "lock screen the screens then go dark and light up again in a loop. The test finds them; keeping their "
+          "connector connected fixes it from the next restart."))
+    info = ms.status()
+    test = info.get("last_test") or {}
+    flapping = test.get("disconnected") or []
+    connected = [c["name"] for c in info["connectors"] if c["status"] == "connected"]
+    for name in sorted(set(connected) | set(info["held_next_boot"])):
+        if name in info["held_now"] and name in info["held_next_boot"]:
+            state_text = _("Kept connected")
+        elif name in info["held_next_boot"]:
+            state_text = _("Kept connected after the next restart")
+        elif name in info["held_now"]:
+            state_text = _("Released after the next restart")
+        elif name in flapping:
+            state_text = _("Disconnects in standby")
+        elif test:
+            state_text = _("OK")
+        else:
+            state_text = _("Not tested")
+        row = Adw.ActionRow(title=name, subtitle=state_text)
+        if info["boot_tools"]:
+            if name in info["held_next_boot"]:
+                release_button = button(_("Release"), lambda n=name: _run_oe_admin(
+                    center, _("Monitors"), ["monitors", "release", n], timeout=900))
+                release_button.set_valign(Gtk.Align.CENTER)
+                row.add_suffix(release_button)
+            else:
+                hold_button = button(_("Keep connected"), lambda n=name: _run_oe_admin(
+                    center, _("Monitors"), ["monitors", "hold", n], timeout=900))
+                hold_button.set_valign(Gtk.Align.CENTER)
+                if name in flapping:
+                    hold_button.add_css_class("suggested-action")
+                row.add_suffix(hold_button)
+        rows.add(row)
+    if test:
+        rows.add(Adw.ActionRow(title=_("Last test"), subtitle=test.get("when", "")))
+    if not info["boot_tools"]:
+        rows.add(Adw.ActionRow(title=_("Not available"), subtitle=_("Keeping a monitor connected needs Omarchy 4.x.")))
+
+    def run_test():
+        def operation(_token):
+            try:
+                result = ms.run_test(out=lambda _line: None)
+            except (RuntimeError, OSError) as error:
+                return False, str(error)
+            found = result["disconnected"]
+            if found:
+                return True, _("Disconnected in standby: {monitors}. Choose Keep connected, then restart the PC.").format(
+                    monitors=", ".join(found))
+            return True, _("No monitor disconnected in standby.")
+
+        def finished(value):
+            _result(center, _("Monitor test"), *value)
+            center.refresh()
+
+        center.work(operation, finished, cancellable=False)
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Test the monitors"), lambda: dialog(
+        center.window, _("Test the monitors?"),
+        _("The screens switch off for about 20 seconds. Do not touch the mouse or the keyboard until they come back."),
+        _("Test"), run_test)))
+    box.append(actions)
+    return box
+
+
+def printer_pjl_section(center):
+    """Printers page: generic PostScript queues that print the code as text."""
+    from .. import printer_pjl as pp
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(
+        box, _("Printers that print code instead of the document"),
+        _("A network printer added with the generic PostScript driver may print pages of code (%!PS-Adobe...). "
+          "Adding PJL tells the printer the language before each job; it can be removed again."))
+    items = pp.status()
+    if not items:
+        rows.add(Adw.ActionRow(title=_("No printer queue")))
+    labels = {
+        "pjl": _("PJL added"),
+        "suggested": _("May print PostScript as text: add PJL"),
+        "possible": _("PostScript sent to the printer: add PJL if it prints code"),
+        "not-needed": _("Nothing to do"),
+        "unknown": _("Driver not readable"),
+    }
+    for item in items:
+        row = Adw.ActionRow(title=item["queue"], subtitle=f"{item['model'] or '?'} - {labels[item['advice']]}")
+        if item["advice"] in ("suggested", "possible"):
+            add = button(_("Add PJL"), lambda q=item["queue"]: _run_oe_admin(
+                center, _("Printers"), ["printers", "pjl", "add", q]))
+            if item["advice"] == "suggested":
+                add.add_css_class("suggested-action")
+            add.set_valign(Gtk.Align.CENTER)
+            row.add_suffix(add)
+        elif item["advice"] == "pjl":
+            remove = button(_("Remove PJL"), lambda q=item["queue"]: _run_oe_admin(
+                center, _("Printers"), ["printers", "pjl", "remove", q]))
+            remove.set_valign(Gtk.Align.CENTER)
+            row.add_suffix(remove)
+        rows.add(row)
     return box
 
 

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """oe.windows_apps: programs of the Windows VM as Omarchy menu entries (RemoteApp through the launcher)."""
 import json
+import shlex
 import os
 import subprocess
 import tempfile
@@ -143,7 +144,7 @@ class LauncherTests(unittest.TestCase):
         # Window placement: the launcher writes the app windows' rectangles, the starter moves the Windows windows
         self.assertIn("sync_geometry", text)
         self.assertIn("geometry.txt", text)
-        self.assertIn("[.[].scale] | unique | length == 1", text)
+        self.assertIn("x_monitors", text)  # X11 coordinates, each monitor at its own scale (RemoteAppMonitorTests)
         self.assertIn("SetWindowPos", agent)
         self.assertIn("DwmGetWindowAttribute", agent)
         # Edge: long titles arrive cut in Omarchy, the Windows title that starts with them is the same window;
@@ -153,7 +154,7 @@ class LauncherTests(unittest.TestCase):
         self.assertIn("special:oe-winapp-hidden", text)
         self.assertIn("connection.id", text)
         self.assertIn("restarting the starter", agent)
-        self.assertIn('if($z){G;O}', agent)
+        self.assertIn('if($z){G;O\n', agent)  # then popups outside the monitors (test_winapps_agent_syntax)
         self.assertNotRegex(agent, r'L "placed[^"]*\$k')
 
 
@@ -313,6 +314,28 @@ class WindowClassTests(unittest.TestCase):
         self.assertIsNone(w.class_for("Page", owners_long, {}), "short titles must match exactly")
         self.assertIsNone(w.class_for(long[:252], owners_long | {long + "x": "C:\\a.exe"}, {}), "ambiguous cut title")
 
+    def test_rail_windows_are_renamed_once_shown(self):
+        from oe import winapp_watch as w
+
+        class FakeX:
+            def __init__(self):
+                self.cls = {1: "RAIL:0003A1B2", 2: "RAIL:0003A1C4", 3: "oe-winapp", 4: "foot", 5: "RAIL:00050A10"}
+                self.titles = {1: "Untitled - Notepad", 2: "", 3: "Untitled - Notepad", 4: "Untitled - Notepad", 5: "x"}
+                self.shown = {1, 2, 3, 4}
+            def windows(self): return list(self.cls)
+            def window_class(self, win): return self.cls[win]
+            def title(self, win): return self.titles[win]
+            def viewable(self, win): return win in self.shown
+            def set_class(self, win, name): self.cls[win] = name
+
+        x = FakeX()
+        w.classify(x, {"Untitled - Notepad": "C:\\Windows\\notepad.exe"}, {})
+        self.assertEqual(x.cls, {1: "oe-winapp-notepad", 2: "oe-winapp", 3: "oe-winapp-notepad", 4: "foot",
+                                 5: "RAIL:00050A10"})
+        x = FakeX()
+        w.classify(x, {}, {})
+        self.assertEqual((x.cls[1], x.cls[3]), ("oe-winapp", "oe-winapp"), "no owners yet: app class later")
+
     def test_owners_file_and_found_list_cache(self):
         from oe import winapp_watch as w
         with tempfile.TemporaryDirectory() as folder:
@@ -343,151 +366,85 @@ class VmSuspensionTests(unittest.TestCase):
                      "timers.target.wants", "omarchy-enterprise-windows-prestart.desktop"):
             self.assertIn(name, pkgbuild)
 
-    def _idle(self, *, connections, active=True, paused=False, since=None, minutes=15, uptime_min=60):
+    def _idle(self, *, connections=0, endpoints=None, active=True, paused=False, since=None, minutes=15,
+              uptime_min=60, conf_extra="", ss_fails=False, stamp=True):
+        """The idle check (oe/vm_idle.py, run by the timer) with fake systemctl and ss: (result, calls, timer kept)."""
+        from oe import vm_idle
         with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            (tmp / "bin").mkdir()
-            run = tmp / "run"
-            run.mkdir()
+            state = Path(tmp) / "idle.json"
             if since is not None:
-                (run / "windows-vm-idle-since").write_text(str(int(time.time()) - since * 60))
-            fakes = {
-                "systemctl": f'''case "$1 $3" in
-  "is-active omarchy-enterprise-windows-start.service") exit {0 if active else 3} ;;
-  "is-active omarchy-enterprise-windows-pause.service") exit {0 if paused else 3} ;;
-esac
-[ "$1" = show ] && {{ echo 0; exit 0; }}
-echo "$*" >> {tmp}/calls''',
-                "ss": "for i in $(seq 1 %d); do echo ESTAB; done" % connections,
-            }
-            for name, body in fakes.items():
-                (tmp / "bin" / name).write_text("#!/bin/bash\n" + body + "\n")
-                (tmp / "bin" / name).chmod(0o755)
-            script = (self.VM / "omarchy-enterprise-windows-idle").read_text()
-            script = script.replace("CONF=/etc/omarchy-enterprise/windows-vm.conf", f"CONF={tmp}/conf")
-            script = script.replace("/run/omarchy-enterprise", str(run))
-            script = script.replace("/proc/uptime", f"{tmp}/uptime")
-            (tmp / "uptime").write_text(f"{uptime_min * 60}.0 0\n")
-            (tmp / "conf").write_text(f"SUSPEND_AFTER_MINUTES={minutes}\n")
-            out = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True,
-                                 text=True, timeout=10)
-            calls = (tmp / "calls").read_text() if (tmp / "calls").exists() else ""
-            return out.returncode, calls, (run / "windows-vm-idle-since").exists()
+                state.write_text(json.dumps({"idle_since": int(time.time()) - since * 60}))
+            calls = []
+            clock = 1_000_000.0
+            started = clock - uptime_min * 60
+
+            def run(argv, **kw):
+                if argv[0] == "systemctl" and argv[1] == "is-active":
+                    unit = argv[-1]
+                    up = active if unit == vm_idle.START_UNIT else paused if unit == vm_idle.PAUSE_UNIT else True
+                    return subprocess.CompletedProcess(argv, 0 if up else 3, "", "")
+                if argv[0] == "systemctl" and argv[1] == "is-failed":
+                    return subprocess.CompletedProcess(argv, 1, "", "")
+                if argv[0] == "systemctl" and argv[1] == "show":
+                    value = str(int(started * 1_000_000)) if stamp else ""
+                    return subprocess.CompletedProcess(argv, 0, value + "\n", "")
+                if argv[0] == "systemctl":
+                    calls.append(" ".join(argv[1:]))
+                    return subprocess.CompletedProcess(argv, 0, "", "")
+                if argv[0].endswith("ss"):
+                    if ss_fails:
+                        return subprocess.CompletedProcess(argv, 1, "", "")
+                    filt = argv[-1]
+                    lines = []
+                    for ep in (endpoints if endpoints is not None else ["127.0.0.1:3389"] * connections):
+                        host, port = ep.rsplit(":", 1)
+                        if f"dst {host} and dport = :{port}" in filt:
+                            lines.append(f"0 0 127.0.0.1:50000 {ep}")
+                    return subprocess.CompletedProcess(argv, 0, "\n".join(lines), "")
+                return subprocess.CompletedProcess(argv, 1, "", "")
+
+            conf = {"SUSPEND_AFTER_MINUTES": str(minutes)}
+            for line in conf_extra.splitlines():
+                key, _, value = line.partition("=")
+                conf[key] = value
+            with mock.patch("shutil.which", side_effect=lambda name: "/usr/bin/" + name), \
+                    mock.patch.object(vm_idle.time, "monotonic", return_value=clock):
+                result = vm_idle.check(conf=conf, system=vm_idle.System(run=run), state_path=state,
+                                       log=lambda text: None, notify=lambda kind: None)
+            kept = "idle_since" in vm_idle.load_state(state)
+            return result, "".join(c + "\n" for c in calls if "pause" in c or "stop" in c), kept
 
     def test_idle_script_is_valid_bash(self):
         subprocess.run(["bash", "-n", str(self.VM / "omarchy-enterprise-windows-idle")], check=True)
 
     def test_idle_fails_closed_when_ss_fails_or_timestamp_missing(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            (tmp / "bin").mkdir()
-            run = tmp / "run"
-            run.mkdir()
-            (run / "windows-vm-idle-since").write_text(str(int(time.time()) - 30 * 60))
-            (tmp / "bin" / "systemctl").write_text(
-                "#!/bin/bash\n"
-                'case "$1 $3" in\n'
-                '  "is-active omarchy-enterprise-windows-start.service") exit 0 ;;\n'
-                '  "is-active omarchy-enterprise-windows-pause.service") exit 3 ;;\n'
-                'esac\n'
-                '[ "$1" = show ] && { echo 0; exit 0; }\n'
-                f'echo "$*" >> {tmp}/calls\n'
-            )
-            (tmp / "bin" / "systemctl").chmod(0o755)
-            (tmp / "bin" / "ss").write_text("#!/bin/bash\nexit 1\n")
-            (tmp / "bin" / "ss").chmod(0o755)
-            script = (self.VM / "omarchy-enterprise-windows-idle").read_text()
-            script = script.replace("CONF=/etc/omarchy-enterprise/windows-vm.conf", f"CONF={tmp}/conf")
-            script = script.replace("/run/omarchy-enterprise", str(run))
-            script = script.replace("/proc/uptime", f"{tmp}/uptime")
-            (tmp / "uptime").write_text("3600.0 0\n")
-            (tmp / "conf").write_text("SUSPEND_AFTER_MINUTES=15\n")
-            out = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True, text=True, timeout=10)
-            self.assertEqual(out.returncode, 1)
-            self.assertFalse((tmp / "calls").exists())
-            self.assertTrue((run / "windows-vm-idle-since").exists())
-
-            (tmp / "bin" / "ss").write_text("#!/bin/bash\nexit 0\n")
-            (tmp / "bin" / "systemctl").write_text(
-                "#!/bin/bash\n"
-                'case "$1 $3" in\n'
-                '  "is-active omarchy-enterprise-windows-start.service") exit 0 ;;\n'
-                '  "is-active omarchy-enterprise-windows-pause.service") exit 3 ;;\n'
-                'esac\n'
-                '[ "$1" = show ] && { echo ""; exit 0; }\n'
-                f'echo "$*" >> {tmp}/calls\n'
-            )
-            out2 = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True, text=True, timeout=10)
-            self.assertEqual(out2.returncode, 0)
-            self.assertFalse((tmp / "calls").exists())
+        result, calls, kept = self._idle(ss_fails=True, since=30)
+        self.assertEqual((result, calls, kept), ("unknown", "", True))
+        result, calls, _kept = self._idle(since=30, stamp=False)
+        self.assertEqual((result, calls), ("grace", ""))
 
     def test_idle_counts_novnc_web_port_and_ignores_outgoing_rdp_to_other_hosts(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            (tmp / "bin").mkdir()
-            run = tmp / "run"
-            run.mkdir()
-            (tmp / "uptime").write_text("3600.0 0\n")
-            (tmp / "bin" / "systemctl").write_text(
-                "#!/bin/bash\n"
-                'case "$1 $3" in\n'
-                '  "is-active omarchy-enterprise-windows-start.service") exit 0 ;;\n'
-                '  "is-active omarchy-enterprise-windows-pause.service") exit 3 ;;\n'
-                'esac\n'
-                '[ "$1" = show ] && { echo 0; exit 0; }\n'
-                f'echo "$*" >> {tmp}/calls\n'
-            )
-            (tmp / "bin" / "systemctl").chmod(0o755)
-            # Fake ss that inspects the filter expression and matches against a list of active dst:port endpoints.
-            (tmp / "bin" / "ss").write_text(
-                "#!/bin/bash\n"
-                f'filter="${{@: -1}}"\n'
-                f'while IFS= read -r ep; do\n'
-                '  h="${ep%:*}"; p="${ep##*:}"\n'
-                '  [[ $filter == *"dst $h and dport = :$p"* ]] && echo "ESTAB 0 0 127.0.0.1:50000 $ep"\n'
-                f'done < {tmp}/endpoints\n'
-                'exit 0\n'
-            )
-            (tmp / "bin" / "ss").chmod(0o755)
-            script = (self.VM / "omarchy-enterprise-windows-idle").read_text()
-            script = script.replace("CONF=/etc/omarchy-enterprise/windows-vm.conf", f"CONF={tmp}/conf")
-            script = script.replace("/run/omarchy-enterprise", str(run))
-            script = script.replace("/proc/uptime", f"{tmp}/uptime")
-
-            # Case A: active browser noVNC connection on 127.0.0.1:8006 -> must NOT suspend and resets state
-            (tmp / "conf").write_text("SUSPEND_AFTER_MINUTES=15\n")  # legacy conf without WEB_PORT defaults to 8006
-            (run / "windows-vm-idle-since").write_text(str(int(time.time()) - 30 * 60))
-            (tmp / "endpoints").write_text("127.0.0.1:8006\n")
-            out = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True, text=True, timeout=10)
-            self.assertEqual(out.returncode, 0)
-            self.assertFalse((tmp / "calls").exists())
-            self.assertFalse((run / "windows-vm-idle-since").exists())
-
-            # Case B: WEB_PORT=0 ignores 127.0.0.1:8006 -> suspends
-            (tmp / "conf").write_text("SUSPEND_AFTER_MINUTES=15\nWEB_PORT=0\n")
-            (run / "windows-vm-idle-since").write_text(str(int(time.time()) - 30 * 60))
-            out2 = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True, text=True, timeout=10)
-            self.assertEqual(out2.returncode, 0)
-            self.assertIn("start omarchy-enterprise-windows-pause.service", (tmp / "calls").read_text())
-            (tmp / "calls").unlink()
-
-            # Case C: outgoing RDP sessions to OTHER hosts (e.g. 10.20.30.40:3389) are ignored -> VM still suspends
-            (tmp / "conf").write_text("HOST=127.0.0.1\nPORT=3389\nSUSPEND_AFTER_MINUTES=15\n")
-            (run / "windows-vm-idle-since").write_text(str(int(time.time()) - 30 * 60))
-            (tmp / "endpoints").write_text("10.20.30.40:3389\n192.168.1.50:3389\n")
-            out3 = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True, text=True, timeout=10)
-            self.assertEqual(out3.returncode, 0)
-            self.assertIn("start omarchy-enterprise-windows-pause.service", (tmp / "calls").read_text())
+        # Case A: a browser on the noVNC viewer (127.0.0.1:8006, default WEB_PORT) keeps the VM running
+        result, calls, kept = self._idle(endpoints=["127.0.0.1:8006"], since=30)
+        self.assertEqual((result, calls, kept), ("in-use", "", False))
+        # Case B: WEB_PORT=0 ignores it
+        result, calls, _ = self._idle(endpoints=["127.0.0.1:8006"], since=30, conf_extra="WEB_PORT=0")
+        self.assertEqual(calls, "start omarchy-enterprise-windows-pause.service\n")
+        # Case C: Remote Desktop to OTHER hosts does not count
+        result, calls, _ = self._idle(endpoints=["192.0.2.40:3389", "198.51.100.50:3389"], since=30,
+                                      conf_extra="HOST=127.0.0.1\nPORT=3389")
+        self.assertEqual(calls, "start omarchy-enterprise-windows-pause.service\n")
 
     def test_idle_vm_is_suspended_after_the_set_minutes_only(self):
-        self.assertEqual(self._idle(connections=0, since=16), (0, "start omarchy-enterprise-windows-pause.service\n", False))
-        self.assertEqual(self._idle(connections=0, since=10), (0, "", True))
-        self.assertEqual(self._idle(connections=0), (0, "", True))            # first idle minute: noted
-        self.assertEqual(self._idle(connections=2, since=30), (0, "", False))  # in use: never
-        self.assertEqual(self._idle(connections=0, since=30, minutes=0), (0, "", False))
-        self.assertEqual(self._idle(connections=0, since=30, paused=True), (0, "", False))
-        self.assertEqual(self._idle(connections=0, since=30, active=False), (0, "", False))
-        self.assertEqual(self._idle(connections=0, since=30, uptime_min=3), (0, "", True))   # just booted
+        pause = "start omarchy-enterprise-windows-pause.service\n"
+        self.assertEqual(self._idle(since=16), ("paused", pause, True))
+        self.assertEqual(self._idle(since=10), ("idle", "", True))
+        self.assertEqual(self._idle(), ("idle", "", True))                    # first idle minute: noted
+        self.assertEqual(self._idle(connections=2, since=30), ("in-use", "", False))  # in use: never
+        self.assertEqual(self._idle(since=30, minutes=0), ("in-use", "", False))       # off
+        self.assertEqual(self._idle(since=30, paused=True)[:2], ("still-paused", ""))
+        self.assertEqual(self._idle(since=30, active=False), ("stopped", "", False))
+        self.assertEqual(self._idle(since=30, uptime_min=3), ("grace", "", True))       # just started
 
     def test_prestart_only_for_users_with_vm_apps(self):
         launcher = self.VM / "omarchy-enterprise-windows"
@@ -585,3 +542,323 @@ class DoctorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RemoteAppMonitorTests(unittest.TestCase):
+    """RemoteApp windows with one and two monitors: Windows must know every monitor, and the window rectangles sent
+    to Windows are X11 coordinates (XWayland lays the monitors out in Hyprland's monitor order, not at Hyprland's
+    positions; FreeRDP keeps Windows coordinates = X coordinates)."""
+
+    LAUNCHER = ROOT / "windows-vm/omarchy-enterprise-windows"
+
+    def functions(self, *names):
+        text = self.LAUNCHER.read_text()
+        out = []
+        for name in names:
+            start = text.index(f"\n{name}() {{\n") + 1
+            end = text.index("\n}\n", start) + 3
+            out.append(text[start:end])
+        return "".join(out)
+
+    def test_app_graphics(self):
+        # classic by default (FreeRDP without the graphics pipeline); gfx only when the system or the user asks
+        text = self.LAUNCHER.read_text()
+        self.assertIn("APP_GRAPHICS=classic\n", text)
+        self.assertIn("[[ $APP_GRAPHICS == classic ]] && RDP_ARGS+=(-gfx /bpp:32)", text)
+        block = text[text.index("# How the app windows are drawn"):text.index("[[ $APP_GRAPHICS == gfx ]] || APP_GRAPHICS=classic") + 60]
+        d = Path(tempfile.mkdtemp())
+        for conf, want in (("", "classic"), ("APP_GRAPHICS=gfx\n", "gfx"), ("APP_GRAPHICS=nonsense\n", "classic"), ("APP_GRAPHICS=classic\n", "classic")):
+            (d / "u.conf").write_text(conf)
+            out = subprocess.run(["bash", "-c", f"APP_GRAPHICS=classic USER_CONF={d}/u.conf\n" + block.split("\n", 2)[2].rsplit("\n", 1)[0] + "\necho $APP_GRAPHICS"],
+                                 capture_output=True, text=True)
+            self.assertEqual(out.stdout.strip(), want, conf)
+        example = (ROOT / "windows-vm/windows-vm.conf.example").read_text()
+        self.assertIn("\nAPP_GRAPHICS=classic\n", example)
+
+    def test_fixed_size_windows_float_at_their_size(self):
+        launcher = (ROOT / "windows-vm" / "omarchy-enterprise-windows").read_text()
+        self.assertIn('"$QUEUE"/fixed.txt', launcher)
+        self.assertIn('hl.dsp.window.resize({ x = $w, y = $h, relative = false', launcher)
+        self.assertIn('[[ ${sized[$a]:-} == "$w $h" && ( $fl == true || $kind == min ) ]] && continue', launcher)
+        self.assertIn('[[ $kind == hidden ]]', launcher)
+        self.assertIn('select(.workspace.name != "special:oe-winapp-hidden")', launcher)
+        # the first window of a new app is not tiled when it cannot be resized
+        settle = launcher[launcher.index("settle_new_window() {"):]
+        self.assertLess(settle.index('fixed.txt" && exit 0'), settle.index('action = \\"off\\"'))
+
+    def test_app_title_bars(self):
+        # omarchy by default (Windows' title bar off); windows only when the system or the user asks
+        text = self.LAUNCHER.read_text()
+        self.assertIn(" APP_TITLE_BARS=omarchy\n", text)
+        self.assertIn('printf \'%s\\n\' "$APP_TITLE_BARS" > "$QUEUE/titlebars.txt"', text)
+        self.assertNotIn("/wm-class:", text)   # FreeRDP names the windows RAIL:<window id>
+        self.assertIn('match = { class = "^(oe-winapp.*|RAIL:[0-9A-Fa-f]+)$" }', text)
+        start = text.index("if [[ -r $USER_CONF ]] && grep -qE '^APP_TITLE_BARS")
+        block = text[start:text.index("\n", text.index("[[ $APP_TITLE_BARS == windows ]]"))]
+        d = Path(tempfile.mkdtemp())
+        for conf, want in (("", "omarchy"), ("APP_TITLE_BARS=windows\n", "windows"), ("APP_TITLE_BARS=x\n", "omarchy")):
+            (d / "u.conf").write_text(conf)
+            out = subprocess.run(["bash", "-c", f"APP_TITLE_BARS=omarchy USER_CONF={d}/u.conf\n{block}\necho $APP_TITLE_BARS"],
+                                 capture_output=True, text=True)
+            self.assertEqual(out.stdout.strip(), want, conf)
+        self.assertIn("\nAPP_TITLE_BARS=omarchy\n", (ROOT / "windows-vm/windows-vm.conf.example").read_text())
+
+    def test_manage_from_a_terminal_leaves_the_password_to_systemctl(self):
+        # two polkit agents for one program were refused: from a terminal systemctl asks for the password itself
+        d = Path(tempfile.mkdtemp())
+        for tool in ("systemctl", "omarchy-enterprise"):
+            (d / tool).write_text(f"#!/bin/bash\necho {tool} \"$@\"\n")
+            (d / tool).chmod(0o755)
+        script = self.functions("manage") + "manage start x.service\n"
+        env = {"PATH": f"{d}:/usr/bin:/bin", "DISPLAY": ":9"}
+        piped = subprocess.run(["bash", "-c", script], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual(piped.stdout.strip(), "omarchy-enterprise authorize -- systemctl start x.service")
+        tty = subprocess.run(["script", "-qec", f"bash -c {shlex.quote(script)}", "/dev/null"], env=env,
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertIn("systemctl start x.service", tty.stdout)
+        self.assertNotIn("authorize", tty.stdout)
+
+    def tools_dir(self, xrandr_lines, monitors, clients):
+        d = Path(tempfile.mkdtemp())
+        if xrandr_lines is None:  # xrandr missing or not answering
+            (d / "xrandr").write_text("#!/bin/bash\nexit 1\n")
+        else:
+            (d / "xrandr").write_text("#!/bin/bash\ncat <<'X'\nMonitors: %d\n%s\nX\n" % (len(xrandr_lines), "\n".join(xrandr_lines)))
+        (d / "xrandr").chmod(0o755)
+        (d / "monitors.json").write_text(json.dumps(monitors))
+        (d / "clients.json").write_text(json.dumps(clients))
+        (d / "hyprctl").write_text(f"""#!/bin/bash
+case "$1 $2" in
+  "monitors -j") cat {d}/monitors.json ;;
+  "clients -j") cat {d}/clients.json ;;
+  *) exit 0 ;;
+esac
+""")
+        (d / "hyprctl").chmod(0o755)
+        return d
+
+    def run_bash(self, d, script):
+        env = {"PATH": f"{d}:/usr/bin:/bin", "DISPLAY": ":9", "HOME": str(d)}
+        return subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, timeout=30)
+
+    def geometry(self, d):
+        q = d / "queue"
+        q.mkdir()
+        script = self.functions("x_monitors", "sync_geometry") + f"""
+QUEUE={q}; ZERO_SCALING=1
+sync_geometry
+for i in $(seq 1 40); do [[ -s {q}/geometry.txt ]] && break; sleep 0.1; done
+sleep 0.2; kill $GEOMETRY_PID 2>/dev/null; pkill -P $GEOMETRY_PID 2>/dev/null
+cat {q}/geometry.txt
+"""
+        r = self.run_bash(d, script)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return [line.split("\t")[:4] for line in r.stdout.splitlines() if line]
+
+    @staticmethod
+    def mon(mid, name, x, y=0, w=1920, h=1080, scale=1):
+        return {"id": mid, "name": name, "x": x, "y": y, "width": w, "height": h, "scale": scale,
+                "activeWorkspace": {"id": 1}, "specialWorkspace": {"id": 0}}
+
+    @staticmethod
+    def win(title, monitor, x, y, w, h):
+        return {"class": "oe-winapp-notepad", "initialClass": "oe-winapp", "mapped": True, "hidden": False, "title": title, "monitor": monitor,
+                "at": [x, y], "size": [w, h], "workspace": {"id": 1}}
+
+    def test_two_monitors_use_x11_positions(self):
+        # Omarchy: HDMI-A-3 on the left (0), DP-2 on the right (1920); XWayland: DP-2 at 0, HDMI-A-3 at 1920
+        d = self.tools_dir(
+            [" 0: +*DP-2 1920/527x1080/296+0+0  DP-2", " 1: +HDMI-A-3 1920/527x1080/296+1920+0  HDMI-A-3"],
+            [self.mon(0, "DP-2", 1920), self.mon(1, "HDMI-A-3", 0)],
+            [self.win("Edge", 1, 12, 38, 941, 1030), self.win("Notepad", 0, 2395, 245, 1114, 741)])
+        self.assertEqual(self.geometry(d), [["1932", "38", "941", "1030"], ["475", "245", "1114", "741"]])
+
+    def test_different_resolutions_and_scales(self):
+        # Omarchy: a 4K laptop screen at scale 2 (1920x1080 in Hyprland units) on the left, a 1080p monitor on the
+        # right; XWayland in pixels: eDP-1 3840x2160 at 0, DP-1 at 3840
+        d = self.tools_dir(
+            [" 0: +*eDP-1 3840/344x2160/194+0+0  eDP-1", " 1: +DP-1 1920/527x1080/296+3840+0  DP-1"],
+            [self.mon(0, "eDP-1", 0, 0, 3840, 2160, 2), self.mon(1, "DP-1", 1920)],
+            [self.win("Word", 0, 10, 40, 900, 500), self.win("Notepad", 1, 1930, 40, 800, 600)])
+        self.assertEqual(self.geometry(d), [["20", "80", "1800", "1000"], ["3850", "40", "800", "600"]])
+
+    def test_window_id_goes_with_each_window(self):
+        d = self.tools_dir([" 0: +*eDP-1 1920/344x1200/215+0+0  eDP-1"], [self.mon(0, "eDP-1", 0, 0, 1920, 1200)],
+                           [self.win("Notepad", 0, 100, 50, 800, 600) | {"initialClass": "RAIL:0003A1B2"},
+                            self.win("", 0, 900, 50, 400, 300) | {"class": "RAIL:0003A1C4", "initialClass": "RAIL:0003A1C4"},
+                            self.win("Old", 0, 10, 10, 200, 100),
+                            self.win("Other", 0, 10, 10, 200, 100) | {"class": "foot", "initialClass": "foot"}])
+        q = d / "queue"
+        self.geometry(d)
+        lines = [line.split("\t") for line in (q / "geometry.txt").read_text().splitlines()]
+        # the untitled window not named as an app (RAIL:0003A1C4: a popup) is not sent (1.3.0-13)
+        self.assertEqual(lines, [["100", "50", "800", "600", "0003A1B2", "Notepad"], ["10", "10", "200", "100", "", "Old"]])
+
+    def test_popups_keep_the_size_and_place_windows_gives_them(self):
+        # Edge's hover popups were placed and sized by Hyprland (a large cascaded floating window), sent back to Windows
+        # and made that large: big black boxes. A popup (fixed.txt "popup", Windows' rectangle) is never sent back and
+        # is put where Windows has it. Omarchy: HDMI-A-3 left (0), DP-2 right (1920); XWayland: DP-2 at 0, HDMI-A-3 at 1920
+        d = self.tools_dir(
+            [" 0: +*DP-2 1920/527x1080/296+0+0  DP-2", " 1: +HDMI-A-3 1920/527x1080/296+1920+0  HDMI-A-3"],
+            [self.mon(0, "DP-2", 1920), self.mon(1, "HDMI-A-3", 0)],
+            [self.win("Edge", 0, 1930, 38, 1896, 1030) | {"initialClass": "RAIL:000101DA", "address": "0xa1"},
+             self.win("", 0, 2402, 245, 1100, 734) | {"class": "RAIL:00030326", "initialClass": "RAIL:00030326",
+                                                      "address": "0xb2", "floating": True}])
+        (d / "hyprctl").write_text(f"""#!/bin/bash
+case "$1 $2" in
+  "monitors -j") cat {d}/monitors.json ;;
+  "clients -j") cat {d}/clients.json ;;
+  *) printf '%s\\n' "$*" >> {d}/calls ;;
+esac
+""")
+        q = d / "queue"
+        q.mkdir()
+        (q / "fixed.txt").write_text("00030326\t322\t158\tpopup\t2100\t300\n")
+        script = self.functions("x_monitors", "sync_geometry") + f"""
+QUEUE={q}; ZERO_SCALING=1
+sync_geometry
+for i in $(seq 1 40); do [[ -s {q}/geometry.txt && -s {d}/calls ]] && break; sleep 0.1; done
+sleep 0.2; kill $GEOMETRY_PID 2>/dev/null; pkill -P $GEOMETRY_PID 2>/dev/null; true
+"""
+        r = self.run_bash(d, script)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        lines = [line.split("\t")[4] for line in (q / "geometry.txt").read_text().splitlines()]
+        self.assertEqual(lines, ["000101DA"])
+        calls = (d / "calls").read_text()
+        # X 2100,300 is on HDMI-A-3 (X 1920..3840), which Hyprland has at 0: Hyprland 180,300
+        self.assertIn("x = 322, y = 158", calls)
+        self.assertIn('x = 180, y = 300, relative = false, window = "address:0xb2"', calls)
+        self.assertNotIn("0xa1", calls)
+        # A popup whose corner is outside every monitor in Windows (left of X 0): placed on the nearest monitor (DP-2,
+        # Hyprland 1920): x = 1920 - 106
+        (q / "fixed.txt").write_text("00030326\t322\t158\tpopup\t-106\t1070\n")
+        (d / "calls").unlink()
+        r = self.run_bash(d, script)
+        self.assertIn("x = 1814, y = 1070, relative = false", (d / "calls").read_text())
+        (q / "fixed.txt").write_text("00030326\t322\t158\tpopup\t2100\t300\n")
+        # Already where Windows has it: nothing to do. Back at Hyprland's own place (the popup was hidden and shown
+        # again): placed again
+        for where, again in (([180, 300], False), ([2402, 245], True)):
+            clients = json.loads((d / "clients.json").read_text())
+            clients[1].update({"at": where, "size": [322, 158] if not again else [1100, 734]})
+            (d / "clients.json").write_text(json.dumps(clients))
+            (d / "calls").unlink(missing_ok=True)
+            (q / "geometry.txt").unlink(missing_ok=True)
+            r = self.run_bash(d, script.replace("-s {d}/calls ]]".format(d=d), "-s {d}/calls || $i -gt 20 ]]".format(d=d)))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual((d / "calls").exists(), again, where)
+
+    def test_floating_window_past_its_monitor_is_made_to_fit_once_it_stops(self):
+        # Edge floating at 2366,209 1906x1020 on DP-2 (Hyprland 1920..3840, bar 26 px on top) went 432 px past the right
+        # edge: cut. Once still, it fits inside the monitor; a window being dragged (moving) is left alone.
+        d = self.tools_dir(
+            [" 0: +*DP-2 1920/527x1080/296+0+0  DP-2", " 1: +HDMI-A-3 1920/527x1080/296+1920+0  HDMI-A-3"],
+            [self.mon(0, "DP-2", 1920) | {"reserved": [0, 26, 0, 0]}, self.mon(1, "HDMI-A-3", 0)],
+            [self.win("Edge", 0, 2366, 209, 1906, 1020) | {"address": "0xc1", "floating": True},
+             self.win("Notepad", 1, 100, 100, 800, 600) | {"address": "0xc2", "floating": True}])
+        (d / "hyprctl").write_text(f"""#!/bin/bash
+case "$1 $2" in
+  "monitors -j") cat {d}/monitors.json ;;
+  "clients -j") cat {d}/clients.json ;;
+  *) printf '%s\\n' "$*" >> {d}/calls ;;
+esac
+""")
+        q = d / "queue"
+        q.mkdir()
+        script = self.functions("x_monitors", "sync_geometry") + f"""
+QUEUE={q}; ZERO_SCALING=1
+sync_geometry
+for i in $(seq 1 40); do [[ -s {d}/calls ]] && break; sleep 0.1; done
+sleep 0.2; kill $GEOMETRY_PID 2>/dev/null; pkill -P $GEOMETRY_PID 2>/dev/null; true
+"""
+        r = self.run_bash(d, script)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        calls = (d / "calls").read_text()
+        self.assertIn('x = 1906, y = 1020, relative = false, window = "address:0xc1"', calls)
+        self.assertIn('x = 1934, y = 60, relative = false, window = "address:0xc1"', calls)
+        self.assertNotIn("0xc2", calls)
+
+    def test_untitled_windows_not_yet_named_are_never_sent_to_windows(self):
+        # An untitled RAIL window (a popup the starter has not listed yet) was sent to Windows at Hyprland's large
+        # cascaded size: a black box. Only titled or named app windows are sent.
+        d = self.tools_dir([" 0: +*eDP-1 1920/344x1200/215+0+0  eDP-1"], [self.mon(0, "eDP-1", 0, 0, 1920, 1200)],
+                           [self.win("Notepad", 0, 100, 50, 800, 600),
+                            self.win("", 0, 410, 173, 1100, 734) | {"class": "RAIL:000302A6", "initialClass": "RAIL:000302A6"}])
+        self.assertEqual(self.geometry(d), [["100", "50", "800", "600"]])
+
+    def test_untitled_popups_float_on_their_own_account(self):
+        # Omarchy floating workspaces opened every new window at up to 1100x734: Edge link bubbles became large black
+        # boxes. Proved on a test Hyprland with the Omarchy config: an untitled RAIL window keeps its own size.
+        launcher = self.LAUNCHER.read_text()
+        self.assertIn('o.window({ class = "^RAIL:[0-9A-Fa-f]+$", title = "^$" }, { name = "oe-winapp-popup", float = true })', launcher)
+        self.assertIn("if not _G.oe_winapp_popup_rule then _G.oe_winapp_popup_rule = true;", launcher)
+
+    def test_one_monitor(self):
+        d = self.tools_dir([" 0: +*eDP-1 1920/344x1200/215+0+0  eDP-1"], [self.mon(0, "eDP-1", 0, 0, 1920, 1200)],
+                           [self.win("Notepad", 0, 100, 50, 800, 600)])
+        self.assertEqual(self.geometry(d), [["100", "50", "800", "600"]])
+
+    def test_without_xrandr_the_old_way(self):
+        d = self.tools_dir(None, [self.mon(0, "DP-2", 1920), self.mon(1, "HDMI-A-3", 0)],
+                           [self.win("Notepad", 0, 2395, 245, 1114, 741)])
+        self.assertEqual(self.geometry(d), [["2395", "245", "1114", "741"]])
+
+    def test_freerdp_gets_every_monitor_primary_at_zero(self):
+        fn = self.functions("multimon_args")
+        def args(*lines):
+            r = subprocess.run(["bash", "-c", fn + 'multimon_args "$@"', "x", *lines], capture_output=True, text=True)
+            return r.stdout.split()
+        self.assertEqual(args("0 DP-2 1920 0 1920 1080", "1 HDMI-A-3 0 0 1920 1080"), ["/multimon", "/monitors:1,0"])
+        self.assertEqual(args("0 DP-2 0 0 1920 1080", "1 HDMI-A-3 1920 0 1920 1080", "2 DP-3 3840 0 1920 1080"),
+                         ["/multimon", "/monitors:0,1,2"])
+        self.assertEqual(args("0 eDP-1 0 0 1920 1200"), [])
+        self.assertEqual(args(), [])
+        self.assertEqual(args("0 A 10 0 100 100", "1 B 200 0 100 100"), [])
+        self.assertIn('RDP_ARGS+=("${MULTIMON[@]}")', self.LAUNCHER.read_text())
+
+    def test_doctor_warns_without_xrandr_on_two_monitors(self):
+        from oe import winapp_doctor as d
+        monitors = json.dumps([self.mon(0, "DP-2", 1920), self.mon(1, "HDMI-A-3", 0)])
+        def run(args, **kw):
+            if args[0] == "hyprctl":
+                return subprocess.CompletedProcess(args, 0, stdout=monitors)
+            return subprocess.CompletedProcess(args, 1, stdout="")
+        with tempfile.TemporaryDirectory() as runtime, \
+                mock.patch.object(wa, "tools", return_value={"vm": True, "freerdp": True}), \
+                mock.patch.dict(os.environ, {"XDG_CACHE_HOME": str(Path(runtime, "k"))}):
+            env = {"XDG_RUNTIME_DIR": runtime, "USER": "u", "HOME": runtime, "DISPLAY": ":0"}
+            common = dict(run=run, env=env, port_open=lambda *a: True, sys_root=Path(runtime))
+            missing = d.report(d.diagnose(which=lambda n: None if n == "xrandr" else "/usr/bin/" + n, **common))
+            present = d.report(d.diagnose(which=lambda n: "/usr/bin/" + n, **common))
+        self.assertIn("WARN  monitors: several monitors but no xrandr", missing)
+        self.assertNotIn("monitors:", present)
+
+    def test_omarchy_theme_goes_to_windows(self):
+        d = Path(tempfile.mkdtemp())
+        theme = d / "home/.local/state/omarchy/current/theme"
+        theme.mkdir(parents=True)
+        (theme / "colors.toml").write_text('mode = "light"\naccent = "#1e66f5"\nbackground = "#eff1f5"\nforeground = "#4c4f69"\n')
+        q = d / "queue"
+        q.mkdir()
+        env = {"PATH": "/usr/share/omarchy/bin:/usr/bin:/bin", "HOME": str(d / "home")}
+        fake = d / "bin"
+        fake.mkdir()
+        if not Path("/usr/share/omarchy/bin/omarchy-theme-color").exists():
+            (fake / "omarchy-theme-color").write_text('#!/bin/bash\ncase "$3" in mode) echo light;; accent) echo "#1e66f5";; '
+                                                       'background) echo "#eff1f5";; foreground) echo "#4c4f69";; esac\n')
+            (fake / "omarchy-theme-color").chmod(0o755)
+            env["PATH"] = f"{fake}:/usr/bin:/bin"
+        r = subprocess.run(["bash", "-c", self.functions("write_theme") + f"QUEUE={q}; write_theme"], env=env,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((q / "theme.txt").read_text(), "mode=light\naccent=1e66f5\nbackground=eff1f5\nforeground=4c4f69\n")
+        self.assertEqual(oct((q / "theme.txt").stat().st_mode & 0o777), "0o600")
+        # a broken theme writes nothing (the Windows account keeps what it has)
+        (theme / "colors.toml").write_text('mode = "light"\naccent = "red; rm -rf /"\n')
+        subprocess.run(["bash", "-c", self.functions("write_theme") + f"QUEUE={q}; write_theme"], env=env, check=True)
+        self.assertFalse((q / "theme.txt").exists())
+        agent = (ROOT / "windows-vm/winapps-agent.ps1").read_text(encoding="utf-8")
+        for key in ("AppsUseLightTheme", "SystemUsesLightTheme", "AccentColor", "AccentColorInactive", "AccentColorMenu"):
+            self.assertIn(f"'{key}'", agent)
+        self.assertIn("theme.txt", agent)
+        self.assertIn("write_theme", self.LAUNCHER.read_text())

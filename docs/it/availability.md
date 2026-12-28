@@ -3,17 +3,19 @@
 Omarchy Enterprise è stato sviluppato su una postazione Omarchy fisica reale (la
 *postazione di riferimento*) unita a un dominio Active Directory reale, non solo con test
 offline o ambienti simulati. La versione 1.2.4 è stata provata su **Omarchy 4.6**
-(Hyprland 0.57, aquamarine 0.16) su quella postazione. Questa matrice separa ciò che è
-stato verificato lì da ciò che richiede ancora accettazione per i pacchetti rilasciati
-1.2.4 (`omarchy-enterprise 1.2.4-1`, `omarchy-enterprise-rdp 1.2.3-1`).
+(Hyprland 0.57, aquamarine 0.16) su quella postazione; le novità della 1.3.0 (Windows su
+richiesta, controllo prima dell'installazione, passthrough GPU sperimentale) sono coperte
+solo dai test offline. Questa matrice separa ciò che è stato verificato lì da ciò che
+richiede ancora accettazione per i pacchetti 1.3.0 (`omarchy-enterprise 1.3.0-15`,
+`omarchy-enterprise-rdp 1.3.0-2`).
 
 | Stato | Significato |
 | --- | --- |
-| `IMPLEMENTED` | La funzionalità è presente nella 1.2.4. |
+| `IMPLEMENTED` | La funzionalità è presente nella 1.3.0. |
 | `OFFLINE_TESTED` | I test di regressione coprono l'ambito indicato con fixture e adapter. |
 | `REFERENCE_HOST_TESTED` | Provata funzionalmente sulla postazione di riferimento durante lo sviluppo, nell'ambito indicato. |
 | `PENDING_RELEASE_ACCEPTANCE` | Ancora da accettare per il pacchetto rilasciato, ad esempio su un'installazione Omarchy pulita, o provata finora solo in parte. |
-| `ROADMAP` | Lavoro futuro; non disponibile nella 1.2.4. |
+| `ROADMAP` | Lavoro futuro; non disponibile nella 1.3.0. |
 
 | Flusso | Stato | Ambito già provato | Accettazione rimanente (`PENDING_RELEASE_ACCEPTANCE`) |
 | --- | --- | --- | --- |
@@ -25,6 +27,8 @@ stato verificato lì da ciò che richiede ancora accettazione per i pacchetti ri
 | Stampanti (CUPS) | `IMPLEMENTED`, `OFFLINE_TESTED`, `REFERENCE_HOST_TESTED` (parziale) | Postazione di riferimento: scoperta stampanti CUPS e ispezione code. Offline: adapter di scoperta e piani code IPP/IPPS. | Modifiche code (creazione, aggiornamento endpoint, annullamento) e relativo ripristino. |
 | Enterprise Guard, backup e ripristino | `IMPLEMENTED`, `OFFLINE_TESTED`, `REFERENCE_HOST_TESTED` | Postazione di riferimento: controlli baseline Guard e relativo hook Pacman, backup configurazione e ripristino. Offline: policy e ripristino mirato. | Accettazione su installazione pulita e revisione hook per sito. |
 | Area di lavoro Windows opzionale | `IMPLEMENTED`, `OFFLINE_TESTED`, `REFERENCE_HOST_TESTED` | Postazione di riferimento: macchine virtuali Windows con Dockur, Docker e QEMU, configurazione storage VM e policy di avvio manuale. Offline: pianificazione e comportamento adapter. | Percorso connessione FreeRDP loopback e isolamento rete del guest su installazione pulita; i supporti con licenza restano responsabilità dell'utente. |
+| Windows su richiesta, controllo prima dell'installazione (1.3.0) | `IMPLEMENTED`, `OFFLINE_TESTED` | Offline: avvio e ripresa dal lanciatore, pausa e spegnimento pulito per inattività, rinvio con sessioni aperte o Windows occupato, controllo prima dell'installazione. | Tutto su una VM Windows reale e un'installazione reale. |
+| Passthrough GPU (1.3.0, sperimentale) | `IMPLEMENTED`, `OFFLINE_TESTED` | Offline: controllo in sola lettura, rifiuto su PC con una GPU, backup e ripristino completo, file di avvio di Omarchy 4.x con strumenti simulati. Postazione di riferimento: solo il controllo (una GPU, nulla cambiato). | Configurazione, modalità e annullamento su un PC reale con due GPU. |
 | Desktop Remoto con accesso Active Directory (`omarchy-enterprise-rdp`) | `IMPLEMENTED`, `OFFLINE_TESTED`, `REFERENCE_HOST_TESTED` | Postazione di riferimento, Windows 10 `mstsc` contro un dominio AD reale: TLS e NLA con Kerberos tramite account macchina (user-to-user), autorizzazione per gruppi AD, rifiuto NTLM per nome, subentro postazione, multisessione con desktop Hyprland indipendenti per due utenti AD e per lo stesso utente, una sessione per utente, privacy console (monitor spento, input locale disabilitato, blocco alla disconnessione), installato dal pacchetto. | Connessioni per indirizzo IP (NTLMv2 verificato dal dominio tramite winbind), rifiuto di un utente fuori dai gruppi consentiti e di un account disabilitato, test dal vivo di subentro, timeout disconnessione e inattività, accettazione su installazione pulita, revisione di sicurezza indipendente. |
 | Gestione Desktop Remoto nel Control Center, menu terminale e compatibilità aggiornamenti | `IMPLEMENTED`, `OFFLINE_TESTED`, `REFERENCE_HOST_TESTED` | Postazione di riferimento: stato servizio dal vivo, impostazioni, sessioni, verifica compatibilità dopo aggiornamenti, icona e traduzione italiana. Offline: ricompilazione della patch sessione remota dal sorgente ufficiale aquamarine 0.15.1 (applicabile anche a 0.16.0). | Ricompilazione dal vivo dopo un aggiornamento di aquamarine. |
 | Directory LDAP, contatti e calendari (Thunderbird, CardDAV, CalDAV, vCard) | `IMPLEMENTED`, `OFFLINE_TESTED` | Offline: dominio LDAP SSSD, AutoConfig Thunderbird e validazione vCard, applicazione con rollback. | Test dal vivo contro un server LDAP e un server CardDAV/CalDAV. |

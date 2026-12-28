@@ -38,6 +38,39 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+## GPU passthrough scripts (omacom/omarchy#3454)
+
+The scripts in [gpu-passthrough](gpu-passthrough), installed in `/usr/lib/omarchy-enterprise/gpu-passthrough/`,
+are taken from [omacom/omarchy pull request #3454](https://github.com/omacom/omarchy/pull/3454) by Sławomir
+Andreasik (GitHub `slawomir-andreasik`), commit `30257e2162dc97f07183194e354569b39b45a1b0`, and adapted for Omarchy
+Enterprise ([UPSTREAM.md](gpu-passthrough/UPSTREAM.md), [CHANGES.md](gpu-passthrough/CHANGES.md)). The pull request
+was submitted to the Omarchy repository, which is distributed under the MIT License below; it was closed without
+being merged. Each file keeps its copyright notice. GPU passthrough based on the work of Sławomir Andreasik
+(omacom/omarchy#3454), suggested by Dave (@emmybearretro) in #3.
+
+MIT License
+
+Copyright (c) David Heinemeier Hansson
+Copyright (c) Sławomir Andreasik and the Omarchy contributors (pull request #3454)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 ## Separately supplied components
 
 The optional Enterprise lab engine uses hypr-rdp, IronRDP (MIT or Apache-2.0)

@@ -9,12 +9,29 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 VM = ROOT / "windows-vm"
 
 
+FAKE_OE = (
+    # 1.3.0: the launcher asks `omarchy-enterprise vm wait-rdp` whether Windows answers RDP and shows the
+    # "Starting Windows…" notices through `omarchy-enterprise vm notice`; authorize runs the command it is given.
+    'echo "omarchy-enterprise $*" >> {tmp}/calls\n'
+    'case "$1 $2" in\n'
+    '  "authorize --") shift 2; exec "$@" ;;\n'
+    '  "vm wait-rdp") exit {ready} ;;\n'
+    '  "vm notice") echo "notice $3" >> {tmp}/notes ;;\n'
+    'esac\n'
+)
+
+
 class WindowsVmLauncherTests(unittest.TestCase):
     def test_launcher_is_valid_bash_and_keeps_the_password_off_the_command_line(self):
         launcher = VM / "omarchy-enterprise-windows"
         subprocess.run(["bash", "-n", str(launcher)], check=True)
         text = launcher.read_text()
         self.assertIn("/args-from:stdin", text)
+        self.assertIn("/TODO: implement/ { next }", text)
+        self.assertIn('return "${PIPESTATUS[1]}"', text)
+        # After a restart a GPU given to the VM is back with Omarchy: the launcher says so instead of failing.
+        self.assertIn("gpu_vm_blocked", text)
+        self.assertIn("/var/lib/omarchy-enterprise/gpu-vm.json", text)
         self.assertNotRegex(text, r"xfreerdp3[^\n|]*/p:")
         self.assertIn("secret-tool store", text)
 
@@ -59,8 +76,7 @@ esac''',
                 "sleep": "exit 0",
                 "secret-tool": "exit 1", "zenity": "exit 1", "xfreerdp3": "exit 0",
             }
-            if graphical:
-                fakes["omarchy-enterprise"] = f'echo "omarchy-enterprise $*" >> {tmp}/calls; [ "$1 $2" = "authorize --" ] && shift 2 && exec "$@"'
+            fakes["omarchy-enterprise"] = FAKE_OE.format(tmp=tmp, ready=0 if port_open else 1)
 
             for name, body in fakes.items():
                 (tmp / "bin" / name).write_text("#!/bin/bash\n" + body + "\n")
@@ -93,6 +109,14 @@ esac''',
         self.assertIn("start omarchy-enterprise-windows-start.service", calls)   # first run starts it
         self.assertNotIn("cannot start", notes)
 
+    def test_a_stopped_vm_is_started_with_a_notice_and_waited_for_over_rdp(self):
+        code, notes, calls = self._launch(unit_after_start="active", port_open=True)
+        self.assertIn("notice starting", notes)                      # "Starting Windows…"
+        self.assertIn("omarchy-enterprise vm wait-rdp", calls)
+        self.assertLess(calls.index("start omarchy-enterprise-windows-start.service"),
+                        calls.index("omarchy-enterprise vm wait-rdp"))
+        self.assertNotIn("cannot start", notes)
+
     def test_in_a_graphical_session_starting_the_vm_asks_for_authorization_in_a_window(self):
         # In a Remote Desktop session polkit's prompt would otherwise go to the physical screen.
         code, notes, calls = self._launch(unit_after_start="active", port_open=True, graphical=True)
@@ -122,6 +146,7 @@ esac''',
                 "nc": "exit " + ("0" if port_open else "1"),
                 "notify-send": f'echo "${{@: -1}}" >> {tmp}/notes',
                 "sleep": "exit 0",
+                "omarchy-enterprise": FAKE_OE.format(tmp=tmp, ready=0 if port_open else 1),
             }
             for name, body in fakes.items():
                 (tmp / "bin" / name).write_text("#!/bin/bash\n" + body + "\n")
@@ -155,6 +180,8 @@ esac''',
         self.assertEqual(code, 0)
         self.assertIn("stop omarchy-enterprise-windows-pause.service", calls)
         self.assertIn("Windows VM resumed", notes)
+        self.assertIn("notice resuming", notes)                      # "Resuming Windows…"
+        self.assertIn("omarchy-enterprise vm wait-rdp --timeout 30", calls)
 
         code, _out, notes, _calls = self._run_flag("--resume", running=True, paused=True, port_open=False)
         self.assertEqual(code, 1)

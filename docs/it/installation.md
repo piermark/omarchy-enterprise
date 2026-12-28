@@ -1,7 +1,7 @@
 # Installazione e verifica
 
 Il sistema supportato è Omarchy 4.6 o 4.5 (basato su Arch Linux) su
-x86_64. La versione 1.2.4 è stata provata su Omarchy 4.6.1 (Hyprland 0.57). Le funzionalità sono state provate durante lo sviluppo su una
+x86_64. La versione 1.3.0 si basa sulla 1.2.4, provata su Omarchy 4.6.1 (Hyprland 0.57). Le funzionalità sono state provate durante lo sviluppo su una
 workstation Omarchy fisica di riferimento e il pacchetto firmato è stato
 installato dal repository pacman firmato in un ambiente Arch pulito; il
 collaudo su un'installazione pulita di Omarchy è ancora da completare (vedere
@@ -33,6 +33,21 @@ sudo pacman -Syu omarchy-enterprise
 
 L'impronta deve essere `CDBB 05E0 13F4 F1E8 BBE8  F000 6E3D 9649 B45A DEC7`.
 Gli aggiornamenti arrivano con `sudo pacman -Syu`.
+
+## Pacchetti per Active Directory (facoltativi)
+
+`samba`, `sssd`, `krb5` e `smbclient` sono dipendenze facoltative, non installate con `omarchy-enterprise`. Il
+**profilo Standalone non ne ha bisogno**: installali solo su una postazione che entrerà in un dominio Active
+Directory o userà gli strumenti di dominio. Prima dell'unione al dominio la configurazione controlla i comandi `net`
+e `testparm` (Samba), `kinit` (krb5), `sssctl` (SSSD) e `visudo` (sudo, di solito già presente); i Criteri di gruppo
+e i controlli SMB usano anche `smbclient`. Installali con:
+
+```sh
+sudo pacman -S --needed samba sssd krb5 smbclient
+```
+
+Per la diagnosi DNS di Active Directory installa anche `bind` (`dig`, `nslookup`). Le altre dipendenze facoltative
+sono elencate da `pacman -Qi omarchy-enterprise`.
 
 ## Pacchetto precompilato
 

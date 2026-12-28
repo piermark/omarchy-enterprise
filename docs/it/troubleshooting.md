@@ -9,6 +9,8 @@
 | Approvazione rifiutata | Genera un nuovo piano dal passaggio originale. Confronta le modifiche di proprietà e dipendenze prima dell'approvazione. |
 | Voce SMB mancante | Controlla il rilascio della policy attendibile, l'appartenenza ai gruppi nativi, il ticket e il registro segnalibri privato. |
 | Conflitto stampante | Verifica localmente descrizione di proprietà, endpoint e lavori in sospeso. Conserva la ricevuta interrotta per la riconciliazione. |
+| Gli schermi si spengono e si riaccendono sulla schermata di blocco | Accesso e SSH → Prova i monitor, poi Tieni collegato per il monitor che si scollega; riavvia. Vedi [accesso](sign-in-and-ssh.md#schermi-che-si-riaccendono-sulla-schermata-di-blocco). |
+| Una stampante stampa pagine di codice | Stampanti → Aggiungi PJL sulla coda. Vedi [stampanti](printers.md#una-stampante-stampa-pagine-di-codice). |
 | Guest Windows irraggiungibile | Conserva disco e container. Verifica identità dichiarata, stato del ciclo di vita, supporto certificati FreeRDP e qualificazione di rete. |
 
 Per errori di identità di dominio, controlla il DNS usato da SSSD per scoprire AD, la

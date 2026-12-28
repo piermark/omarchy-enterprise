@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: MIT
 """Window classes of Windows apps on the one shared RemoteApp connection, and the list of the VM's programs.
 
-FreeRDP gives every RemoteApp window the same class (--wm-class oe-winapp): the dock and window rules could not
-tell Word from Excel. The starter in the VM writes which program owns each window title (owners.txt in the
+FreeRDP names every RemoteApp window RAIL:<window id> (no fixed class since 1.3.0, so that Hyprland keeps the
+Windows window id as the window's initial class for the launcher): the dock and window rules could not tell Word
+from Excel. The starter in the VM writes which program owns each window title (owners.txt in the
 private queue); while the connection runs, this watcher sets the X11 WM_CLASS of each app window to
-oe-winapp-<app id> (Hyprland follows the change), or oe-winapp-<program> for programs not in the menu.
+oe-winapp-<app id> (Hyprland follows the change), or oe-winapp-<program> for programs not in the menu, or
+oe-winapp until its program is known. A RAIL: window is renamed only once it is shown (mapped), after Hyprland took
+its initial class.
 
 It also keeps the list of programs found in the VM (apps.json, written by the starter once per connection) in
 ~/.cache/omarchy-enterprise/winapps-found.json for the Control Center, and gives menu entries their icon.
@@ -21,6 +24,25 @@ import time
 from pathlib import Path, PureWindowsPath
 
 PREFIX = "oe-winapp"
+RAIL = re.compile(r"^RAIL:[0-9A-Fa-f]+$")
+
+
+def classify(x, owners, programs):
+    """Sets the class of each RemoteApp window (see the module text)."""
+    for window in x.windows():
+        current = x.window_class(window)
+        if not current:
+            continue
+        if RAIL.match(current):
+            if not x.viewable(window):
+                continue
+        elif not current.startswith(PREFIX):
+            continue
+        wanted = class_for(x.title(window) or "", owners, programs) if owners else None
+        if not wanted and RAIL.match(current):
+            wanted = PREFIX
+        if wanted and wanted != current:
+            x.set_class(window, wanted)
 
 
 def class_for(title, owners, programs):
@@ -97,6 +119,17 @@ def refresh_icons(found):
 
 # ---------------------------------------------------------------- X11 (libX11 through ctypes, no extra package)
 
+class _WindowAttributes(ctypes.Structure):
+    _fields_ = [("x", ctypes.c_int), ("y", ctypes.c_int), ("width", ctypes.c_int), ("height", ctypes.c_int),
+                ("border_width", ctypes.c_int), ("depth", ctypes.c_int), ("visual", ctypes.c_void_p),
+                ("root", ctypes.c_ulong), ("class_", ctypes.c_int), ("bit_gravity", ctypes.c_int),
+                ("win_gravity", ctypes.c_int), ("backing_store", ctypes.c_int), ("backing_planes", ctypes.c_ulong),
+                ("backing_pixel", ctypes.c_ulong), ("save_under", ctypes.c_int), ("colormap", ctypes.c_ulong),
+                ("map_installed", ctypes.c_int), ("map_state", ctypes.c_int), ("all_event_masks", ctypes.c_long),
+                ("your_event_mask", ctypes.c_long), ("do_not_propagate_mask", ctypes.c_long),
+                ("override_redirect", ctypes.c_int), ("screen", ctypes.c_void_p)]
+
+
 class X11:
     WM_CLASS, STRING = 67, 31
 
@@ -120,6 +153,7 @@ class X11:
                                          ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_void_p)]
         x.XChangeProperty.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_int,
                                       ctypes.c_int, ctypes.c_char_p, ctypes.c_int]
+        x.XGetWindowAttributes.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p]
         x.XFree.argtypes = [ctypes.c_void_p]
         x.XFlush.argtypes = [ctypes.c_void_p]
         x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
@@ -168,6 +202,12 @@ class X11:
         raw = self._property(window, self.net_name, self.utf8) or self._property(window, 39, self.STRING)  # WM_NAME
         return raw.decode("utf-8", "replace") if raw else None
 
+    def viewable(self, window):
+        attrs = _WindowAttributes()
+        if not self.lib.XGetWindowAttributes(self.display, window, ctypes.byref(attrs)):
+            return False
+        return attrs.map_state == 2 and not attrs.override_redirect   # IsViewable, managed by Hyprland
+
     def set_class(self, window, name):
         value = f"{PREFIX}\0{name}\0".encode()
         self.lib.XChangeProperty(self.display, window, self.WM_CLASS, self.STRING, 8, 0, value, len(value))
@@ -185,15 +225,7 @@ def watch(run_dir, owner_pid, *, interval=0.5, x11=None):
         if now - programs_at > 5:
             programs = {a["program"].lower(): a["id"] for a in windows_apps.load()}
             programs_at = now
-        owners = read_owners(queue / "owners.txt")
-        if owners:
-            for window in x.windows():
-                current = x.window_class(window)
-                if not current or not current.startswith(PREFIX):
-                    continue
-                wanted = class_for(x.title(window) or "", owners, programs)
-                if wanted and wanted != current:
-                    x.set_class(window, wanted)
+        classify(x, read_owners(queue / "owners.txt"), programs)
         try:
             mtime = (queue / "apps.json").stat().st_mtime
         except OSError:

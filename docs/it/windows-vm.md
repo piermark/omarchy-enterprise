@@ -88,24 +88,72 @@ sessione Windows; un piccolo PowerShell nascosto nella VM avvia ogni programma c
 finestre delle app hanno la barra del titolo e i pulsanti di Omarchy come ogni altra app e seguono tutte le modalità di finestra di
 Omarchy (affiancate, scorrimento, flottanti, tutto schermo, workspace); dentro resta l'intestazione dell'app Windows.
 Un'app appena aperta entra nella disposizione affiancata (le sue finestre di dialogo restano flottanti); Super+T la rende flottante.
-La finestra Windows segue la dimensione data da Omarchy (affiancata, flottante, ridimensionata) se tutti i monitor
-hanno la stessa scala. Problema noto (1.2.0): dopo aver spostato la finestra di Edge, una parte può apparire tagliata;
-chiudere e riaprire Edge la mostra di nuovo intera.
+La finestra Windows segue la dimensione e la posizione date da Omarchy (affiancata, flottante, ridimensionata, spostata
+su un altro monitor), con uno o più monitor, anche di risoluzioni e scale diverse: Windows riceve tutti i monitor
+(con due o più serve `xorg-xrandr`; `omarchy-enterprise winapp doctor` lo controlla).
+Le app seguono il tema di Omarchy: chiare o scure come il tema, barre del titolo nel suo colore di sfondo, selezioni
+nel suo colore di accento (impostati nell'account Windows a ogni connessione e quando il tema cambia; Windows disegna
+comunque i propri controlli e caratteri). Edge e Chrome girano nella VM senza
+accelerazione grafica (la VM non ha una vera scheda grafica): con l'accelerazione la loro immagine restava dove era la
+finestra prima che Omarchy la spostasse o ridimensionasse. L'avviatore la disattiva nell'impostazione del browser
+mentre il browser è chiuso e li avvia con `--disable-gpu`. Una finestra di dialogo o un menu che si apre in parte fuori
+dai monitor viene spostato dentro il monitor più vicino.
+Le finestre sono disegnate dal desktop di Windows nella loro posizione reale (`APP_GRAPHICS=classic`, il predefinito
+in `windows-vm.conf`); `APP_GRAPHICS=gfx` usa le immagini per finestra di FreeRDP, che possono restare indietro quando
+una finestra viene spostata, ridimensionata o affiancata.
+
+La barra del titolo e il bordo di Windows vengono tolti dalle finestre delle app dove li disegna Windows
+(`APP_TITLE_BARS=omarchy`, il predefinito): un'app affiancata non ha barra e una flottante ha quella di Omarchy, come le
+app Linux (Super+W chiude). I programmi che disegnano da sé la barra (Edge, Chrome, Office, il nuovo Blocco note) la
+tengono. `APP_TITLE_BARS=windows` in `windows-vm.conf` o in `~/.config/omarchy-enterprise-windows.conf` mantiene le
+barre di Windows (per le finestre aperte dopo la connessione successiva).
+Le finestre che in Windows non si possono ridimensionare (dialoghi come la configurazione di PuTTY) restano
+flottanti alla loro misura, centrate, come i dialoghi a misura fissa delle app Linux; le finestre ridimensionabili si
+affiancano. Un'app affiancata in uno spazio più piccolo della sua misura minima in Windows (sembrava tagliata) diventa
+flottante a quella misura. Le finestre di servizio di Windows (input, shell, menu Start) vanno in uno spazio di lavoro
+nascosto invece di diventare riquadri vuoti.
 I menu di Windows 11 (per esempio *File* nel Blocco note) sono traslucidi e in RemoteApp apparivano come un rettangolo
 grigio vuoto: a ogni connessione il PowerShell nascosto disattiva gli *Effetti di trasparenza* dell'account Windows
 (Impostazioni → Personalizzazione → Colori; `EnableTransparency=0` nel suo registro), se sono attivi. Anche il desktop
 Windows completo dello stesso account resta senza trasparenze.
+Per lo stesso motivo le ombre sotto menu e suggerimenti e le animazioni di menu e suggerimenti (in RemoteApp riquadri
+neri traslucidi sopra Edge e le altre app) vengono spente nello stesso account (Impostazioni avanzate di sistema →
+Prestazioni → Effetti visivi). Le finestre a comparsa (menu, suggerimenti, anteprime dei link) restano dove e grandi
+quanto le mette Windows.
 
 ### Sospensione, avvio all'accesso, riconnessione
 
-- **Sospensione invece dello spegnimento**: dopo `SUSPEND_AFTER_MINUTES` (predefinito 15) senza connessioni alla VM
-  da questo PC (nessuna app Windows e nessun desktop Windows aperto, tutti gli utenti) la VM viene sospesa
-  (`docker pause`: memoria e programmi aperti restano, la VM non usa CPU). Aprire un'app la riprende in meno di un
-  secondo. `SUSPEND_AFTER_MINUTES=0` la disattiva. Controllo ogni minuto con `omarchy-enterprise-windows-idle.timer`.
-  Anche una sessione browser aperta sul viewer noVNC di dockur/windows (`WEB_PORT=8006` predefinito, `0` per
-  ignorarla) conta come connessione attiva. Le sessioni RDP verso altri computer non vengono mai conteggiate.
-  Puoi anche sospendere o riprendere manualmente con `omarchy-enterprise-windows --pause` / `--resume` (o dal
-  Centro di controllo → VM Windows), e controllare lo stato con `--status`.
+- **Windows su richiesta** (1.3.0, suggerito da @jdeal1725-sys nella #4): Windows non si avvia mai a mano. Aprire un'app Windows, *Apri con Windows* o il
+  desktop Windows avvia la VM se è spenta, o la riprende se è in pausa: una notifica dice "Avvio di Windows…" (o
+  "Ripresa di Windows…") e l'app si apre appena Windows risponde al Desktop remoto (il lanciatore aspetta una vera
+  risposta RDP, non solo la porta aperta: niente errori di connessione mentre Windows si avvia; dopo un minuto avvisa
+  che Windows è lento e continua ad aspettare).
+- **Pausa automatica** (attiva, 15 minuti): quando nessuna app Windows, desktop Windows o viewer noVNC di nessun
+  utente di questo PC è collegato da `SUSPEND_AFTER_MINUTES`, la VM va in pausa (`docker pause`: memoria e programmi
+  aperti restano, nessun uso di CPU) con una notifica; la prossima app la riprende subito. `AUTO_PAUSE=no` la
+  disattiva (anche `SUSPEND_AFTER_MINUTES=0`, come nella 1.2).
+- **Spegnimento automatico** (disattivato, 60 minuti): `AUTO_SHUTDOWN=yes` spegne Windows in modo pulito
+  (`docker stop`: Windows riceve lo spegnimento ACPI e fino a `SHUTDOWN_TIMEOUT`, 300 s, per chiudersi) dopo
+  `SHUTDOWN_AFTER_MINUTES` senza connessioni, contati dall'ultima connessione, anche mentre è in pausa. Mai con una
+  connessione aperta (ricontrollato subito prima) e mai con Windows occupato: se il container usa più di
+  `BUSY_CPU_PERCENT` (25%) di CPU per 30 s, di solito Windows Update, lo spegnimento è rimandato di 30 minuti e
+  Windows resta acceso per finire gli aggiornamenti. Una VM in pausa viene ripresa per un minuto prima di questo
+  controllo. La prossima app riavvia Windows.
+- **Protezioni**: un controllo alla volta (lock), nulla nei primi 5 minuti dopo l'avvio o la ripresa di Windows
+  (nessun ciclo avvio/pausa), connessioni non contabili (`ss` assente o in errore) = "in uso". Ogni decisione va nel
+  registro: `journalctl -u omarchy-enterprise-windows-idle`.
+- **Impostazioni**: Centro di controllo → VM Windows (*Pausa automatica*, *Minuti prima della pausa*, *Spegnimento
+  automatico*, *Minuti prima dello spegnimento*) o riga di comando:
+
+  | Comando | |
+  |---|---|
+  | `omarchy-enterprise vm status` | stato (in esecuzione, in pausa, spenta), timer, tempo di inattività |
+  | `omarchy-enterprise vm idle on [--timeout 15]` / `off` / `timeout N` / `status` | pausa automatica |
+  | `omarchy-enterprise vm shutdown on [--timeout 60]` / `off` / `timeout N` / `status` | spegnimento automatico |
+
+  Le modifiche richiedono i diritti di amministratore (`sudo` chiede la password). Anche `omarchy-enterprise
+  diagnostics` e `omarchy-enterprise winapp doctor` mostrano stato e timer.
+- A mano: `omarchy-enterprise-windows --pause` / `--resume` / `--status`, o Centro di controllo → VM Windows.
   Un vero salvataggio su disco (libvirt *managedsave*) non è possibile: la VM gira in un container Docker.
 - **Avvio all'accesso**: `PRESTART=apps` (predefinito) avvia la VM in background quando accede un utente che ha app
   della VM nel menu, così la prima app si apre subito; `all` per tutti, `no` mai.
@@ -122,8 +170,8 @@ Windows completo dello stesso account resta senza trasparenze.
   gestore file per i tipi che il programma conosce: Word, Excel, PowerPoint, PDF…). La cartella home è condivisa
   con la sessione delle app come `\\tsclient\home`, quindi `~/Documenti/a.docx` si apre come
   `\\tsclient\home\Documenti\a.docx`. Solo file nella cartella home. Le app Wine ricevono il file come `Z:\…`.
-- **HiDPI**: Windows disegna le app alla scala del monitor Omarchy (`/scale-desktop`, qualsiasi percentuale, per
-  esempio 125% o 150%).
+- **HiDPI**: Windows disegna le app alla scala del monitor Omarchy attivo quando si apre la connessione delle app
+  (`/scale-desktop`, qualsiasi percentuale, per esempio 125% o 150%); Windows ha una sola dimensione del testo per tutti i monitor.
 - L'elenco dei programmi della VM si aggiorna da solo una volta per connessione delle app; il Centro di controllo
   mostra l'ultimo.
 - **Ripiego**: senza XWayland o `xfreerdp3` l'icona Windows apre il desktop Windows con `sdl-freerdp3` (Wayland
@@ -261,6 +309,10 @@ benefici apprezzabili e non è consigliata.
 > funzione è distinta anche dall'opzione `umu-launcher`/Proton di Omarchy Enterprise per le app Windows da
 > ufficio sul PC host.
 
+Per una configurazione completa su un PC con due GPU (configurazione di avvio, modalità della GPU, Looking Glass)
+vedi la [guida al passthrough completo della GPU](gpu-passthrough.md) (`omarchy-enterprise gpu`, basato sul lavoro di
+Sławomir Andreasik, omacom/omarchy#3454).
+
 ### Controllo dell'hardware
 
 Esegui `omarchy-enterprise winapp gpu status` (o `omarchy-enterprise winapp doctor`) per verificare in sola
@@ -299,7 +351,7 @@ lettura i gruppi IOMMU, le GPU PCI presenti e il supporto SR-IOV.
 
 ### Rischi e riferimenti upstream
 
-- **Sperimentale**: nella 1.2.4 il passthrough GPU è opt-in e non testato su hardware reale.
+- **Sperimentale**: il passthrough GPU è opt-in e non testato su hardware reale (1.2.4 e 1.3.0); vedi anche [gpu-passthrough.md](gpu-passthrough.md).
 - I driver DKMS esterni (`i915-sriov-dkms`) possono rompersi con gli aggiornamenti del kernel su Arch/Omarchy
   e compromettere lo schermo host.
 - L'opzione upstream `GPU: "Y"` + `/dev/dri` di `dockur/windows` è pensata per la transcodifica video su

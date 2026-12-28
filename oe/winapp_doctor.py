@@ -7,6 +7,7 @@ the messages of the last connection and of the starter in the VM (RemoteApp not 
 session left open). Each check is (level, name, detail): level OK, INFO, WARN or FAIL."""
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -15,14 +16,15 @@ import subprocess
 import time
 from pathlib import Path
 
-from . import windows_apps
+from . import vm_idle, windows_apps
 
 START_UNIT = "omarchy-enterprise-windows-start.service"
 PAUSE_UNIT = "omarchy-enterprise-windows-pause.service"
 IDLE_TIMER = "omarchy-enterprise-windows-idle.timer"
-IDLE_STATE = Path("/run/omarchy-enterprise/windows-vm-idle-since")
+IDLE_STATE = vm_idle.STATE
 DEFAULTS = {"CONTAINER": "windows", "HOST": "127.0.0.1", "PORT": "3389", "WEB_PORT": "8006", "DOMAIN_LOGIN": "yes",
             "DOMAIN_NETBIOS": "", "SUSPEND_AFTER_MINUTES": "15", "PRESTART": "apps",
+            "AUTO_PAUSE": "yes", "AUTO_SHUTDOWN": "no", "SHUTDOWN_AFTER_MINUTES": "60",
             "GPU_PASSTHROUGH": "off", "GPU_PCI": ""}
 # FreeRDP messages of the last connection → (level, what it means)
 LOG_PATTERNS = (
@@ -124,6 +126,13 @@ def diagnose(*, run=subprocess.run, env=None, conf=None, port_open=_port_open, w
         add("WARN", "client", "no xfreerdp3 or XWayland in this session: apps open in the Windows desktop (sdl-freerdp3)")
     else:
         add("FAIL", "client", "FreeRDP is not installed (sudo pacman -S freerdp)")
+    # Two or more monitors: the launcher reads XWayland's monitors with xrandr to give Windows all of them
+    try:
+        monitors = json.loads(run(["hyprctl", "monitors", "-j"], capture_output=True, text=True, timeout=5).stdout or "[]")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        monitors = []
+    if len([m for m in monitors if not str(m.get("name", "")).startswith("hypr-rdp")]) > 1 and not which("xrandr"):
+        add("WARN", "monitors", "several monitors but no xrandr: apps on the other monitors show empty (sudo pacman -S xorg-xrandr)")
     # VM state
     state, paused = _active(START_UNIT, run), _active(PAUSE_UNIT, run) == "active"
     if state == "active" and paused:
@@ -141,23 +150,32 @@ def diagnose(*, run=subprocess.run, env=None, conf=None, port_open=_port_open, w
             add("FAIL", "port", f"{conf['HOST']}:{conf['PORT']} is used by another service: the VM cannot start")
     minutes = conf.get("SUSPEND_AFTER_MINUTES", "15")
     timer = _active(IDLE_TIMER, run)
+    idle = vm_idle.settings(conf)
     if not re.fullmatch(r"\d+", minutes):
         add("WARN", "suspend", f"invalid SUSPEND_AFTER_MINUTES={minutes!r} in windows-vm.conf (expected a non-negative integer)")
-    elif minutes == "0":
-        add("INFO", "suspend", "automatic suspension is off (SUSPEND_AFTER_MINUTES=0)")
+    elif not idle["pause"]:
+        add("INFO", "suspend", "automatic suspension is off (" + ("SUSPEND_AFTER_MINUTES=0" if minutes == "0" else "AUTO_PAUSE=no") + ")")
     else:
         if not which("ss"):
             add("WARN", "suspend", "ss (iproute2) is not installed: automatic suspension cannot check active connections")
         else:
             add("OK" if timer == "active" else "WARN", "suspend",
                 f"after {minutes} minutes without connections" + ("" if timer == "active" else f" — but {IDLE_TIMER} is not active"))
-        if state == "active" and not paused and idle_state is not None:
-            try:
-                since = int(Path(idle_state).read_text(encoding="utf-8").strip())
-                elapsed = max(0, int((time.time() - since) // 60))
-                add("INFO", "idle", f"no active connections for {elapsed} min (suspends at {minutes} min)")
-            except (OSError, ValueError):
-                pass
+    if idle["shutdown"]:
+        add("OK" if timer == "active" else "WARN", "shutdown",
+            f"Windows is shut down after {idle['shutdown_minutes']} minutes without connections (never while busy)"
+            + ("" if timer == "active" else f" — but {IDLE_TIMER} is not active"))
+    else:
+        add("INFO", "shutdown", "automatic shutdown is off (AUTO_SHUTDOWN=no)")
+    if state == "active" and idle_state is not None and (idle["pause"] or idle["shutdown"]):
+        elapsed = vm_idle.idle_minutes(idle_state)
+        if elapsed is not None:
+            plans = []
+            if idle["pause"] and not paused:
+                plans.append(f"suspends at {minutes} min")
+            if idle["shutdown"]:
+                plans.append(f"shuts down at {idle['shutdown_minutes']} min")
+            add("INFO", "idle", f"no active connections for {elapsed} min" + (f" ({', '.join(plans)})" if plans else ""))
     add("INFO", "prestart", {"no": "off", "all": "at login for every user"}.get(conf.get("PRESTART"), "at login for users with Windows apps"))
     # Read-only GPU capability check (INFO only, never WARN/FAIL for lacking a GPU)
     from . import windows_gpu
@@ -226,11 +244,7 @@ def idle_elapsed_minutes(idle_state=IDLE_STATE):
     """Return elapsed idle minutes from the idle state file, or None if not idle."""
     if idle_state is None:
         return None
-    try:
-        since = int(Path(idle_state).read_text(encoding="utf-8").strip())
-        return max(0, int((time.time() - since) // 60))
-    except (OSError, ValueError):
-        return None
+    return vm_idle.idle_minutes(idle_state)
 
 
 def set_suspend_minutes(minutes, *, conf_path=None, run=subprocess.run):

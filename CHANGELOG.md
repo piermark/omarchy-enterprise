@@ -1,5 +1,171 @@
 # Changelog
 
+## Omarchy Enterprise 1.3.0
+
+Packages `omarchy-enterprise 1.3.0-15` and `omarchy-enterprise-rdp 1.3.0-2`, tested on Omarchy 4.6.1.
+Covered by the offline regression tests (899 for the console, 900 for Remote Desktop). Tried on the reference
+workstation: the keyboard over Remote Desktop, the Windows apps on two monitors (placement, title bars, helper windows),
+the VM suspension when no app is open. GPU passthrough is experimental and has not been tried on a real PC with two
+GPUs.
+
+### Installation
+
+- The packages an Active Directory workstation needs (`samba`, `sssd`, `krb5`, `smbclient`) stay optional, because
+  the Standalone profile does not need them; the installation guide (EN/IT) now says when to install them and gives
+  the command, the README points to it and the domain setup's missing-command error includes it (#5, #6).
+
+### Screens and printers
+
+- Screens that go dark and light up again on the lock screen: some monitors (seen with one on HDMI) disconnect a few
+  seconds after the screen is switched off and come back switched on, which wakes every screen; the lock screen switches
+  them off again after 5 seconds, in a loop. Sign-in & SSH → *Test the monitors* finds them, *Keep connected* adds
+  `video=<connector>:e` to the kernel command line through Omarchy's boot tools (from the next restart; *Release* takes
+  it away). Also `omarchy-enterprise monitors status|test|hold|release`.
+- A network printer with the generic PostScript driver printing pages of code (`%!PS-Adobe...`): Printers → *Add PJL*
+  tells the printer the language before each job (`@PJL ENTER LANGUAGE = POSTSCRIPT`), *Remove PJL* puts the previous
+  driver back. Also `omarchy-enterprise printers status|pjl add|pjl remove`.
+- The *Keep connected*, *Release*, *Add PJL* and *Remove PJL* buttons are centred in their rows (they filled the row's
+  height). README: what's new in 1.3.0, with new pictures of the Control Center (example data).
+
+### Remote Desktop (`omarchy-enterprise-rdp 1.3.0-2`)
+
+- Colours: with the hardware encoder (VA-API, the usual case) the picture was converted to BT.601 limited range, while
+  Remote Desktop clients decode BT.709 full range: on mstsc blacks were grey, whites dull and colours slightly
+  shifted. The conversion now asks the driver for BT.709 full range (checked on an Intel UHD 770: black 0, white 255,
+  red as expected). The software conversion rounds instead of truncating (white was 254).
+- Upper and lower case: characters that the client sends as Unicode (touch keyboard, input methods, Remote Desktop
+  apps for macOS, iOS and Android) were typed inverted with Caps Lock on ("a" arrived as "A"). Shift now follows the
+  real Caps Lock state. Checked on a remote-session Hyprland with Omarchy's configuration: keys, Shift, Caps Lock,
+  lock synchronization, a Hyprland reload, Shift+Caps Lock and Unicode input type the case a Windows client expects.
+- Separate remote sessions draw on the render node of the boot display's GPU (`oe-rdp-render-node`), never on a GPU
+  given to the Windows VM or without a driver; until now always `/dev/dri/renderD128`. On a PC with one GPU nothing
+  changes.
+
+### Windows apps on one or more monitors
+
+- With two monitors the apps of the Windows VM opened transparent (Notepad) or white (Edge): FreeRDP gave Windows only
+  the monitor under the mouse, and Windows does not draw app windows outside its desktop. The launcher now gives
+  Windows every monitor (`/multimon`, the monitor at X 0,0 as Windows' primary).
+- Large black boxes over Edge (and other apps) while moving the mouse over a page: the transparent popups Windows opens
+  (hover cards, link and status bubbles, menus) were placed by Hyprland as large cascaded floating windows, and that
+  size was sent back to Windows. Popups (no title bar and no sizing border, or tool windows) now keep the size and
+  place Windows gives them, in Windows and in Omarchy, also when Windows hides and shows the same popup again (Edge's
+  link bubble came back large and cascaded), and when the popup starts outside every monitor (the link bubble of a window
+  that straddles two monitors): it goes to the nearest monitor.
+- A floating app window that went past the edge of its monitor (Edge opening floating, larger than the space left) was
+  cut: once it stops moving it is made to fit inside its monitor, as large as it can be (never while it is dragged).
+- Untitled windows (Edge's hover popups that have a sizing border) are treated as popups too: never resized in Windows,
+  and an untitled window not yet recognised as an app is never sent to Windows at Hyprland's size.
+- On an Omarchy floating workspace every new window opens at the mode's size (up to 1100x734, centred): each Edge link
+  bubble or hover card opened as a large black box for a moment. Untitled RemoteApp windows now float on their own
+  account (an Omarchy float rule), so the floating mode leaves them at Windows' size.
+- The shadows under menus and tooltips (separate translucent windows in Windows 11) and the fade and slide animations of
+  menus and tooltips reached Omarchy as black translucent boxes: they are turned off for the account the apps run in
+  (as the transparency effects already were), and shadows still open are hidden.
+- The window rectangles sent to Windows are X11 coordinates: XWayland lays the monitors out in Hyprland's monitor
+  order, not at Hyprland's positions, so with the second monitor on the left Windows got positions one monitor
+  away and a floating window kept sliding off screen.
+- Monitors of different resolutions and scales side by side: each window is measured at its own monitor's scale
+  (until now the sizes were sent only when every monitor had the same scale).
+- `winapp doctor` warns when there are several monitors and no `xrandr` (optional dependency `xorg-xrandr`).
+- Omarchy's theme in the Windows apps: at each connection, and when the theme changes in Omarchy, the starter in the
+  VM sets the Windows account to light or dark like the theme, title bars in the theme's background colour and
+  selections in its accent colour (colours from Omarchy's `omarchy-theme-color`; only values that differ are written).
+- Edge and Chrome in the Windows apps: their picture stayed where the window was before Omarchy moved or resized it
+  (part black, part cut off, clicks in the wrong place). They draw with the GPU, which the VM does not really have:
+  the starter turns their hardware acceleration off in the browser's own setting (while it is closed) and starts
+  them with `--disable-gpu`.
+- Windows app windows are drawn from the Windows desktop at each window's real position (`APP_GRAPHICS=classic`,
+  the new default): with FreeRDP's per-window pictures (`gfx`) the picture stayed where the window was when Omarchy
+  moved, resized or tiled/floated it, in Edge and Notepad alike. `APP_GRAPHICS=gfx` in
+  `/etc/omarchy-enterprise/windows-vm.conf` (or in the user's `~/.config/omarchy-enterprise-windows.conf`) goes back.
+- Windows app windows look like the other Omarchy windows: Windows' own title bar and frame are taken off where
+  Windows draws them, so a tiled app has no title bar and a floating one has Omarchy's (Super+W closes, as for Linux
+  apps). Programs that draw their own title bar (Edge, Chrome, Office, the new Notepad) and tool windows are left as
+  they are. `APP_TITLE_BARS=windows` keeps them.
+- Every app window is placed, also windows without a title and windows with the same title as another (two
+  "Untitled" documents): FreeRDP no longer gets a fixed window class, so each window keeps the Windows window id
+  (`RAIL:<id>`) as its initial class in Hyprland and the launcher sends that id with its position. The starter uses
+  it only when the window still has the same title. The visible frame of a window with an invisible Windows border
+  now fills the Omarchy window exactly (it was a few pixels narrower).
+- Windows that cannot be resized in Windows (dialogs such as PuTTY's configuration) float in Omarchy at their own size,
+  centred, as fixed-size dialogs of Linux apps do: tiled they were larger, with the app in a corner and the rest grey.
+- A Windows app tiled smaller than its minimum size (it looked cut) floats at that minimum; helper windows of Windows
+  (TextInputHost, ShellAppRuntime, start menu, search, rdpinit, windows of no size) go to a hidden workspace instead of
+  becoming empty tiles or a grey layer.
+- The FreeRDP messages of the Windows apps connection no longer fill memory: FreeRDP repeats a "TODO: implement"
+  message for the Windows tray icons many times a second for as long as the connection is open, into a file in
+  `XDG_RUNTIME_DIR` (memory). Those lines are dropped and at most 2000 lines are kept per connection.
+- GPU for the Windows VM in one button: **Use the GPU in the VM** (Control Center, Windows VM; `omarchy-enterprise
+  gpu use-in-vm`) installs Looking Glass if missing, shuts the VM down, gives the set-up GPU to the VM, adds a compose
+  file of its own (GPU and its audio, Looking Glass shared memory, SPICE) and makes the container again without
+  touching the Windows disk (refused if the folders would change), turns the automatic suspension off, then starts
+  Windows and Looking Glass; **Windows (GPU)** goes into the menu. **Give the GPU back to Omarchy…**
+  (`gpu stop-using-in-vm`) undoes it. With the GPU in the VM, Edge and Chrome keep their hardware acceleration.
+- After a restart a GPU given to the VM is back with Omarchy (`gpu mode vm` lasts until the restart, unless
+  `gpu persistent on`): **Use the GPU in the VM** and **Windows (GPU)** give it to the VM again before starting
+  Windows, and a Windows app opened meanwhile says what to do instead of failing to start the VM. A failed change of
+  the VM after its state was saved is undone too, and **Undo the setup** takes the GPU out of the VM first. While the
+  GPU is in the VM the automatic suspension cannot be turned back on (docker pause does not work with it).
+- GPU passthrough setup: a physical PC whose kernel log mentions `kvm` (the kvm_amd and kvm_intel modules always do)
+  was taken for a virtual machine and the setup stopped; only the line a guest kernel writes ("Hypervisor detected")
+  counts now. Twenty checks of the form `command | grep -q` could answer "not found" under `pipefail` when the line
+  was there (grep closes the pipe early): IOMMU, Intel IOMMU forced on, kvmfr loaded, the previous boot, the kvm and
+  video groups and others now read the whole output.
+  Experimental, not tried on a real PC with two GPUs.
+- A dialog, menu or popup of a Windows app that opens partly outside the monitors is moved inside the nearest one
+  (windows that Omarchy places, maximized windows and tool windows are left alone).
+- `omarchy-enterprise-windows --stop` (and start/resume) from a terminal failed with "An authentication agent already
+  exists": from a terminal the password is now asked there by systemctl alone.
+
+### Windows VM on demand (#4)
+
+Suggested by @jdeal1725-sys in #4.
+
+- **Windows starts by itself**: opening a Windows app (RemoteApp), *Open With Windows* or the Windows desktop starts
+  the stopped VM or resumes the paused one, with the notification "Starting Windows…" ("Avvio di Windows…") or
+  "Resuming Windows…"; the app opens as soon as Windows really answers Remote Desktop (an X.224 handshake, not just
+  the open port), so no connection error while Windows boots.
+- **Automatic pause** (on, 15 minutes by default): only when no RemoteApp, Windows desktop or noVNC viewer is
+  connected; `docker pause` plus a notification; the next app resumes it at once.
+- **Automatic shutdown** (off by default, 60 minutes): a clean Windows shutdown (`docker stop`, up to 300 s), never
+  with a connection open (checked again just before) and never while Windows is busy (CPU above 25% for 30 s,
+  usually Windows Update: postponed by 30 minutes).
+- One check at a time (lock), nothing in the first 5 minutes after a start or resume (no start/pause loops), "in use"
+  when connections cannot be counted, every decision in the journal. The idle check is now `omarchy-enterprise vm
+  idle check` (`oe/vm_idle.py`); `omarchy-enterprise-windows-idle` calls it.
+- New command `omarchy-enterprise vm status | idle on|off|status|timeout N | shutdown on|off|status|timeout N`;
+  settings also in Control Center → Windows VM (*Automatic shutdown*, *Minutes before shutdown*). New
+  `windows-vm.conf` keys `AUTO_PAUSE`, `AUTO_SHUTDOWN`, `SHUTDOWN_AFTER_MINUTES`, `SHUTDOWN_TIMEOUT`,
+  `BUSY_CPU_PERCENT`; `SUSPEND_AFTER_MINUTES` keeps working as before.
+- `omarchy-enterprise diagnostics` and `winapp doctor` show the VM state (running, paused, stopped) and the timers.
+
+### Installation
+
+- **Pre-install check**: `./install.sh --bootstrap` stops while an `omarchy update` is pending or the PC was not
+  restarted after a kernel update: "Esegui omarchy update e riavvia, poi rilancia l'installazione" ("Run omarchy
+  update and restart, then run the installation again"). `--force` installs anyway.
+
+### Full GPU passthrough (experimental, #3)
+
+GPU passthrough based on the work of Sławomir Andreasik (omacom/omarchy#3454), suggested by Dave (@emmybearretro) in #3
+
+- Adapted to Omarchy 4.x (the pull request was written for Omarchy 3.1-3.2): kernel parameters in their own
+  `omarchy-boot-cmdline` group (Limine and systemd-boot), VFIO modules in a mkinitcpio drop-in that also keeps
+  Omarchy's NVIDIA modules out when the VM gets the NVIDIA card, boot images rebuilt with `omarchy-boot-rebuild`
+  (Secure Boot signatures included), Hyprland Lua configuration; Omarchy's own boot files are not edited.
+- The scripts of omacom/omarchy#3454 (MIT, commit `30257e2`) in `/usr/lib/omarchy-enterprise/gpu-passthrough/`,
+  with their copyright kept, behind `omarchy-enterprise gpu diagnose | setup --experimental | setup --uninstall |
+  mode none|vm|host | persistent | info | looking-glass install|launch`, and in Control Center → Windows VM →
+  *Full GPU passthrough (experimental)*.
+- Off by default; `setup --experimental` shows the risk of a black screen at the first restart and the TTY recovery
+  steps and asks to type `YES`. A single GPU (or `iommu=off` on the kernel line) changes nothing.
+- Changed from the original: no `sudoers` `NOPASSWD` (password prompts), no automatic AUR installs (Looking Glass
+  only on request, after listing what it installs), no programs killed to free the GPU, the monitor check always
+  runs; the GPU leaves Omarchy only when no program uses it and it drives no monitor (also for `winapp gpu enable`).
+  Exact backup before the setup and complete restore with `setup --uninstall`. `diagnose` is read-only.
+  `omarchy-windows-vm` is not included. See `docs/gpu-passthrough.md` and `gpu-passthrough/CHANGES.md`.
+
 ## Omarchy Enterprise 1.2.4
 
 Package `omarchy-enterprise 1.2.4-1`. The Remote Desktop package does not change (`omarchy-enterprise-rdp 1.2.3-1`).

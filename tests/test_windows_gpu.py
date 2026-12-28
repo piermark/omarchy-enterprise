@@ -120,11 +120,13 @@ class WindowsGpuPassthroughGuardsTests(unittest.TestCase):
             _make_pci_dev(sys_root, "0000:00:02.0", vendor="0x8086", boot_vga=1, driver="i915", iommu_group="1")
             _make_pci_dev(sys_root, "0000:01:00.0", vendor="0x10de", boot_vga=0, driver="nouveau", iommu_group="12")
             ok_run = lambda args, **kw: subprocess.CompletedProcess(args, 0, stdout="", stderr="")
+            proc = Path(tmp, "proc")   # no program has the GPU open (1.3.0: checked before it leaves the host)
+            proc.mkdir()
 
             # Missing /dev/vfio/12 -> must fail and roll back without modifying conf!
             with self.assertRaisesRegex(RuntimeError, "did not appear"):
                 windows_gpu.enable("vfio", "0000:01:00.0", sys_root=sys_root, dev_root=dev_root,
-                                   conf_path=conf, state_path=state, run=ok_run)
+                                   conf_path=conf, state_path=state, run=ok_run, proc_root=proc)
             self.assertEqual((sys_root / "bus/pci/devices/0000:01:00.0/driver_override").read_text(), "")
             self.assertEqual((sys_root / "bus/pci/drivers/nouveau/bind").read_text(), "0000:01:00.0")
             self.assertNotIn("GPU_PASSTHROUGH=vfio", conf.read_text())
@@ -132,7 +134,7 @@ class WindowsGpuPassthroughGuardsTests(unittest.TestCase):
             # Now create /dev/vfio/12 -> enable succeeds, then disable restores nouveau & resets conf
             (dev_root / "vfio" / "12").write_text("")
             res = windows_gpu.enable("vfio", "0000:01:00.0", sys_root=sys_root, dev_root=dev_root,
-                                     conf_path=conf, state_path=state, run=ok_run)
+                                     conf_path=conf, state_path=state, run=ok_run, proc_root=proc)
             self.assertEqual(res["mode"], "vfio")
             self.assertEqual(res["pci"], "0000:01:00.0")
             self.assertIn("GPU_PASSTHROUGH=vfio", conf.read_text())

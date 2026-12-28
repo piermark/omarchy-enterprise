@@ -56,6 +56,25 @@ Cosa modifica (ogni file viene salvato e controllato; se `sshd -t` fallisce si t
 `/etc/ssh/sshd_config.d/50-omarchy-enterprise.conf` (GSSAPI) e `/etc/krb5.conf` (plugin localauth di
 SSSD). sshd viene ricaricato: le sessioni SSH aperte restano.
 
+## Schermi che si riaccendono sulla schermata di blocco
+
+Alcuni monitor, spesso in HDMI, si scollegano pochi secondi dopo lo spegnimento dello schermo e tornano
+accesi. Sulla schermata di blocco, che spegne gli schermi dopo pochi secondi, si spengono e si
+riaccendono di continuo. In Accesso e SSH → *Schermi che si riaccendono sulla schermata di blocco*,
+*Prova i monitor* spegne gli schermi per circa 20 secondi (non toccare mouse e tastiera) e mostra quali
+monitor si sono scollegati; *Tieni collegato* aggiunge `video=<connettore>:e` ai parametri del kernel
+tramite Omarchy (`omarchy-boot-cmdline`), così il monitor in standby non risulta più scollegato. Vale
+dal prossimo riavvio; *Rilascia* lo toglie. Da terminale:
+
+```
+omarchy-enterprise monitors test
+sudo omarchy-enterprise monitors hold HDMI-A-1
+sudo omarchy-enterprise monitors release HDMI-A-1
+```
+
+Un connettore tenuto collegato resta uno schermo per Omarchy anche se il monitor viene staccato:
+rilascialo prima di spostare il PC su una scrivania senza quel monitor.
+
 ## Enterprise Guard
 
 Guard sorveglia questi file (e le impostazioni del Desktop remoto) e segnala ogni modifica. Dopo una

@@ -389,7 +389,7 @@ def _first_run(app, process, source, file, popen):
     p = wine_apps.profile(app.get("profile") or "")
     if source != "policy" and p and p.get("download") and tools()["vm"]:
         try:
-            installer, _temporary = wine_apps.download_installer(p), False
+            installer = wine_apps.download_installer(p)
         except (RuntimeError, ValueError, OSError, subprocess.SubprocessError) as error:
             notify(f"{app['name']} closed with an error in Wine and its installer is not available for the Windows VM: {error}")
             return process

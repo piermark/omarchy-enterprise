@@ -87,24 +87,69 @@ one Windows session; a small hidden PowerShell in the VM starts each program you
 the Omarchy title bar and buttons like every other app and follow every Omarchy window mode (tiling,
 scrolling, floating, full screen, workspaces); Windows still draws the app's own header inside. A newly opened
 app joins the tiling (its dialogs float); Super+T floats it.
-The Windows window follows the size Omarchy gives it (tiled, floating, resized) when every monitor has the same
-scale. Known issue (1.2.0): after Edge's window is moved, part of it can look cut; closing and reopening Edge shows it
-whole again.
+The Windows window follows the size and place Omarchy gives it (tiled, floating, resized, moved to another
+monitor), with one monitor or several, also of different resolutions and scales: Windows gets every monitor
+(`xorg-xrandr` is needed with two or more; `omarchy-enterprise winapp doctor` checks it).
+The apps follow Omarchy's theme: light or dark like the theme, title bars in its background colour, selections in
+its accent colour (set in the Windows account at each connection and when the theme changes; Windows still draws
+its own controls and fonts). Edge and Chrome run in the VM without hardware
+acceleration (the VM has no real GPU): with it their picture stayed where the window was before Omarchy moved or
+resized it. The starter turns it off in the browser's own setting while the browser is closed, and starts them with
+`--disable-gpu`. A dialog or menu that opens partly outside the monitors is moved inside the nearest one.
+The windows are drawn from the Windows desktop at their real position (`APP_GRAPHICS=classic`, the default in
+`windows-vm.conf`); `APP_GRAPHICS=gfx` uses FreeRDP's per-window pictures, which can stay behind when a window is
+moved, resized or tiled.
+
+Windows' own title bar and frame are taken off the app windows where Windows draws them (`APP_TITLE_BARS=omarchy`,
+the default): a tiled app has no title bar and a floating one has Omarchy's, as for Linux apps (Super+W closes).
+Programs that draw their own title bar (Edge, Chrome, Office, the new Notepad) keep it. `APP_TITLE_BARS=windows` in
+`windows-vm.conf` or in `~/.config/omarchy-enterprise-windows.conf` keeps Windows' title bars (for windows opened
+after the next connection).
+Windows that cannot be resized in Windows (dialogs such as PuTTY's configuration) float at their own size,
+centred, as fixed-size dialogs of Linux apps do; resizable windows tile. An app tiled smaller than its minimum size in
+Windows (it looked cut) floats at that minimum instead. Helper windows of Windows (input, shell, start menu) go to a
+hidden workspace instead of becoming empty tiles.
 Windows 11 menus (for example *File* in Notepad) are translucent, and RemoteApp showed them as an empty grey rectangle:
 at each connection the hidden PowerShell turns off the *Transparency effects* of the Windows account (Settings →
 Personalization → Colors; `EnableTransparency=0` in its registry), if they are on. The full Windows desktop of the same
 account has no transparency either.
+For the same reason the shadows under menus and tooltips and the menu and tooltip animations (black translucent boxes
+over Edge and the other apps in RemoteApp) are turned off for the same account (Advanced system settings → Performance
+→ Visual effects). Popups (menus, tooltips, link previews) keep the place and size Windows gives them.
 
 ### Suspension, start at login, reconnection
 
-- **Suspension instead of shutdown**: after `SUSPEND_AFTER_MINUTES` (default 15) without any connection to the VM
-  from this PC (no Windows app and no Windows desktop open, all users), the VM is suspended (`docker pause`: memory
-  and open programs are kept, the VM uses no CPU). Opening an app resumes it in under a second.
-  `SUSPEND_AFTER_MINUTES=0` turns this off. Checked every minute by `omarchy-enterprise-windows-idle.timer`.
-  An open browser session on the dockur/windows noVNC viewer (`WEB_PORT=8006` by default, `0` to ignore) also
-  counts as an active connection. Outgoing RDP sessions to other machines are never counted.
-  You can also suspend or resume manually with `omarchy-enterprise-windows --pause` / `--resume` (or from
-  Control Center → Windows VM), and check the current state with `--status`.
+- **Windows on demand** (1.3.0, suggested by @jdeal1725-sys in #4): you never start Windows by hand. Opening a Windows app, *Open With Windows*
+  or the Windows desktop starts the VM if it is stopped, or resumes it if it is suspended: a notification says
+  "Starting Windows…" (or "Resuming Windows…") and the app opens as soon as Windows answers Remote Desktop
+  (the launcher waits for a real RDP answer, not only for the port, so no connection error while Windows boots;
+  after a minute it says that Windows is slow and keeps waiting).
+- **Automatic suspension** (on by default, 15 minutes): when no Windows app, Windows desktop or noVNC viewer
+  of any user of this PC has been connected for `SUSPEND_AFTER_MINUTES`, the VM is suspended (`docker pause`:
+  memory and open programs are kept, no CPU used) and a notification says so; the next app resumes it at once.
+  `AUTO_PAUSE=no` turns it off (`SUSPEND_AFTER_MINUTES=0` too, as in 1.2).
+- **Automatic shutdown** (off by default, 60 minutes): `AUTO_SHUTDOWN=yes` shuts Windows down cleanly (`docker
+  stop`: Windows gets an ACPI shutdown and up to `SHUTDOWN_TIMEOUT`, 300 s, to close) after
+  `SHUTDOWN_AFTER_MINUTES` without connections, counted from the last connection, also while it is suspended.
+  Never while a connection is open (checked again right before), and never while Windows is busy: if the
+  container uses more than `BUSY_CPU_PERCENT` (25%) of CPU over 30 s, usually Windows Update, the shutdown is
+  postponed by 30 minutes and Windows is left running so that the updates finish. A suspended VM is resumed for a
+  minute before this check. The next app starts Windows again.
+- **Safeguards**: one check at a time (a lock), nothing in the first 5 minutes after Windows starts or resumes (no
+  start/suspend loops), connections that cannot be counted (`ss` missing or failing) mean "in use". Every
+  decision is written to the journal: `journalctl -u omarchy-enterprise-windows-idle`.
+- **Settings**: Control Center → Windows VM (*Automatic suspension*, *Minutes before suspension*, *Automatic
+  shutdown*, *Minutes before shutdown*) or the command line:
+
+  | Command | |
+  |---|---|
+  | `omarchy-enterprise vm status` | state (running, paused, stopped), timers, idle time |
+  | `omarchy-enterprise vm idle on [--timeout 15]` / `off` / `timeout N` / `status` | automatic suspension |
+  | `omarchy-enterprise vm shutdown on [--timeout 60]` / `off` / `timeout N` / `status` | automatic shutdown |
+
+  Changes need administrator rights (`sudo` asks for the password). `omarchy-enterprise diagnostics` and
+  `omarchy-enterprise winapp doctor` show the state and the timers too.
+- Manual: `omarchy-enterprise-windows --pause` / `--resume` / `--status`, or Control Center → Windows VM.
   A real hibernation to disk (libvirt *managedsave*) is not possible: the VM runs in a Docker container.
 - **Start at login**: `PRESTART=apps` (default) starts the VM in the background when a user who has Windows apps of
   the VM in the menu logs in, so the first app opens quickly; `all` for every user, `no` never.
@@ -121,8 +166,8 @@ account has no transparency either.
   manager for the types the program knows: Word, Excel, PowerPoint, PDF…). The home folder is shared with the
   apps session as `\\tsclient\home`, so `~/Documents/a.docx` opens as `\\tsclient\home\Documents\a.docx`.
   Only files in the home folder. Wine apps get the file as `Z:\…`.
-- **HiDPI**: Windows draws the apps at the scale of the Omarchy monitor (`/scale-desktop`, any percentage, for
-  example 125% or 150%).
+- **HiDPI**: Windows draws the apps at the scale of the Omarchy monitor that has focus when the apps connection
+  opens (`/scale-desktop`, any percentage, for example 125% or 150%); Windows has one text size for all monitors.
 - The list of the VM's programs is refreshed by itself once per apps connection; the Control Center shows the
   last one.
 - **Fallback**: without XWayland or `xfreerdp3`, the Windows icon opens the Windows desktop with `sdl-freerdp3`
@@ -255,6 +300,10 @@ not recommended.
 > Steam with Proton (which Omarchy installs from its own menu). This is also distinct from Omarchy Enterprise's
 > `umu-launcher`/Proton option for running office Windows apps directly on the host.
 
+For a complete setup on a PC with two GPUs (boot configuration, GPU modes, Looking Glass) see the
+[full GPU passthrough guide](gpu-passthrough.md) (`omarchy-enterprise gpu`, based on the work of Sławomir
+Andreasik, omacom/omarchy#3454).
+
 ### Checking your hardware
 
 Run `omarchy-enterprise winapp gpu status` (or `omarchy-enterprise winapp doctor`) to inspect IOMMU groups,
@@ -293,7 +342,7 @@ PCI display devices, and SR-IOV capability read-only.
 
 ### Risks and upstream references
 
-- **Experimental**: GPU passthrough is opt-in and untested on real hardware in 1.2.4.
+- **Experimental**: GPU passthrough is opt-in and untested on real hardware (1.2.4 and 1.3.0); see also [gpu-passthrough.md](gpu-passthrough.md).
 - Out-of-tree DKMS drivers (`i915-sriov-dkms`) can break on Arch/Omarchy kernel updates and affect the host
   display.
 - Upstream `dockur/windows` `GPU: "Y"` + `/dev/dri` is meant for Linux video transcoding, not a Windows

@@ -35,7 +35,7 @@ workstation joined to Active Directory, and sign in with a domain account — li
 ## Install and configure
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.3.0-2-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --mode workstation --sssd-gpo
 ```
 
@@ -52,7 +52,7 @@ It is on when `omarchy-enterprise-rdp` is installed. Control Center → **Remote
 **Configure this PC**, `./install.sh --bootstrap … --rdp-package ARCHIVE`, or:
 
 ```sh
-sudo omarchy-enterprise services-apply incoming-rdp enable --package omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst
+sudo omarchy-enterprise services-apply incoming-rdp enable --package omarchy-enterprise-rdp-1.3.0-2-x86_64.pkg.tar.zst
 sudo omarchy-enterprise services-apply incoming-rdp disable
 ```
 
@@ -193,6 +193,8 @@ hand-over. Typical cases:
 | `remote session failed to start … 224 (PAM …)` | SSSD GPO access control refuses `oe-rdp`: run `oe-rdp-setup --sssd-gpo` or grant *Allow log on through Remote Desktop Services* in the GPO |
 | `account is not the owner of the Hyprland session` | workstation mode: only the signed-in user can connect |
 | `no RDP agent is running in the account's session` | the user is not signed in graphically, or the agent is stopped (`systemctl --user status oe-rdp-agent`) |
+| letters in the wrong case | Caps Lock follows the client: the indicator on the Windows PC is the state. From 1.3.0 this also holds for characters sent as Unicode (touch keyboard, apps for macOS, iOS and Android). Clicking another window and back on the remote one realigns the lock keys |
+| new remote sessions do not start on a PC with two GPUs | `oe-rdp-render-node` prints the render node they use (the boot display's GPU); `OE_RDP_RENDER_NODE` in a drop-in of `oe-rdp-session@.service` chooses another |
 | monitor stays off after disconnect | the monitor does not accept DDC/CI wake-up: press its power button; the session is locked |
 | Hyprland: "you locked screen but the lockscreen app died" | the Omarchy lock screen closed while the session was locked: `oe-rdp-lock-guard` brings it back within about 40 s (`journalctl --user -t oe-rdp-lock-guard`); by hand, from a text console as that user: `omarchy-restart-shell` with the Hyprland of the screen |
 

@@ -1,7 +1,7 @@
 # Installation and evaluation
 
 The supported target is an x86_64 workstation running Omarchy 4.6 or 4.5,
-which is based on Arch Linux. Version 1.2.4 was tested on Omarchy 4.6.1 (Hyprland
+which is based on Arch Linux. Version 1.3.0 is based on 1.2.4, which was tested on Omarchy 4.6.1 (Hyprland
 0.57) on a real reference workstation joined to a real Active Directory domain;
 earlier versions were exercised on Omarchy 4.5, and the signed package was
 installed from the signed pacman repository in a clean Arch environment.
@@ -43,6 +43,24 @@ to `/etc/pacman.conf`, then run `sudo pacman -Syu omarchy-enterprise`. Updates
 arrive with `sudo pacman -Syu`. The [availability matrix](availability.md)
 lists the acceptance still pending; evaluate on a disposable system first.
 
+## Active Directory packages (optional)
+
+`samba`, `sssd`, `krb5` and `smbclient` are optional dependencies, not installed
+with `omarchy-enterprise`. The **Standalone profile does not need them**: install
+them only on a workstation that will join an Active Directory domain or use the
+domain tools. Before joining, the domain setup checks for the commands `net` and
+`testparm` (Samba), `kinit` (krb5), `sssctl` (SSSD) and `visudo` (sudo, normally
+already present); Group Policy and SMB checks also use `smbclient`. Install them
+with:
+
+```sh
+sudo pacman -S --needed samba sssd krb5 smbclient
+```
+
+For Active Directory DNS diagnostics, also install `bind` (`dig`, `nslookup`).
+The other optional dependencies are listed by `pacman -Qi omarchy-enterprise`.
+See [Active Directory](active-directory.md) for the domain setup.
+
 ## Manually verified package installation
 
 The Arch package `omarchy-enterprise-0.5.0-1-any.pkg.tar.zst` (Pacman version
@@ -63,6 +81,10 @@ repository. To verify and install the package file by hand, follow these steps.
    `gpgv --keyring ./release-keyring.gpg ARCHIVE.sig ARCHIVE`.
    Review the package digest and prerequisites using
    `./install.sh --bootstrap --package ARCHIVE --keyring KEYRING --fingerprint FINGERPRINT`.
+   The bootstrap first checks that the workstation is up to date: it stops if an `omarchy update` is pending
+   or the PC was not restarted after a kernel update, with "Run omarchy update and restart, then run the
+   installation again" (in Italian on an Italian desktop). Do that, then run it again. `--force` installs
+   anyway (not recommended: the packages would meet a system that changes at the next update or restart).
 3. Resolve dependencies through trusted package repositories. For any
    authorized installation, use an administrator-controlled package and
    signature location, recheck the digest and signing identity, and
@@ -93,7 +115,7 @@ Install `omarchy-enterprise-rdp` on a workstation joined to Active Directory, th
 configure it once:
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.3.0-2-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
 ```
 

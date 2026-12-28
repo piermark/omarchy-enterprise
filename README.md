@@ -6,9 +6,43 @@
 
 Created by **[Marco Porro](https://www.marcoporro.it)** ([x.com/MarcoPorro](https://x.com/MarcoPorro) · [www.marcoporro.it](https://www.marcoporro.it))
 
-Repository: **[github.com/piermark/omarchy-enterprise](https://github.com/piermark/omarchy-enterprise)** · Version **1.2.4** (tag `v1.2.4`, packages `omarchy-enterprise 1.2.4-1` and `omarchy-enterprise-rdp 1.2.3-1`) · License **[MIT](LICENSE)**
+Repository: **[github.com/piermark/omarchy-enterprise](https://github.com/piermark/omarchy-enterprise)** · Version **1.3.0** (tag `v1.3.0`, packages `omarchy-enterprise 1.3.0-15` and `omarchy-enterprise-rdp 1.3.0-2`) · License **[MIT](LICENSE)**
 
 **Tested on Omarchy 4.6.1** (Hyprland 0.57) on a physical workstation joined to a real Active Directory domain.
+
+**New in 1.3.0**
+
+![Omarchy Enterprise 1.3.0: GPU passthrough for the Windows VM, Windows apps as real Omarchy windows, Windows VM on demand, sharper Remote Desktop](assets/whats-new-1.3.0.png)
+
+- **GPU passthrough for the Windows VM (experimental, off by default):** a second graphics card of the PC goes to
+  Windows with one button, *Use the GPU in the VM*: Looking Glass is installed if missing, the VM is made again with
+  the GPU without touching the Windows disk, and **Windows (GPU)** goes into the menu; *Give the GPU back to Omarchy*
+  undoes it. Adapted to Omarchy 4.x (kernel parameters through Omarchy's boot tools, VFIO in a mkinitcpio drop-in,
+  Hyprland Lua), with a read-only check, a backup of every file and a full undo (`omarchy-enterprise gpu`). GPU
+  passthrough based on the work of Sławomir Andreasik (omacom/omarchy#3454), suggested by Dave (@emmybearretro) in
+  #3. Not yet tried on a real PC with two GPUs. See [docs/gpu-passthrough.md](docs/gpu-passthrough.md).
+- **Windows apps as real Omarchy windows, on one or more monitors:** Windows gets every monitor; windows are placed
+  where Omarchy puts them, tiled or floating, with Omarchy's title bar and theme colours; dialogs keep their size,
+  popups and menus stay where Windows opens them (no more black boxes over Edge), helper windows are hidden.
+- **Windows on demand** (suggested by @jdeal1725-sys in #4): the Windows VM starts or resumes by itself when a
+  Windows app is opened ("Starting Windows…"), pauses after 15 minutes without connections and, if you turn it on,
+  shuts down cleanly after 60 minutes; never with a session open or while Windows is busy (updates). Command
+  `omarchy-enterprise vm` and the Windows VM page of the Control Center.
+- **Remote Desktop:** true colours on mstsc (BT.709 full range: black is black, white is white); upper and lower case
+  are right with Caps Lock on also for characters sent as Unicode (touch keyboard, Remote Desktop apps for macOS, iOS
+  and Android); remote sessions use the GPU of the screen, never the one given to the Windows VM.
+- **Screens and printers:** monitors that wake every screen on the lock screen are found by a test and kept connected
+  from the next restart (Sign-in & SSH); network printers with the generic PostScript driver that print pages of code
+  get a PJL header with one button (Printers).
+- **Check before installing:** the installer stops when an Omarchy update is pending or the PC must restart after a
+  kernel update ("Run omarchy update and restart, then run the installation again"); `--force` to skip.
+- **Active Directory packages** (`samba`, `sssd`, `krb5`, `smbclient`): the installation guide says when you need them
+  ([docs/installation.md](docs/installation.md#active-directory-packages-optional), #5, #6).
+
+| | |
+| --- | --- |
+| ![GPU passthrough](assets/screenshots/control-center-gpu-passthrough.png) | ![Windows VM on demand](assets/screenshots/control-center-windows-vm-on-demand.png) |
+| **GPU passthrough:** check, *Use the GPU in the VM*, give it back (1.3.0) | **Windows VM on demand:** automatic suspension and shutdown (1.3.0) |
 
 **New in 1.2.4**
 
@@ -117,6 +151,10 @@ system update or `sudo pacman -Syu`. The repository and the package are signed
 with the release key; Pacman refuses unsigned or altered files. For a manually
 verified install, see [Install the prebuilt package](#install-the-prebuilt-package)
 or [Build the package from source](#build-the-package-from-source).
+
+Joining an Active Directory domain needs a few extra packages, which the
+Standalone profile does not need: see
+[Active Directory packages](docs/installation.md#active-directory-packages-optional).
 
 ---
 
@@ -329,7 +367,7 @@ workstation are never closed); `rdp-status --sessions` in the Omarchy menu and t
 **Setup** on a workstation joined to AD:
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.3.0-2-x86_64.pkg.tar.zst
 sudo net ads dns register -P                  # the workstation name must resolve
 sudo net ads setspn add TERMSRV/ws01.example.com -P
 sudo net ads setspn add TERMSRV/WS01 -P
@@ -392,6 +430,8 @@ Control Center pages, shown with example data:
 | **Group Policy:** GPOs applied to this PC, gpupdate, ADMX templates (1.2.0) | **LAPS:** a computer's password on request, multiple selection (1.2.0) |
 | ![PowerShell](assets/screenshots/ad-powershell.png) | ![Workstation fleet](assets/screenshots/ad-workstation-fleet.png) |
 | **PowerShell** on Windows servers via WinRM and Kerberos (1.2.0) | **Workstation fleet:** Omarchy and Windows workstations at a glance (1.2.0) |
+| ![GPU passthrough](assets/screenshots/control-center-gpu-passthrough.png) | ![Screens and printers](assets/screenshots/control-center-screens-printers.png) |
+| **GPU passthrough** for the Windows VM, experimental (1.3.0) | **Screens and printers:** monitors that wake on the lock screen, printers that print code (1.3.0) |
 
 ## Architecture
 
@@ -443,14 +483,14 @@ Download from **[Releases](https://github.com/piermark/omarchy-enterprise/releas
 
 | Asset | Description |
 | --- | --- |
-| `omarchy-enterprise-1.2.4-release.tar` | **All-in-one release:** both packages, `install-1.2.4.sh`, `SHA256SUMS`, changelog and guides |
-| `omarchy-enterprise-1.2.4-source.tar.gz` | Source archive of Omarchy Enterprise with `SOURCE-SHA256SUMS` |
-| `omarchy-enterprise-rdp-1.2.3.tar.zst` | Source bundle of the Remote Desktop service (hypr-rdp, IronRDP and sspi forks, patched aquamarine, vendored crates, `REVISIONS`) |
+| `omarchy-enterprise-1.3.0-release.tar` | **All-in-one release:** both packages, `install-1.3.0.sh`, `SHA256SUMS`, changelog and guides |
+| `omarchy-enterprise-1.3.0-source.tar.gz` | Source archive of Omarchy Enterprise with `SOURCE-SHA256SUMS` |
+| `omarchy-enterprise-rdp-1.3.0.tar.zst` | Source bundle of the Remote Desktop service (hypr-rdp, IronRDP and sspi forks, patched aquamarine, vendored crates, `REVISIONS`) |
 | `Omarchy-Enterprise-User-Guide.pdf` | Illustrated user guide (9 pages, English) |
 | `SHA256SUMS` / `SHA256SUMS.asc` | Checksums and their detached OpenPGP signature |
 | `omarchy-enterprise-signing-key.asc` / `release-keyring.gpg` | Public release signing key (armored / binary keyring for `gpgv`) |
-| `omarchy-enterprise-1.2.4-1-any.pkg.tar.zst` (+ `.sig`) | Signed prebuilt package, served by the [signed pacman repository](#install) |
-| `omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst` (+ `.sig`) | Signed Remote Desktop service package (optional) |
+| `omarchy-enterprise-1.3.0-15-any.pkg.tar.zst` (+ `.sig`) | Signed prebuilt package, served by the [signed pacman repository](#install) |
+| `omarchy-enterprise-rdp-1.3.0-2-x86_64.pkg.tar.zst` (+ `.sig`) | Signed Remote Desktop service package (optional) |
 
 Release signing key: **Marco Porro (Omarchy Enterprise) &lt;piermark@gmail.com&gt;**, Ed25519,
 fingerprint **`CDBB 05E0 13F4 F1E8 BBE8  F000 6E3D 9649 B45A DEC7`** (`CDBB05E013F4F1E8BBE8F0006E3D9649B45ADEC7`). Confirm it through an independent channel (for
@@ -467,19 +507,19 @@ sha256sum -c --ignore-missing SHA256SUMS                  # every downloaded fil
 ## Install the prebuilt package
 
 > The signed package is available from the [signed pacman repository](https://piermark.github.io/omarchy-enterprise/x86_64/).
-> Requires x86_64 Omarchy 4.6 or 4.5 (1.2.4 (base tested on Omarchy 4.6.1)). Keep Pacman signature verification enabled.
+> Requires x86_64 Omarchy 4.6 or 4.5 (1.3.0; its 1.2.4 base was tested on Omarchy 4.6.1). Keep Pacman signature verification enabled.
 
-1. Download `omarchy-enterprise-1.2.4-1-any.pkg.tar.zst` (and, for Remote Desktop,
-   `omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst`), their `.sig`, `SHA256SUMS`,
+1. Download `omarchy-enterprise-1.3.0-15-any.pkg.tar.zst` (and, for Remote Desktop,
+   `omarchy-enterprise-rdp-1.3.0-2-x86_64.pkg.tar.zst`), their `.sig`, `SHA256SUMS`,
    `SHA256SUMS.asc` and the public key, then verify them as shown above.
 2. Trust the release key in Pacman's keyring and install:
 
    ```sh
    sudo pacman-key --add omarchy-enterprise-signing-key.asc
    sudo pacman-key --lsign-key CDBB05E013F4F1E8BBE8F0006E3D9649B45ADEC7
-   sudo pacman -U omarchy-enterprise-1.2.4-1-any.pkg.tar.zst
+   sudo pacman -U omarchy-enterprise-1.3.0-15-any.pkg.tar.zst
    # optional, on a domain-joined workstation:
-   sudo pacman -U omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst
+   sudo pacman -U omarchy-enterprise-rdp-1.3.0-2-x86_64.pkg.tar.zst
    sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
    ```
 
@@ -491,14 +531,16 @@ sha256sum -c --ignore-missing SHA256SUMS                  # every downloaded fil
    Alternatively, the project's bootstrap reviews compatibility, the digest and the
    signer before handing off to Pacman:
    `./install.sh --bootstrap --package ARCHIVE --keyring ./release-keyring.gpg --fingerprint CDBB05E013F4F1E8BBE8F0006E3D9649B45ADEC7`
-   (add `--rdp-package ARCHIVE` to turn on *Incoming Remote Desktop (RDP)*).
+   (add `--rdp-package ARCHIVE` to turn on *Incoming Remote Desktop (RDP)*). It stops while an
+   `omarchy update` is pending or a restart after a kernel update is missing ("Run omarchy update and restart,
+   then run the installation again"); `--force` installs anyway.
 3. **First launch:** as the regular desktop user, open **Omarchy Enterprise** from the
    menu (or run `omarchy-enterprise desktop`), start with Overview, then open
    **Omarchy Enterprise Installer** (`omarchy-enterprise provision-wizard`) to stage and
-   review the Standalone profile. Check `omarchy-enterprise --version` reports `v1.2.4`.
+   review the Standalone profile. Check `omarchy-enterprise --version` reports `v1.3.0`.
 4. **Uninstall:** `sudo pacman -Rns omarchy-enterprise`. Review and roll back any
    deployed policy with `omarchy-enterprise-admin operational rollback` first.
-   `1.2.4-1` upgrades every 1.2.3, 1.2.2, 1.2.1, 1.2.0, 1.0.0, 0.6.0 and 0.5.0 package and earlier laboratory builds. Remove Remote Desktop with `sudo pacman -Rns omarchy-enterprise-rdp`.
+   `1.3.0-15` upgrades every 1.2.4, 1.2.3, 1.2.2, 1.2.1, 1.2.0, 1.0.0, 0.6.0 and 0.5.0 package and earlier laboratory builds. Remove Remote Desktop with `sudo pacman -Rns omarchy-enterprise-rdp`.
 
 ## Build the package from source
 
@@ -506,15 +548,15 @@ On Omarchy (Arch Linux based) with `base-devel` and `gettext` installed, as a
 regular user:
 
 ```sh
-tar -xzf omarchy-enterprise-1.2.4-source.tar.gz
+tar -xzf omarchy-enterprise-1.3.0-source.tar.gz
 cd omarchy-enterprise
 sha256sum -c SOURCE-SHA256SUMS
 cd packaging && makepkg --syncdeps      # runs the tests in check()
-sudo pacman -U omarchy-enterprise-1.2.4-1-any.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-1.3.0-15-any.pkg.tar.zst
 ```
 
 The Remote Desktop package builds offline from its source bundle (Rust 1.94 or later,
-`cmake`, `hyprwayland-scanner`): extract `omarchy-enterprise-rdp-1.2.3.tar.zst` next to its
+`cmake`, `hyprwayland-scanner`): extract `omarchy-enterprise-rdp-1.3.0.tar.zst` next to its
 `PKGBUILD` and run `makepkg`; `check()` runs the service tests.
 
 For a byte-reproducible build matching the release, use
