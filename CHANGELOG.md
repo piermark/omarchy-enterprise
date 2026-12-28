@@ -2,7 +2,7 @@
 
 ## Omarchy Enterprise 1.3.0 (unreleased)
 
-Not released yet. Package `omarchy-enterprise 1.3.0-1` (in preparation); the Remote Desktop package does not change.
+Not released yet: the version number stays 1.2.4 until the release. The Remote Desktop package does not change.
 
 ### Windows VM on demand (#4)
 
