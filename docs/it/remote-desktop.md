@@ -23,7 +23,7 @@ Active Directory ed entra con l'account di dominio, come su un PC Windows.
 ## Installazione
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-1.3.0-1-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.3.0-2-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
 ```
 
@@ -33,7 +33,7 @@ sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
 di **Configura questo PC**, `./install.sh --bootstrap … --rdp-package ARCHIVIO`, oppure:
 
 ```sh
-sudo omarchy-enterprise services-apply incoming-rdp enable --package omarchy-enterprise-rdp-1.3.0-1-x86_64.pkg.tar.zst
+sudo omarchy-enterprise services-apply incoming-rdp enable --package omarchy-enterprise-rdp-1.3.0-2-x86_64.pkg.tar.zst
 sudo omarchy-enterprise services-apply incoming-rdp disable
 ```
 

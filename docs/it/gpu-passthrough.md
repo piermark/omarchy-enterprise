@@ -122,6 +122,11 @@ suoi file compose (stesso disco), la sospensione torna come prima, la GPU torna 
 Il pulsante richiede una VM Windows creata con docker compose (lo sono quella di Omarchy e quella di Omarchy
 Enterprise); per un altro container spiega il motivo e non cambia nulla. Non ancora provato su un PC vero con due GPU.
 
+**Dopo un riavvio** la GPU torna a Omarchy (`gpu mode vm` vale fino al riavvio; `omarchy-enterprise gpu persistent on`
+la tiene su vfio-pci dall'avvio). **Windows (GPU)** nel menu, oppure il pulsante, la ridà alla VM (password) prima di
+avviare Windows; un'app Windows aperta nel frattempo lo spiega invece di fallire. Mentre la GPU è nella VM la
+sospensione automatica resta spenta, e **Annulla la configurazione** toglie prima la GPU dalla VM.
+
 ## Looking Glass (facoltativo)
 
 Looking Glass mostra il desktop Windows della GPU passata alla VM in una finestra di Omarchy. Serve un monitor o un

@@ -271,14 +271,14 @@ check_dependencies() {
   fi
 
   # Check if AMD GPU is present - add radeontop for monitoring
-  if lspci 2>/dev/null | grep -qiE "VGA.*AMD|3D.*AMD|Display.*AMD"; then
+  if lspci 2>/dev/null | grep -iE "VGA.*AMD|3D.*AMD|Display.*AMD" >/dev/null; then
     if ! command -v radeontop &>/dev/null; then
       recommended_deps+=("radeontop")
     fi
   fi
 
   # Check if Intel GPU is present - add intel-gpu-tools for monitoring
-  if lspci 2>/dev/null | grep -qiE "VGA.*Intel|Display.*Intel"; then
+  if lspci 2>/dev/null | grep -iE "VGA.*Intel|Display.*Intel" >/dev/null; then
     if ! command -v intel_gpu_top &>/dev/null; then
       recommended_deps+=("intel-gpu-tools")
     fi
@@ -376,7 +376,9 @@ detect_virtualization() {
     return 1
   fi
 
-  if journalctl -k -b 2>/dev/null | grep -qiE "hypervisor detected|kvm|qemu|vmware|xen|virtualbox"; then
+  # Only the line a guest kernel writes ("Hypervisor detected: KVM"): on a physical PC the kvm, kvm_amd and
+  # kvm_intel modules write lines with "kvm" too, which stopped the setup on bare metal.
+  if journalctl -k -b 2>/dev/null | grep -i "hypervisor detected" >/dev/null; then
     IS_VIRTUAL_MACHINE=true
     VIRTUALIZATION_TYPE="detected via kernel log"
     return 1
@@ -386,7 +388,7 @@ detect_virtualization() {
 }
 
 check_iommu_support() {
-  if journalctl -k -b 2>/dev/null | grep -qi "IOMMU enabled\|AMD-Vi\|DMAR"; then
+  if journalctl -k -b 2>/dev/null | grep -i "IOMMU enabled\|AMD-Vi\|DMAR" >/dev/null; then
     return 0
   fi
 
@@ -621,7 +623,7 @@ get_gpu_audio_device() {
   local gpu_pci="$1"
   local audio_pci="${gpu_pci%%.*}.1"
 
-  if lspci -s "$audio_pci" 2>/dev/null | grep -qi "audio"; then
+  if lspci -s "$audio_pci" 2>/dev/null | grep -i "audio" >/dev/null; then
     local audio_id=$(get_pci_device_id "$audio_pci")
     echo "$audio_id"
   else
@@ -1069,7 +1071,7 @@ is_early_binding_enabled() {
 
   # If we have a specific device ID, check if it's in the list
   if [[ -n "$device_id" ]]; then
-    echo "$ids_line" | grep -qi "${device_id}" && return 0
+    echo "$ids_line" | grep -i "${device_id}" >/dev/null && return 0
     return 1
   fi
 
@@ -1251,7 +1253,7 @@ get_pci_device_id() {
 is_module_loaded() {
   local module="$1"
   [[ -z "$module" ]] && return 1
-  lsmod 2>/dev/null | grep -q "^${module}[[:space:]]"
+  lsmod 2>/dev/null | grep "^${module}[[:space:]]" >/dev/null
 }
 
 count_connected_monitors_for_pci() {
@@ -1516,7 +1518,7 @@ check_iommu_enabled_cmdline() {
   [[ -r /proc/cmdline ]] && cmdline=$(<"/proc/cmdline")
 
   [[ "$cmdline" =~ (intel_iommu|amd_iommu)=on ]] && return 0
-  journalctl -k -b 2>/dev/null | grep -q "Intel-IOMMU force enabled" && return 0
+  journalctl -k -b 2>/dev/null | grep "Intel-IOMMU force enabled" >/dev/null && return 0
 
   return 1
 }
@@ -1595,7 +1597,7 @@ was_gpu_on_vfio_this_boot() {
   pci_full=$(normalize_pci_addr "$pci_addr") || return 1
 
   # Check dmesg for vfio-pci claiming this device
-  if journalctl -k -b --no-pager 2>/dev/null | grep -F "vfio" | grep -qF "$pci_full"; then
+  if journalctl -k -b --no-pager 2>/dev/null | grep -F "vfio" | grep -F "$pci_full" >/dev/null; then
     return 0
   fi
 
@@ -1641,7 +1643,7 @@ get_gpu_passthrough_devices() {
   # For AMD GPUs, check if audio device is in a separate IOMMU group
   if [[ "$vendor_id" == "1002" ]]; then
     local audio_pci="${gpu_pci%%.*}.1"
-    if lspci -s "$audio_pci" 2>/dev/null | grep -qi "audio"; then
+    if lspci -s "$audio_pci" 2>/dev/null | grep -i "audio" >/dev/null; then
       local gpu_group audio_group
       gpu_group=$(get_iommu_group "$gpu_pci")
       audio_group=$(get_iommu_group "$audio_pci")
@@ -1680,7 +1682,7 @@ get_gpu_passthrough_iommu_groups() {
   # For AMD GPUs, check if audio device is in a separate IOMMU group
   if [[ "$vendor_id" == "1002" ]]; then
     local audio_pci="${gpu_pci%%.*}.1"
-    if lspci -s "$audio_pci" 2>/dev/null | grep -qi "audio"; then
+    if lspci -s "$audio_pci" 2>/dev/null | grep -i "audio" >/dev/null; then
       local audio_group
       audio_group=$(get_iommu_group "$audio_pci")
       if [[ -n "$audio_group" && "$audio_group" != "unknown" && "$audio_group" != "$gpu_group" ]]; then

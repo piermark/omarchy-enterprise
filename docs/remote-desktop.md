@@ -35,7 +35,7 @@ workstation joined to Active Directory, and sign in with a domain account — li
 ## Install and configure
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-1.3.0-1-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.3.0-2-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --mode workstation --sssd-gpo
 ```
 
@@ -52,7 +52,7 @@ It is on when `omarchy-enterprise-rdp` is installed. Control Center → **Remote
 **Configure this PC**, `./install.sh --bootstrap … --rdp-package ARCHIVE`, or:
 
 ```sh
-sudo omarchy-enterprise services-apply incoming-rdp enable --package omarchy-enterprise-rdp-1.3.0-1-x86_64.pkg.tar.zst
+sudo omarchy-enterprise services-apply incoming-rdp enable --package omarchy-enterprise-rdp-1.3.0-2-x86_64.pkg.tar.zst
 sudo omarchy-enterprise services-apply incoming-rdp disable
 ```
 

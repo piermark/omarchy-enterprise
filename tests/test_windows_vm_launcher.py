@@ -27,6 +27,11 @@ class WindowsVmLauncherTests(unittest.TestCase):
         subprocess.run(["bash", "-n", str(launcher)], check=True)
         text = launcher.read_text()
         self.assertIn("/args-from:stdin", text)
+        self.assertIn("/TODO: implement/ { next }", text)
+        self.assertIn('return "${PIPESTATUS[1]}"', text)
+        # After a restart a GPU given to the VM is back with Omarchy: the launcher says so instead of failing.
+        self.assertIn("gpu_vm_blocked", text)
+        self.assertIn("/var/lib/omarchy-enterprise/gpu-vm.json", text)
         self.assertNotRegex(text, r"xfreerdp3[^\n|]*/p:")
         self.assertIn("secret-tool store", text)
 

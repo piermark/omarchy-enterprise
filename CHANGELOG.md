@@ -2,12 +2,18 @@
 
 ## Omarchy Enterprise 1.3.0
 
-Packages `omarchy-enterprise 1.3.0-5` and `omarchy-enterprise-rdp 1.3.0-1`.
-The new features of 1.3.0 are covered by the offline regression tests (872 in total); they have not yet been tried on the
-reference workstation. GPU passthrough is experimental and has not been tried on a real PC with two GPUs.
+Packages `omarchy-enterprise 1.3.0-6` and `omarchy-enterprise-rdp 1.3.0-2`, tested on Omarchy 4.6.1.
+Covered by the offline regression tests (879 for the console, 900 for Remote Desktop). Tried on the reference
+workstation: the keyboard over Remote Desktop, the Windows apps on two monitors (placement, title bars, helper windows),
+the VM suspension when no app is open. GPU passthrough is experimental and has not been tried on a real PC with two
+GPUs.
 
-### Remote Desktop (`omarchy-enterprise-rdp 1.3.0-1`)
+### Remote Desktop (`omarchy-enterprise-rdp 1.3.0-2`)
 
+- Colours: with the hardware encoder (VA-API, the usual case) the picture was converted to BT.601 limited range, while
+  Remote Desktop clients decode BT.709 full range: on mstsc blacks were grey, whites dull and colours slightly
+  shifted. The conversion now asks the driver for BT.709 full range (checked on an Intel UHD 770: black 0, white 255,
+  red as expected). The software conversion rounds instead of truncating (white was 254).
 - Upper and lower case: characters that the client sends as Unicode (touch keyboard, input methods, Remote Desktop
   apps for macOS, iOS and Android) were typed inverted with Caps Lock on ("a" arrived as "A"). Shift now follows the
   real Caps Lock state. Checked on a remote-session Hyprland with Omarchy's configuration: keys, Shift, Caps Lock,
@@ -52,12 +58,25 @@ reference workstation. GPU passthrough is experimental and has not been tried on
 - A Windows app tiled smaller than its minimum size (it looked cut) floats at that minimum; helper windows of Windows
   (TextInputHost, ShellAppRuntime, start menu, search, rdpinit, windows of no size) go to a hidden workspace instead of
   becoming empty tiles or a grey layer.
+- The FreeRDP messages of the Windows apps connection no longer fill memory: FreeRDP repeats a "TODO: implement"
+  message for the Windows tray icons many times a second for as long as the connection is open, into a file in
+  `XDG_RUNTIME_DIR` (memory). Those lines are dropped and at most 2000 lines are kept per connection.
 - GPU for the Windows VM in one button: **Use the GPU in the VM** (Control Center, Windows VM; `omarchy-enterprise
   gpu use-in-vm`) installs Looking Glass if missing, shuts the VM down, gives the set-up GPU to the VM, adds a compose
   file of its own (GPU and its audio, Looking Glass shared memory, SPICE) and makes the container again without
   touching the Windows disk (refused if the folders would change), turns the automatic suspension off, then starts
   Windows and Looking Glass; **Windows (GPU)** goes into the menu. **Give the GPU back to Omarchy…**
   (`gpu stop-using-in-vm`) undoes it. With the GPU in the VM, Edge and Chrome keep their hardware acceleration.
+- After a restart a GPU given to the VM is back with Omarchy (`gpu mode vm` lasts until the restart, unless
+  `gpu persistent on`): **Use the GPU in the VM** and **Windows (GPU)** give it to the VM again before starting
+  Windows, and a Windows app opened meanwhile says what to do instead of failing to start the VM. A failed change of
+  the VM after its state was saved is undone too, and **Undo the setup** takes the GPU out of the VM first. While the
+  GPU is in the VM the automatic suspension cannot be turned back on (docker pause does not work with it).
+- GPU passthrough setup: a physical PC whose kernel log mentions `kvm` (the kvm_amd and kvm_intel modules always do)
+  was taken for a virtual machine and the setup stopped; only the line a guest kernel writes ("Hypervisor detected")
+  counts now. Twenty checks of the form `command | grep -q` could answer "not found" under `pipefail` when the line
+  was there (grep closes the pipe early): IOMMU, Intel IOMMU forced on, kvmfr loaded, the previous boot, the kvm and
+  video groups and others now read the whole output.
   Experimental, not tried on a real PC with two GPUs.
 - A dialog, menu or popup of a Windows app that opens partly outside the monitors is moved inside the nearest one
   (windows that Omarchy places, maximized windows and tool windows are left alone).

@@ -70,11 +70,25 @@ class IdleCheck(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def tick(self, system, now, **conf):
+    def tick(self, system, now, gpu_state=None, **conf):
         base = {"SUSPEND_AFTER_MINUTES": "15", "AUTO_PAUSE": "yes", "AUTO_SHUTDOWN": "no", "SHUTDOWN_AFTER_MINUTES": "60"}
         base.update(conf)
         return vm_idle.check(conf=base, system=system, now=now, state_path=self.state,
-                             log=self.logs.append, notify=self.notices.append)
+                             log=self.logs.append, notify=self.notices.append,
+                             gpu_state=gpu_state or Path(self.tmp.name) / "no-gpu-vm.json")
+
+    def test_a_vm_with_the_gpu_is_never_suspended(self):
+        gpu = Path(self.tmp.name) / "gpu-vm.json"
+        gpu.write_text("{}")
+        vm = FakeSystem()
+        self.assertEqual(self.tick(vm, 1000, gpu_state=gpu), "in-use")
+        self.assertEqual(self.tick(vm, 1000 + 60 * MIN, gpu_state=gpu), "in-use")
+        self.assertEqual(vm.calls, [])
+        conf = Path(self.tmp.name) / "windows-vm.conf"
+        conf.write_text("AUTO_PAUSE=no\n")
+        with self.assertRaises(ValueError):
+            vm_idle.configure(pause=True, conf_path=conf, gpu_state=gpu, run=mock.Mock())
+        self.assertEqual(conf.read_text(), "AUTO_PAUSE=no\n")
 
     # --- timer and suspension
 

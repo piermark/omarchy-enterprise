@@ -395,6 +395,27 @@ class UpstreamScripts(unittest.TestCase):
         self.assertIn("omarchy-enterprise gpu mode vm", main)
         self.assertNotRegex(main, r"(?m)^\s+omarchy-gpu-passthrough ")
 
+    def test_kernel_log_checks_survive_pipefail_and_kvm_lines_are_not_a_vm(self):
+        # A physical PC: the kvm modules write "kvm" lines; the IOMMU line comes first in a long log, so a
+        # `grep -q` would close the pipe early and, under pipefail, read as "not found".
+        with tempfile.TemporaryDirectory() as tmp:
+            for name, body in (("systemd-detect-virt", "echo none; exit 1"),
+                               ("journalctl", "echo 'DMAR: IOMMU enabled'; echo 'kvm_amd: TSC scaling supported'; "
+                                              "i=0; while [ $i -lt 20000 ]; do echo \"line $i\"; i=$((i+1)); done")):
+                Path(tmp, name).write_text(f"#!/bin/sh\n{body}\n")
+                Path(tmp, name).chmod(0o755)
+            probe = (f"set -uo pipefail; source {SCRIPTS / 'omarchy-gpu-passthrough-utils'}; "
+                     "detect_virtualization && echo bare || echo \"vm $VIRTUALIZATION_TYPE\"; "
+                     "check_iommu_support && echo iommu || echo no-iommu")
+            out = subprocess.run(["bash", "-c", probe], capture_output=True, text=True,
+                                 env=dict(os.environ, PATH=f"{tmp}:{os.environ['PATH']}"))
+            if "hypervisor" not in Path("/proc/cpuinfo").read_text():
+                self.assertEqual(out.stdout.split()[-2:], ["bare", "iommu"], out.stderr)
+            Path(tmp, "journalctl").write_text("#!/bin/sh\necho 'Hypervisor detected: KVM'\n")
+            out = subprocess.run(["bash", "-c", probe], capture_output=True, text=True,
+                                 env=dict(os.environ, PATH=f"{tmp}:{os.environ['PATH']}"))
+            self.assertIn("vm ", out.stdout)
+
     def test_gpu_detection_with_a_fake_lspci(self):
         with tempfile.TemporaryDirectory() as tmp:
             fake = Path(tmp, "lspci")

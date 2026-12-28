@@ -126,9 +126,20 @@ def _minutes(value, valid: tuple[int, int], what: str) -> int:
     return minutes
 
 
+GPU_VM_STATE = Path("/var/lib/omarchy-enterprise/gpu-vm.json")   # oe.gpu_vm.STATE: the GPU is in the VM
+
+
+def gpu_in_vm(path=None) -> bool:
+    """docker pause does not work with a GPU passed through to the VM: then the VM is never suspended."""
+    return Path(path or GPU_VM_STATE).exists()
+
+
 def configure(*, pause=None, pause_minutes=None, shutdown=None, shutdown_minutes=None,
-              conf_path=None, run=subprocess.run) -> dict:
+              conf_path=None, run=subprocess.run, gpu_state=None) -> dict:
     """Change the idle settings (root). The timer is enabled while one of the two actions is on."""
+    if pause and gpu_in_vm(gpu_state):
+        raise ValueError("the GPU is in the Windows VM, which cannot be suspended: automatic suspension stays off "
+                         "(it comes back when the GPU is given back to Omarchy)")
     updates = {}
     if pause_minutes is not None:
         updates["SUSPEND_AFTER_MINUTES"] = str(_minutes(pause_minutes, PAUSE_RANGE, "suspend timeout"))
@@ -273,7 +284,7 @@ def idle_minutes(path=STATE, *, now=None) -> int | None:
 
 # ---------------------------------------------------------------- the check
 
-def check(*, conf=None, system=None, now=None, state_path=STATE, log=None, notify=None) -> str:
+def check(*, conf=None, system=None, now=None, state_path=STATE, log=None, notify=None, gpu_state=None) -> str:
     """One run of the idle check. Returns what it did: stopped, in-use, idle, grace, paused, still-paused,
     shutdown, postponed, unknown (connections could not be counted: nothing done) or failed."""
     conf = conf if conf is not None else read_conf()
@@ -282,6 +293,8 @@ def check(*, conf=None, system=None, now=None, state_path=STATE, log=None, notif
     log = log or (lambda text: print(text, flush=True))
     notify = notify or (lambda kind: notify_users(kind))
     cfg = settings(conf)
+    if cfg["pause"] and gpu_in_vm(gpu_state):
+        cfg["pause"] = False   # a VM with a passed-through GPU is never suspended (AUTO_PAUSE edited by hand)
     state = load_state(state_path)
 
     vm = vm_state(system)

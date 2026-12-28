@@ -191,6 +191,62 @@ class ButtonTests(unittest.TestCase):
             self.assertEqual(gpu_vm.use_in_vm(yes=True), 1)
         self.assertEqual(calls, [("mode", "vm"), ("vm-apply",), ("mode", "host")], "GPU given back when the VM change fails")
 
+    def _button(self, in_use, on_vfio=True, apply_rc=1):
+        calls = []
+        sudo = lambda *a: calls.append(a) or (apply_rc if a == ("vm-apply",) else 0)
+        with mock.patch("os.geteuid", return_value=1000), \
+                mock.patch("oe.gpu_passthrough.panel_state", return_value={"setup_done": True}), \
+                mock.patch("oe.gpu_passthrough._sudo", side_effect=sudo), \
+                mock.patch("oe.gpu_passthrough.looking_glass", return_value=0), \
+                mock.patch.object(gpu_vm, "in_use", side_effect=in_use), \
+                mock.patch.object(gpu_vm, "gpu_on_vfio", return_value=on_vfio), \
+                mock.patch.object(gpu_vm, "_vm_running", return_value=False), \
+                mock.patch.object(gpu_vm, "write_menu_entry"), \
+                mock.patch.object(gpu_vm, "SPICE_DIR", "/"), \
+                mock.patch("pathlib.Path.exists", return_value=True), \
+                mock.patch("subprocess.call", return_value=0), \
+                mock.patch("subprocess.run", return_value=mock.Mock(returncode=0)):
+            rc = gpu_vm.use_in_vm(yes=True)
+        return rc, calls
+
+    def test_a_failed_vm_change_after_the_state_was_saved_is_undone_before_the_gpu_goes_back(self):
+        rc, calls = self._button([False, True])
+        self.assertEqual(rc, 1)
+        self.assertEqual(calls, [("mode", "vm"), ("vm-apply",), ("vm-remove",), ("mode", "host")])
+
+    def test_after_a_restart_the_gpu_is_given_to_the_vm_again(self):
+        rc, calls = self._button([True], on_vfio=False)
+        self.assertEqual((rc, calls), (0, [("mode", "vm")]))
+        rc, calls = self._button([True], on_vfio=True)
+        self.assertEqual((rc, calls), (0, []))
+
+    def test_gpu_on_vfio_reads_the_recorded_gpu(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            state = Path(tmp, "gpu-vm.json")
+            dev = Path(tmp, "sys/bus/pci/devices/0000:01:00.0")
+            dev.mkdir(parents=True)
+            Path(tmp, "drivers/vfio-pci").mkdir(parents=True)
+            Path(tmp, "drivers/nvidia").mkdir(parents=True)
+            self.assertFalse(gpu_vm.gpu_on_vfio(state, Path(tmp, "sys")))
+            state.write_text(json.dumps({"gpu": "0000:01:00.0"}))
+            (dev / "driver").symlink_to(Path(tmp, "drivers/nvidia"))
+            self.assertFalse(gpu_vm.gpu_on_vfio(state, Path(tmp, "sys")))
+            (dev / "driver").unlink()
+            (dev / "driver").symlink_to(Path(tmp, "drivers/vfio-pci"))
+            self.assertTrue(gpu_vm.gpu_on_vfio(state, Path(tmp, "sys")))
+
+    def test_undoing_the_setup_takes_the_gpu_out_of_the_vm_first(self):
+        from oe import gpu_passthrough
+        with mock.patch("os.geteuid", return_value=1000), \
+                mock.patch.object(gpu_vm, "in_use", return_value=True), \
+                mock.patch.object(gpu_vm, "stop_using_in_vm", return_value=1) as stop, \
+                mock.patch("oe.gpu_passthrough._sudo") as sudo, \
+                mock.patch("subprocess.call") as call:
+            self.assertEqual(gpu_passthrough.uninstall(yes=True), 1)
+        stop.assert_called_once_with(True)
+        sudo.assert_not_called()
+        call.assert_not_called()
+
     def test_nothing_without_setup_or_as_root(self):
         with mock.patch("os.geteuid", return_value=0):
             self.assertEqual(gpu_vm.use_in_vm(yes=True), 1)
@@ -199,6 +255,10 @@ class ButtonTests(unittest.TestCase):
                 mock.patch("oe.gpu_passthrough._sudo") as sudo:
             self.assertEqual(gpu_vm.use_in_vm(yes=True), 1)
             sudo.assert_not_called()
+
+    def test_the_idle_check_reads_the_same_state_file(self):
+        from oe import vm_idle
+        self.assertEqual(vm_idle.GPU_VM_STATE, gpu_vm.STATE)
 
     def test_panel_actions(self):
         from oe import gpu_passthrough

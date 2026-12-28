@@ -783,7 +783,7 @@ $real_user ALL=(ALL) NOPASSWD: /usr/bin/rm -f /var/run/omarchy-vm-gpu-mode
   fi
 
   # Validate sudoers syntax
-  if ! sudo visudo -c -f "$temp_file" 2>&1 | grep -q "parsed OK"; then
+  if ! sudo visudo -c -f "$temp_file" 2>&1 | grep "parsed OK" >/dev/null; then
     msg_error "Sudoers syntax validation failed!"
     rm -f "$temp_file"
     return 1
@@ -1440,7 +1440,7 @@ unconfigure_kernel_parameters() {
     msg_success "Kernel parameters removed (group $OMARCHY_BOOT_CMDLINE_GROUP)"
     # Parameters an older version wrote straight into /etc/default/limine are removed below.
     if [[ -f "$LIMINE_DEFAULT" ]] && grep '^KERNEL_CMDLINE\[default\]' "$LIMINE_DEFAULT" 2>/dev/null |
-      grep -qE '(amd_iommu|intel_iommu)=on|iommu=pt|vfio-pci\.ids='; then
+      grep -E '(amd_iommu|intel_iommu)=on|iommu=pt|vfio-pci\.ids=' >/dev/null; then
       bootloader=limine
     else
       return 0
@@ -1819,7 +1819,7 @@ cmd_setup() {
   fi
 
   # Add to kvm group if needed (will be active after reboot)
-  if ! groups "$USER" | grep -q '\bkvm\b'; then
+  if ! groups "$USER" | grep '\bkvm\b' >/dev/null; then
     msg_info "Adding user to kvm group..."
     if ! sudo usermod -aG kvm "$USER"; then
       msg_error "Failed to add user to kvm group"
@@ -1831,7 +1831,7 @@ cmd_setup() {
   fi
 
   # Add to video group if needed (required for DRI access)
-  if ! groups "$USER" | grep -q '\bvideo\b'; then
+  if ! groups "$USER" | grep '\bvideo\b' >/dev/null; then
     msg_info "Adding user to video group..."
     if ! sudo usermod -aG video "$USER"; then
       msg_error "Failed to add user to video group"

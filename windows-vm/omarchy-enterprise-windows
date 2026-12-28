@@ -420,6 +420,20 @@ fi
 if vm_running && vm_paused; then
   resume_vm || exit 1
 fi
+# The GPU was given to the VM ("Use the GPU in the VM"), but after a restart it is back with Omarchy (gpu mode vm
+# lasts until then): the container made for it cannot start. Say what to do instead of a failed start.
+gpu_vm_blocked() {
+  local state=/var/lib/omarchy-enterprise/gpu-vm.json gpu driver
+  [[ -r $state ]] || return 1
+  gpu=$(jq -r '.gpu // empty' "$state" 2>/dev/null)
+  [[ $gpu =~ ^[0-9a-fA-F]{4}:[0-9a-fA-F]{2}:[0-9a-fA-F]{2}\.[0-7]$ ]] || return 1
+  driver=$(readlink "/sys/bus/pci/devices/$gpu/driver" 2>/dev/null)
+  [[ ${driver##*/} != vfio-pci ]]
+}
+if ! vm_running && gpu_vm_blocked; then
+  note "Windows uses the GPU, which went back to Omarchy at the last restart: open \"Windows (GPU)\" from the menu (it gives the GPU to the VM again), or Control Center → GPU → Give the GPU back to Omarchy"
+  exit 1
+fi
 if ! vm_running; then
   port_busy=no; port_open && port_busy=yes
   notice starting "Starting Windows… The app opens as soon as Windows is ready."
@@ -550,10 +564,22 @@ if [[ -z $APP_PATH ]]; then
   fi
 fi
 [[ -d $WINAPP_RUN ]] || LOG=/dev/null
-# FreeRDP's messages (no password: it is read from stdin) for `omarchy-enterprise winapp doctor`
+# FreeRDP's messages (no password: it is read from stdin) for `omarchy-enterprise winapp doctor`.
+# The log is in XDG_RUNTIME_DIR (memory): FreeRDP repeats some messages many times a second for as long as the
+# connection lasts (xf_rail_notify_icon_common "TODO: implement" for every tray icon of Windows), so those are
+# dropped and at most LOG_MAX_LINES lines are kept for each connection.
+LOG_MAX_LINES=2000
+log_filter() {
+  awk -v max="$LOG_MAX_LINES" '
+    /TODO: implement/ { next }
+    n < max { print; fflush(); n++; next }
+    n == max { print "== more FreeRDP messages were not kept"; fflush(); n++ }
+  '
+}
 connect() {
   { echo "== $(date '+%F %T') $CLIENT"; } > "$LOG" 2>/dev/null
-  printf '%s\n' "${RDP_ARGS[@]}" | "$CLIENT" /args-from:stdin 2>>"$LOG" >>"$LOG"
+  printf '%s\n' "${RDP_ARGS[@]}" | "$CLIENT" /args-from:stdin 2>&1 | log_filter >>"$LOG" 2>/dev/null
+  return "${PIPESTATUS[1]}"
 }
 connect
 rc=$?

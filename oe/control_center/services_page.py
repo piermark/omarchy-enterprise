@@ -1247,8 +1247,8 @@ def _gpu_passthrough_rows(center, box):
           "for your password."), "setup"))
     setup.set_sensitive(state["can_setup"])
     actions.append(setup)
-    for action, label in (("vm", _("GPU to the VM")), ("host", _("GPU to the host")), ("none", _("No driver"))):
-        mode_button = button(label, ask(_("Change where the GPU is?"),
+    for action, text in (("vm", _("GPU to the VM")), ("host", _("GPU to the host")), ("none", _("No driver"))):
+        mode_button = button(text, ask(_("Change where the GPU is?"),
                                         _("A terminal opens and asks for your password. Refused while a monitor is "
                                           "connected to the GPU or programs use it."), action))
         mode_button.set_sensitive(state["can_change"])

@@ -598,6 +598,14 @@ def uninstall(yes: bool = False) -> int:
     if not _confirm("Remove the GPU passthrough setup and put every file back as it was?", yes):
         print("nothing changed")
         return 1
+    from . import gpu_vm
+    if os.geteuid() != 0 and gpu_vm.in_use():
+        # The VM's container was made with the GPU: without this the Windows VM would no longer start.
+        print("The GPU is in the Windows VM: taking it out first…")
+        if gpu_vm.stop_using_in_vm(yes) != 0:
+            print("omarchy-enterprise gpu: the GPU could not be taken out of the Windows VM: setup not removed",
+                  file=sys.stderr)
+            return 1
     if os.geteuid() != 0 and Path(script("omarchy-gpu-passthrough-setup")).exists() and UPSTREAM_CONF.exists():
         # upstream uninstall first: it gives the GPU back and stops its services; then the exact restore
         subprocess.call([script("omarchy-gpu-passthrough-setup"), "--uninstall"])

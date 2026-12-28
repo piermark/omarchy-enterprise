@@ -1524,7 +1524,7 @@ cmd_diagnose() {
 
     # KVMFR module
     local kvmfr_status="✗ Not loaded"
-    if lsmod | grep -q "^kvmfr"; then
+    if lsmod | grep "^kvmfr" >/dev/null; then
       local kvmfr_version
       kvmfr_version=$(modinfo kvmfr 2>/dev/null | grep "^version:" | awk '{print $2}')
       kvmfr_status="✓ Loaded${kvmfr_version:+ (v$kvmfr_version)}"
@@ -1565,9 +1565,9 @@ cmd_diagnose() {
     # SPICE in docker image
     if command -v docker &>/dev/null; then
       local spice_status="✗ Not found"
-      if docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep -q "dockurr/windows:spice"; then
+      if docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep "dockurr/windows:spice" >/dev/null; then
         spice_status="✓ dockurr/windows:spice"
-      elif docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep -q "dockurr/windows"; then
+      elif docker images --format '{{.Repository}}:{{.Tag}}' 2>/dev/null | grep "dockurr/windows" >/dev/null; then
         spice_status="⚠️  dockurr/windows (may lack SPICE)"
       fi
       echo "Docker Image:  $spice_status"
@@ -1707,7 +1707,7 @@ cmd_diagnose() {
     echo '```'
     echo ""
 
-    if journalctl -k -b -1 --no-pager 2>/dev/null | head -1 | grep -q .; then
+    if journalctl -k -b -1 -n 1 -q --no-pager 2>/dev/null | grep . >/dev/null; then
       echo "[KERNEL MESSAGES - PREVIOUS BOOT]"
       echo ""
 
@@ -1730,7 +1730,7 @@ cmd_diagnose() {
     # Check IOMMU status once
     local iommu_cmdline=false iommu_firmware=false
     grep -qE "intel_iommu|amd_iommu" /proc/cmdline 2>/dev/null && iommu_cmdline=true
-    journalctl -k -b --no-pager 2>/dev/null | grep -q "Intel-IOMMU force enabled" && iommu_firmware=true
+    journalctl -k -b --no-pager 2>/dev/null | grep "Intel-IOMMU force enabled" >/dev/null && iommu_firmware=true
 
     if [[ "$iommu_firmware" == "true" ]]; then
       echo "  ℹ️  IOMMU enabled by firmware (intel_iommu=on may not be needed)"
@@ -1806,7 +1806,7 @@ cmd_detect() {
     iommu_cmdline=true
   fi
 
-  if journalctl -k -b 2>/dev/null | grep -q "Intel-IOMMU force enabled"; then
+  if journalctl -k -b 2>/dev/null | grep "Intel-IOMMU force enabled" >/dev/null; then
     iommu_firmware=true
   fi
 

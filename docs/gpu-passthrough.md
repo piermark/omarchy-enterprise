@@ -121,6 +121,11 @@ own compose files (same disk), the suspension is set as before, the GPU goes bac
 removed. The button needs a Windows VM made by docker compose (the VM of Omarchy and of Omarchy Enterprise are); for
 another container it explains why and changes nothing. Not yet tried on a real PC with two GPUs.
 
+**After a restart** the GPU is back with Omarchy (`gpu mode vm` lasts until the restart; `omarchy-enterprise gpu
+persistent on` keeps it on vfio-pci from boot). **Windows (GPU)** in the menu, or the button, gives it to the VM again
+(password) before starting Windows; a Windows app opened meanwhile says so instead of failing. While the GPU is in the
+VM the automatic suspension stays off, and **Undo the setup** takes the GPU out of the VM first.
+
 ## Looking Glass (optional)
 
 Looking Glass shows the Windows desktop of the passed-through GPU in an Omarchy window. It needs a monitor or a

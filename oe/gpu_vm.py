@@ -290,6 +290,21 @@ def in_use() -> bool:
     return STATE.exists()
 
 
+def gpu_on_vfio(state_path=None, sys_root=Path("/sys")) -> bool:
+    """Whether the GPU recorded for the VM is on vfio-pci now. `gpu mode vm` lasts until the next restart (unless
+    `gpu persistent on`): after a restart the GPU is back with Omarchy and the container made for it cannot start."""
+    try:
+        gpu = json.loads(Path(state_path or STATE).read_text()).get("gpu", "")
+    except (OSError, ValueError, AttributeError):
+        return False
+    if not isinstance(gpu, str) or not PCI.match(gpu):
+        return False
+    try:
+        return os.path.basename(os.readlink(Path(sys_root) / "bus/pci/devices" / gpu / "driver")) == "vfio-pci"
+    except OSError:
+        return False
+
+
 TERMINAL = "omarchy-launch-floating-terminal-with-presentation"
 
 
@@ -373,8 +388,22 @@ def use_in_vm(yes: bool = False, *, launch: bool = True) -> int:
             return 1
         print("\n== Windows VM with the GPU and Looking Glass")
         if gp._sudo("vm-apply") != 0:
+            if in_use():
+                # The state was saved before the container was made again: undo that too, otherwise the next
+                # click would start a container made for a GPU that is back with Omarchy.
+                print("Making the Windows VM again without the GPU…")
+                gp._sudo("vm-remove")
             print("Giving the GPU back to Omarchy…")
             gp._sudo("mode", "host")
+            return 1
+    elif not gpu_on_vfio():
+        # After a restart the GPU is back with Omarchy (gpu mode vm lasts until then): give it to the VM again.
+        if not _stop_vm(yes):
+            return 1
+        print("\n== GPU to the VM (it went back to Omarchy at the last restart)")
+        if gp._sudo("mode", "vm") != 0:
+            print("omarchy-enterprise gpu: the GPU stays with Omarchy (see above); to use the VM without it: "
+                  "Control Center → Give the GPU back to Omarchy", file=sys.stderr)
             return 1
     print("\n== Starting Windows")
     if not _vm_running() and subprocess.call(["systemctl", "start", START_UNIT]) != 0:
