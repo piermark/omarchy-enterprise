@@ -9,10 +9,11 @@ import platform
 import re
 import shlex
 import shutil
+import subprocess
 import sys
 
 from . import __version__, installation, operational
-from .update_policy import rdp_installed
+from .update_policy import rdp_installed, reboot_required
 
 PACMAN = "/usr/bin/pacman"
 PACKAGE = "omarchy-enterprise"
@@ -20,6 +21,11 @@ RDP_PACKAGE = "omarchy-enterprise-rdp"
 VERSION = f"{__version__}-1"
 REQUIRED = ("bash", "python", "python-gobject", "gtk4>=4.8", "libadwaita>=1.4")
 INSTALLER = ("/usr/bin/omarchy-enterprise", "provision-wizard", "--native")
+UPDATE_CHECK = "/usr/bin/omarchy-update-available"
+UPDATE_FIRST = {
+    "it": "Esegui omarchy update e riavvia, poi rilancia l'installazione",
+    "en": "Run omarchy update and restart, then run the installation again",
+}
 
 
 def preflight(root=Path("/"), *, run=operational.command, machine=platform.machine,
@@ -48,6 +54,53 @@ def preflight(root=Path("/"), *, run=operational.command, machine=platform.machi
     if code == 1 and installed.strip() == "error: package 'omarchy-enterprise' was not found":
         return None, missing.splitlines()
     raise ValueError("Pacman could not determine the installed Enterprise package version")
+
+
+def _italian(env=os.environ) -> bool:
+    for name in ("LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"):
+        if env.get(name):
+            return env[name].lower().startswith("it")
+    return False
+
+
+def pending_system_update(root=Path("/"), *, run=subprocess.run, kernel=reboot_required, env=os.environ):
+    """Why the workstation is not ready for an installation: ([reasons], [notes]).
+    A pending `omarchy update` (omarchy-update-available: exit 0 lists it, 1 up to date, 2 the check failed) or a
+    kernel updated but not running yet (the restart is missing): the new packages would be built against a system
+    that changes at the next update or restart."""
+    reasons, notes = [], []
+    if kernel(root):
+        reasons.append("the kernel was updated: the PC has not been restarted yet")
+    if Path(UPDATE_CHECK).is_file():
+        environment = {"PATH": "/usr/bin:/usr/sbin", "LC_ALL": "C",
+                       "HOME": env.get("HOME", "/nonexistent"),
+                       "OMARCHY_PATH": env.get("OMARCHY_PATH", "/usr/share/omarchy")}
+        try:
+            done = run([UPDATE_CHECK], capture_output=True, text=True, timeout=120, env=environment, check=False)
+        except (OSError, subprocess.SubprocessError):
+            done = None
+        if done is not None and done.returncode == 0:
+            pending = [line.strip() for line in done.stdout.splitlines() if line.strip()]
+            reasons.append("an Omarchy update is pending" + (f" ({pending[0]}" + (", …" if len(pending) > 1 else "")
+                                                             + ")" if pending else ""))
+        elif done is None or done.returncode != 1:
+            notes.append("Could not check for Omarchy updates (offline?): run omarchy update first if one is pending")
+    return reasons, notes
+
+
+def require_updated_system(force: bool, *, check=None, env=os.environ, out=sys.stdout):
+    """Stops the installation while an Omarchy update or a restart after a kernel update is pending; --force goes on
+    with a warning."""
+    reasons, notes = (check or pending_system_update)()
+    for note in notes:
+        print(note, file=out)
+    if not reasons:
+        return
+    message = UPDATE_FIRST["it" if _italian(env) else "en"]
+    if force:
+        print(f"Warning (--force): {'; '.join(reasons)}. {message}.", file=out)
+        return
+    raise ValueError(f"{message} ({'; '.join(reasons)}). To install anyway: --force")
 
 
 def verify(archive, keyring, fingerprint, *, package=PACKAGE, run=operational.command):
@@ -87,6 +140,8 @@ def main(argv=None):
     parser.add_argument("--keyring", type=Path)
     parser.add_argument("--fingerprint")
     parser.add_argument("--launch", action="store_true", help="open the installed native GTK wizard")
+    parser.add_argument("--force", action="store_true",
+                        help="install even with a pending omarchy update or a restart missing after a kernel update")
     args = parser.parse_args(argv)
     try:
         if os.geteuid() == 0:
@@ -105,6 +160,7 @@ def main(argv=None):
             os.execv(INSTALLER[0], INSTALLER)
         if not all((args.package, args.keyring, args.fingerprint)):
             raise ValueError("Provide --package, --keyring and --fingerprint for installation review")
+        require_updated_system(args.force)
         archive = args.package.resolve(strict=True)
         digest = verify(archive, args.keyring.resolve(strict=True), args.fingerprint.upper())
         print(f"Verified SHA-256 {digest}")

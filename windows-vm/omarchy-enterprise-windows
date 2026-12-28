@@ -5,8 +5,9 @@
 #  - asks each user once for the Windows account and password; the password stays in the user's keyring
 #    (libsecret) and is never passed on a command line
 #  - reports problems with desktop notifications
-#  - resumes a suspended VM (docker pause by omarchy-enterprise-windows-idle after SUSPEND_AFTER_MINUTES without
-#    connections) in under a second; --prestart (autostart at login) starts it in the background
+#  - resumes a suspended VM (docker pause by `omarchy-enterprise vm idle check` after SUSPEND_AFTER_MINUTES without
+#    connections) in under a second, and starts a VM shut down for inactivity (AUTO_SHUTDOWN), with a notice; the
+#    program opens once Windows answers RDP; --prestart (autostart at login) starts it in the background
 # Configuration: /etc/omarchy-enterprise/windows-vm.conf (see windows-vm.conf.example).
 # Usage: omarchy-enterprise-windows [--stop | --pause | --resume | --status | --forget-password
 #                                    | --prestart | --scan | --app 'C:\path\app.exe' [NAME] [ID] [FILE]]
@@ -40,6 +41,11 @@ SECRET=(service omarchy-enterprise-windows container "$CONTAINER" account)
 
 note() { notify-send -a "$TITLE" -i windows "$TITLE" "$1" 2>/dev/null || echo "$TITLE: $1" >&2; }
 port_open() { nc -z -w 1 "$HOST" "$PORT" 2>/dev/null; }
+# Notices of the VM on demand, in the user's language (omarchy-enterprise vm notice); the English text if that fails.
+notice() { omarchy-enterprise vm notice "$1" >/dev/null 2>&1 || note "$2"; }
+# Windows answers RDP (an X.224 handshake, not only an open port: Docker opens the port long before Windows is ready).
+# $1 = seconds to wait (0 = ask once).
+rdp_ready() { omarchy-enterprise vm wait-rdp --timeout "${1:-0}" >/dev/null 2>&1; }
 UNIT=omarchy-enterprise-windows-start.service
 # The start unit stays active while the container runs (docker start -a), so the VM is "on" only when the unit
 # is active: an open port alone may belong to another service (for example oe-rdp listening on every address).
@@ -59,8 +65,9 @@ PAUSE_UNIT=omarchy-enterprise-windows-pause.service
 vm_paused() { systemctl is-active --quiet "$PAUSE_UNIT"; }
 resume_vm() {
   vm_paused || return 0
+  notice resuming "Resuming Windows…"
   manage stop "$PAUSE_UNIT" || { note "Could not resume the Windows VM"; return 1; }
-  for ((i = 0; i < 40; i++)); do port_open && return 0; sleep 0.25; done
+  rdp_ready 30 && return 0
   note "The Windows VM resumed, but $HOST:$PORT is not answering yet"
   return 1
 }
@@ -329,7 +336,7 @@ if vm_running && vm_paused; then
 fi
 if ! vm_running; then
   port_busy=no; port_open && port_busy=yes
-  note "Starting the Windows VM…"
+  notice starting "Starting Windows… The app opens as soon as Windows is ready."
   if ! manage start "$UNIT"; then
     note "Could not start the Windows VM (permission denied or Docker unavailable)"
     exit 1
@@ -343,15 +350,15 @@ if ! vm_running; then
       fi
       exit 1
     fi
-    [[ $port_busy == no ]] && port_open && break
-    [[ $port_busy == yes && $i -ge 10 ]] && port_open && break   # port already open: wait until the unit has survived its first seconds
+    [[ $port_busy == no ]] && rdp_ready && break
+    [[ $port_busy == yes && $i -ge 10 ]] && rdp_ready && break   # port already open: wait until the unit has survived its first seconds
+    ((i == 30)) && notice slow "Windows is taking longer than usual to start. The app opens as soon as it is ready."
     sleep 2
   done
-  if ! port_open; then
+  if ! rdp_ready; then
     note "The Windows VM does not answer on $HOST:$PORT after $WAIT s"
     exit 1
   fi
-  sleep 5   # Windows opens the port before its RDP service is ready
 fi
 
 # 2. Password from the user's keyring, asked once

@@ -17,6 +17,7 @@ from . import services_apply
 from . import diagnostics as host_diagnostics, installation, legacy_review, migration
 from . import phase11_cli
 from . import operational_cli
+from . import gpu_passthrough, vm_cli
 from . import status as enterprise_status
 from .state import Store
 
@@ -396,6 +397,8 @@ def parser():
     winapp_suspend_actions.add_parser("status", help="show automatic suspension settings and idle state")
     winapp_suspend_set = winapp_suspend_actions.add_parser("set", help="set minutes before automatic suspension (0 = off; requires root)")
     winapp_suspend_set.add_argument("minutes", type=int, help="minutes without connections before suspending (0 = off)")
+    vm_cli.add_arguments(commands)
+    gpu_passthrough.add_arguments(commands)
     work = commands.add_parser("workstation", help="join the domain and configure this PC like a reference workstation")
     work.add_argument("action", choices=("export", "apply", "status"))
     work.add_argument("--profile", help="workstation profile (TOML) to apply")
@@ -663,6 +666,10 @@ def main():
     if args.command == "gpupdate":
         args.service, args.action = "group-policy", "update"
         return services_apply.main(args)
+    if args.command == "vm":
+        return vm_cli.main(args)
+    if args.command == "gpu":
+        return gpu_passthrough.main(args)
     if args.command == "migrate-receive":
         from . import windows_migration
         if os.geteuid() == 0:

@@ -1,5 +1,51 @@
 # Changelog
 
+## Omarchy Enterprise 1.3.0 (unreleased)
+
+Not released yet. Package `omarchy-enterprise 1.3.0-1` (in preparation); the Remote Desktop package does not change.
+
+### Windows VM on demand (#4)
+
+- **Windows starts by itself**: opening a Windows app (RemoteApp), *Open With Windows* or the Windows desktop starts
+  the stopped VM or resumes the paused one, with the notification "Starting Windows…" ("Avvio di Windows…") or
+  "Resuming Windows…"; the app opens as soon as Windows really answers Remote Desktop (an X.224 handshake, not just
+  the open port), so no connection error while Windows boots.
+- **Automatic pause** (on, 15 minutes by default): only when no RemoteApp, Windows desktop or noVNC viewer is
+  connected; `docker pause` plus a notification; the next app resumes it at once.
+- **Automatic shutdown** (off by default, 60 minutes): a clean Windows shutdown (`docker stop`, up to 300 s), never
+  with a connection open (checked again just before) and never while Windows is busy (CPU above 25% for 30 s,
+  usually Windows Update: postponed by 30 minutes).
+- One check at a time (lock), nothing in the first 5 minutes after a start or resume (no start/pause loops), "in use"
+  when connections cannot be counted, every decision in the journal. The idle check is now `omarchy-enterprise vm
+  idle check` (`oe/vm_idle.py`); `omarchy-enterprise-windows-idle` calls it.
+- New command `omarchy-enterprise vm status | idle on|off|status|timeout N | shutdown on|off|status|timeout N`;
+  settings also in Control Center → Windows VM (*Automatic shutdown*, *Minutes before shutdown*). New
+  `windows-vm.conf` keys `AUTO_PAUSE`, `AUTO_SHUTDOWN`, `SHUTDOWN_AFTER_MINUTES`, `SHUTDOWN_TIMEOUT`,
+  `BUSY_CPU_PERCENT`; `SUSPEND_AFTER_MINUTES` keeps working as before.
+- `omarchy-enterprise diagnostics` and `winapp doctor` show the VM state (running, paused, stopped) and the timers.
+
+### Installation
+
+- **Pre-install check**: `./install.sh --bootstrap` stops while an `omarchy update` is pending or the PC was not
+  restarted after a kernel update: "Esegui omarchy update e riavvia, poi rilancia l'installazione" ("Run omarchy
+  update and restart, then run the installation again"). `--force` installs anyway.
+
+### Full GPU passthrough (experimental, #3)
+
+GPU passthrough based on the work of Sławomir Andreasik (omacom/omarchy#3454), suggested by Dave (@EmmyBearAI) in #3
+
+- The scripts of omacom/omarchy#3454 (MIT, commit `30257e2`) in `/usr/lib/omarchy-enterprise/gpu-passthrough/`,
+  with their copyright kept, behind `omarchy-enterprise gpu diagnose | setup --experimental | setup --uninstall |
+  mode none|vm|host | persistent | info | looking-glass install|launch`, and in Control Center → Windows VM →
+  *Full GPU passthrough (experimental)*.
+- Off by default; `setup --experimental` shows the risk of a black screen at the first restart and the TTY recovery
+  steps and asks to type `YES`. A single GPU (or `iommu=off` on the kernel line) changes nothing.
+- Changed from the original: no `sudoers` `NOPASSWD` (password prompts), no automatic AUR installs (Looking Glass
+  only on request, after listing what it installs), no programs killed to free the GPU, the monitor check always
+  runs; the GPU leaves Omarchy only when no program uses it and it drives no monitor (also for `winapp gpu enable`).
+  Exact backup before the setup and complete restore with `setup --uninstall`. `diagnose` is read-only.
+  `omarchy-windows-vm` is not included. See `docs/gpu-passthrough.md` and `gpu-passthrough/CHANGES.md`.
+
 ## Omarchy Enterprise 1.2.4
 
 Package `omarchy-enterprise 1.2.4-1`. The Remote Desktop package does not change (`omarchy-enterprise-rdp 1.2.3-1`).

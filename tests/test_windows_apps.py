@@ -343,151 +343,85 @@ class VmSuspensionTests(unittest.TestCase):
                      "timers.target.wants", "omarchy-enterprise-windows-prestart.desktop"):
             self.assertIn(name, pkgbuild)
 
-    def _idle(self, *, connections, active=True, paused=False, since=None, minutes=15, uptime_min=60):
+    def _idle(self, *, connections=0, endpoints=None, active=True, paused=False, since=None, minutes=15,
+              uptime_min=60, conf_extra="", ss_fails=False, stamp=True):
+        """The idle check (oe/vm_idle.py, run by the timer) with fake systemctl and ss: (result, calls, timer kept)."""
+        from oe import vm_idle
         with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            (tmp / "bin").mkdir()
-            run = tmp / "run"
-            run.mkdir()
+            state = Path(tmp) / "idle.json"
             if since is not None:
-                (run / "windows-vm-idle-since").write_text(str(int(time.time()) - since * 60))
-            fakes = {
-                "systemctl": f'''case "$1 $3" in
-  "is-active omarchy-enterprise-windows-start.service") exit {0 if active else 3} ;;
-  "is-active omarchy-enterprise-windows-pause.service") exit {0 if paused else 3} ;;
-esac
-[ "$1" = show ] && {{ echo 0; exit 0; }}
-echo "$*" >> {tmp}/calls''',
-                "ss": "for i in $(seq 1 %d); do echo ESTAB; done" % connections,
-            }
-            for name, body in fakes.items():
-                (tmp / "bin" / name).write_text("#!/bin/bash\n" + body + "\n")
-                (tmp / "bin" / name).chmod(0o755)
-            script = (self.VM / "omarchy-enterprise-windows-idle").read_text()
-            script = script.replace("CONF=/etc/omarchy-enterprise/windows-vm.conf", f"CONF={tmp}/conf")
-            script = script.replace("/run/omarchy-enterprise", str(run))
-            script = script.replace("/proc/uptime", f"{tmp}/uptime")
-            (tmp / "uptime").write_text(f"{uptime_min * 60}.0 0\n")
-            (tmp / "conf").write_text(f"SUSPEND_AFTER_MINUTES={minutes}\n")
-            out = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True,
-                                 text=True, timeout=10)
-            calls = (tmp / "calls").read_text() if (tmp / "calls").exists() else ""
-            return out.returncode, calls, (run / "windows-vm-idle-since").exists()
+                state.write_text(json.dumps({"idle_since": int(time.time()) - since * 60}))
+            calls = []
+            clock = 1_000_000.0
+            started = clock - uptime_min * 60
+
+            def run(argv, **kw):
+                if argv[0] == "systemctl" and argv[1] == "is-active":
+                    unit = argv[-1]
+                    up = active if unit == vm_idle.START_UNIT else paused if unit == vm_idle.PAUSE_UNIT else True
+                    return subprocess.CompletedProcess(argv, 0 if up else 3, "", "")
+                if argv[0] == "systemctl" and argv[1] == "is-failed":
+                    return subprocess.CompletedProcess(argv, 1, "", "")
+                if argv[0] == "systemctl" and argv[1] == "show":
+                    value = str(int(started * 1_000_000)) if stamp else ""
+                    return subprocess.CompletedProcess(argv, 0, value + "\n", "")
+                if argv[0] == "systemctl":
+                    calls.append(" ".join(argv[1:]))
+                    return subprocess.CompletedProcess(argv, 0, "", "")
+                if argv[0].endswith("ss"):
+                    if ss_fails:
+                        return subprocess.CompletedProcess(argv, 1, "", "")
+                    filt = argv[-1]
+                    lines = []
+                    for ep in (endpoints if endpoints is not None else ["127.0.0.1:3389"] * connections):
+                        host, port = ep.rsplit(":", 1)
+                        if f"dst {host} and dport = :{port}" in filt:
+                            lines.append(f"0 0 127.0.0.1:50000 {ep}")
+                    return subprocess.CompletedProcess(argv, 0, "\n".join(lines), "")
+                return subprocess.CompletedProcess(argv, 1, "", "")
+
+            conf = {"SUSPEND_AFTER_MINUTES": str(minutes)}
+            for line in conf_extra.splitlines():
+                key, _, value = line.partition("=")
+                conf[key] = value
+            with mock.patch("shutil.which", side_effect=lambda name: "/usr/bin/" + name), \
+                    mock.patch.object(vm_idle.time, "monotonic", return_value=clock):
+                result = vm_idle.check(conf=conf, system=vm_idle.System(run=run), state_path=state,
+                                       log=lambda text: None, notify=lambda kind: None)
+            kept = "idle_since" in vm_idle.load_state(state)
+            return result, "".join(c + "\n" for c in calls if "pause" in c or "stop" in c), kept
 
     def test_idle_script_is_valid_bash(self):
         subprocess.run(["bash", "-n", str(self.VM / "omarchy-enterprise-windows-idle")], check=True)
 
     def test_idle_fails_closed_when_ss_fails_or_timestamp_missing(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            (tmp / "bin").mkdir()
-            run = tmp / "run"
-            run.mkdir()
-            (run / "windows-vm-idle-since").write_text(str(int(time.time()) - 30 * 60))
-            (tmp / "bin" / "systemctl").write_text(
-                "#!/bin/bash\n"
-                'case "$1 $3" in\n'
-                '  "is-active omarchy-enterprise-windows-start.service") exit 0 ;;\n'
-                '  "is-active omarchy-enterprise-windows-pause.service") exit 3 ;;\n'
-                'esac\n'
-                '[ "$1" = show ] && { echo 0; exit 0; }\n'
-                f'echo "$*" >> {tmp}/calls\n'
-            )
-            (tmp / "bin" / "systemctl").chmod(0o755)
-            (tmp / "bin" / "ss").write_text("#!/bin/bash\nexit 1\n")
-            (tmp / "bin" / "ss").chmod(0o755)
-            script = (self.VM / "omarchy-enterprise-windows-idle").read_text()
-            script = script.replace("CONF=/etc/omarchy-enterprise/windows-vm.conf", f"CONF={tmp}/conf")
-            script = script.replace("/run/omarchy-enterprise", str(run))
-            script = script.replace("/proc/uptime", f"{tmp}/uptime")
-            (tmp / "uptime").write_text("3600.0 0\n")
-            (tmp / "conf").write_text("SUSPEND_AFTER_MINUTES=15\n")
-            out = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True, text=True, timeout=10)
-            self.assertEqual(out.returncode, 1)
-            self.assertFalse((tmp / "calls").exists())
-            self.assertTrue((run / "windows-vm-idle-since").exists())
-
-            (tmp / "bin" / "ss").write_text("#!/bin/bash\nexit 0\n")
-            (tmp / "bin" / "systemctl").write_text(
-                "#!/bin/bash\n"
-                'case "$1 $3" in\n'
-                '  "is-active omarchy-enterprise-windows-start.service") exit 0 ;;\n'
-                '  "is-active omarchy-enterprise-windows-pause.service") exit 3 ;;\n'
-                'esac\n'
-                '[ "$1" = show ] && { echo ""; exit 0; }\n'
-                f'echo "$*" >> {tmp}/calls\n'
-            )
-            out2 = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True, text=True, timeout=10)
-            self.assertEqual(out2.returncode, 0)
-            self.assertFalse((tmp / "calls").exists())
+        result, calls, kept = self._idle(ss_fails=True, since=30)
+        self.assertEqual((result, calls, kept), ("unknown", "", True))
+        result, calls, _kept = self._idle(since=30, stamp=False)
+        self.assertEqual((result, calls), ("grace", ""))
 
     def test_idle_counts_novnc_web_port_and_ignores_outgoing_rdp_to_other_hosts(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp = Path(tmp)
-            (tmp / "bin").mkdir()
-            run = tmp / "run"
-            run.mkdir()
-            (tmp / "uptime").write_text("3600.0 0\n")
-            (tmp / "bin" / "systemctl").write_text(
-                "#!/bin/bash\n"
-                'case "$1 $3" in\n'
-                '  "is-active omarchy-enterprise-windows-start.service") exit 0 ;;\n'
-                '  "is-active omarchy-enterprise-windows-pause.service") exit 3 ;;\n'
-                'esac\n'
-                '[ "$1" = show ] && { echo 0; exit 0; }\n'
-                f'echo "$*" >> {tmp}/calls\n'
-            )
-            (tmp / "bin" / "systemctl").chmod(0o755)
-            # Fake ss that inspects the filter expression and matches against a list of active dst:port endpoints.
-            (tmp / "bin" / "ss").write_text(
-                "#!/bin/bash\n"
-                f'filter="${{@: -1}}"\n'
-                f'while IFS= read -r ep; do\n'
-                '  h="${ep%:*}"; p="${ep##*:}"\n'
-                '  [[ $filter == *"dst $h and dport = :$p"* ]] && echo "ESTAB 0 0 127.0.0.1:50000 $ep"\n'
-                f'done < {tmp}/endpoints\n'
-                'exit 0\n'
-            )
-            (tmp / "bin" / "ss").chmod(0o755)
-            script = (self.VM / "omarchy-enterprise-windows-idle").read_text()
-            script = script.replace("CONF=/etc/omarchy-enterprise/windows-vm.conf", f"CONF={tmp}/conf")
-            script = script.replace("/run/omarchy-enterprise", str(run))
-            script = script.replace("/proc/uptime", f"{tmp}/uptime")
-
-            # Case A: active browser noVNC connection on 127.0.0.1:8006 -> must NOT suspend and resets state
-            (tmp / "conf").write_text("SUSPEND_AFTER_MINUTES=15\n")  # legacy conf without WEB_PORT defaults to 8006
-            (run / "windows-vm-idle-since").write_text(str(int(time.time()) - 30 * 60))
-            (tmp / "endpoints").write_text("127.0.0.1:8006\n")
-            out = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True, text=True, timeout=10)
-            self.assertEqual(out.returncode, 0)
-            self.assertFalse((tmp / "calls").exists())
-            self.assertFalse((run / "windows-vm-idle-since").exists())
-
-            # Case B: WEB_PORT=0 ignores 127.0.0.1:8006 -> suspends
-            (tmp / "conf").write_text("SUSPEND_AFTER_MINUTES=15\nWEB_PORT=0\n")
-            (run / "windows-vm-idle-since").write_text(str(int(time.time()) - 30 * 60))
-            out2 = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True, text=True, timeout=10)
-            self.assertEqual(out2.returncode, 0)
-            self.assertIn("start omarchy-enterprise-windows-pause.service", (tmp / "calls").read_text())
-            (tmp / "calls").unlink()
-
-            # Case C: outgoing RDP sessions to OTHER hosts (e.g. 10.20.30.40:3389) are ignored -> VM still suspends
-            (tmp / "conf").write_text("HOST=127.0.0.1\nPORT=3389\nSUSPEND_AFTER_MINUTES=15\n")
-            (run / "windows-vm-idle-since").write_text(str(int(time.time()) - 30 * 60))
-            (tmp / "endpoints").write_text("10.20.30.40:3389\n192.168.1.50:3389\n")
-            out3 = subprocess.run(["bash", "-c", script], env={"PATH": f"{tmp}/bin:/usr/bin"}, capture_output=True, text=True, timeout=10)
-            self.assertEqual(out3.returncode, 0)
-            self.assertIn("start omarchy-enterprise-windows-pause.service", (tmp / "calls").read_text())
+        # Case A: a browser on the noVNC viewer (127.0.0.1:8006, default WEB_PORT) keeps the VM running
+        result, calls, kept = self._idle(endpoints=["127.0.0.1:8006"], since=30)
+        self.assertEqual((result, calls, kept), ("in-use", "", False))
+        # Case B: WEB_PORT=0 ignores it
+        result, calls, _ = self._idle(endpoints=["127.0.0.1:8006"], since=30, conf_extra="WEB_PORT=0")
+        self.assertEqual(calls, "start omarchy-enterprise-windows-pause.service\n")
+        # Case C: Remote Desktop to OTHER hosts does not count
+        result, calls, _ = self._idle(endpoints=["10.20.30.40:3389", "192.168.1.50:3389"], since=30,
+                                      conf_extra="HOST=127.0.0.1\nPORT=3389")
+        self.assertEqual(calls, "start omarchy-enterprise-windows-pause.service\n")
 
     def test_idle_vm_is_suspended_after_the_set_minutes_only(self):
-        self.assertEqual(self._idle(connections=0, since=16), (0, "start omarchy-enterprise-windows-pause.service\n", False))
-        self.assertEqual(self._idle(connections=0, since=10), (0, "", True))
-        self.assertEqual(self._idle(connections=0), (0, "", True))            # first idle minute: noted
-        self.assertEqual(self._idle(connections=2, since=30), (0, "", False))  # in use: never
-        self.assertEqual(self._idle(connections=0, since=30, minutes=0), (0, "", False))
-        self.assertEqual(self._idle(connections=0, since=30, paused=True), (0, "", False))
-        self.assertEqual(self._idle(connections=0, since=30, active=False), (0, "", False))
-        self.assertEqual(self._idle(connections=0, since=30, uptime_min=3), (0, "", True))   # just booted
+        pause = "start omarchy-enterprise-windows-pause.service\n"
+        self.assertEqual(self._idle(since=16), ("paused", pause, True))
+        self.assertEqual(self._idle(since=10), ("idle", "", True))
+        self.assertEqual(self._idle(), ("idle", "", True))                    # first idle minute: noted
+        self.assertEqual(self._idle(connections=2, since=30), ("in-use", "", False))  # in use: never
+        self.assertEqual(self._idle(since=30, minutes=0), ("in-use", "", False))       # off
+        self.assertEqual(self._idle(since=30, paused=True)[:2], ("still-paused", ""))
+        self.assertEqual(self._idle(since=30, active=False), ("stopped", "", False))
+        self.assertEqual(self._idle(since=30, uptime_min=3), ("grace", "", True))       # just started
 
     def test_prestart_only_for_users_with_vm_apps(self):
         launcher = self.VM / "omarchy-enterprise-windows"

@@ -969,17 +969,15 @@ def windows_launcher(center):
         state_label = _("Stopped")
     rows.add(Adw.ActionRow(title=_("State"), subtitle=state_label))
 
-    # Automatic suspension controls (managed via polkit/pkexec, no terminal needed)
-    raw_minutes = conf.get("SUSPEND_AFTER_MINUTES", "15")
-    try:
-        cur_minutes = max(0, int(raw_minutes))
-    except ValueError:
-        cur_minutes = 15
+    # Windows VM on demand (managed via polkit/pkexec, no terminal needed)
+    from .. import vm_idle
+    idle = vm_idle.settings(conf)
+    cur_minutes = idle["pause_minutes"] if idle["pause"] else 0
     timer_active = winapp_doctor._active(winapp_doctor.IDLE_TIMER, subprocess.run) == "active"
     auto_row = Adw.ActionRow(
         title=_("Automatic suspension"),
         subtitle=(_("Suspends the VM when no RDP or web viewer session is open")
-                  if (cur_minutes == 0 or timer_active)
+                  if (not (idle["pause"] or idle["shutdown"]) or timer_active)
                   else _("Timer inactive: save to enable automatic suspension")),
     )
     auto_switch = Gtk.Switch(active=cur_minutes > 0, valign=Gtk.Align.CENTER)
@@ -997,12 +995,37 @@ def windows_launcher(center):
     minutes_row.add_suffix(spin)
     rows.add(minutes_row)
 
+    shutdown_row = Adw.ActionRow(
+        title=_("Automatic shutdown"),
+        subtitle=_("Shuts Windows down cleanly after a longer time without connections; never while someone is "
+                   "connected or Windows is busy (updates). It starts again with the next app."),
+        subtitle_lines=3,
+    )
+    shutdown_switch = Gtk.Switch(active=idle["shutdown"], valign=Gtk.Align.CENTER)
+    shutdown_row.add_suffix(shutdown_switch)
+    rows.add(shutdown_row)
+    shutdown_minutes_row = Adw.ActionRow(
+        title=_("Minutes before shutdown"),
+        subtitle=_("Time without active connections before Windows is shut down"),
+    )
+    shutdown_adj = Gtk.Adjustment(value=idle["shutdown_minutes"], lower=vm_idle.SHUTDOWN_RANGE[0],
+                                  upper=vm_idle.SHUTDOWN_RANGE[1], step_increment=5, page_increment=30)
+    shutdown_spin = Gtk.SpinButton(adjustment=shutdown_adj, numeric=True, valign=Gtk.Align.CENTER)
+    shutdown_spin.set_sensitive(idle["shutdown"])
+    shutdown_switch.connect("notify::active", lambda s, _p: shutdown_spin.set_sensitive(s.get_active()))
+    shutdown_minutes_row.add_suffix(shutdown_spin)
+    rows.add(shutdown_minutes_row)
+
     def save_suspend():
-        target_min = int(spin.get_value()) if auto_switch.get_active() else 0
+        command = ["/usr/bin/omarchy-enterprise", "vm", "idle", "set",
+                   "--pause", "on" if auto_switch.get_active() else "off",
+                   "--timeout", str(int(spin.get_value())),
+                   "--shutdown", "on" if shutdown_switch.get_active() else "off",
+                   "--shutdown-timeout", str(int(shutdown_spin.get_value()))]
 
         def operation(_token):
             try:
-                done = admin_auth.run(["/usr/bin/omarchy-enterprise", "winapp", "suspend", "set", str(target_min)], timeout=30)
+                done = admin_auth.run(command, timeout=30)
             except (OSError, subprocess.SubprocessError) as error:
                 return False, str(error)
             if done.returncode in (126, 127):
@@ -1028,7 +1051,7 @@ def windows_launcher(center):
         actions.append(button(_("Resume"), lambda: run("--resume")))
     elif vm_state == "active":
         actions.append(button(_("Suspend now"), lambda: run("--pause")))
-    actions.append(button(_("Save suspension settings"), save_suspend))
+    actions.append(button(_("Save suspension and shutdown settings"), save_suspend))
     actions.append(button(_("Shut down the VM"), lambda: dialog(
         center.window, _("Shut down the Windows VM?"), _("Windows is shut down for every user connected to it."),
         _("Shut down"), lambda: run("--stop"))))
@@ -1162,7 +1185,64 @@ def windows_gpu_section(center):
         _("Enable"), do_enable,
     ))
     disable_btn.connect("clicked", lambda _b: do_disable())
+    _gpu_passthrough_rows(center, box)
     return box
+
+
+def _gpu_passthrough_rows(center, box):
+    """Full GPU passthrough (omacom/omarchy#3454): boot configuration, modes, Looking Glass. Every action opens a
+    terminal running `omarchy-enterprise gpu …`, where the warnings, confirmations and password prompt show."""
+    from .. import gpu_passthrough
+    rows = _section(box, _("Full GPU passthrough (experimental)"),
+                    _("Gives a second graphics card of this PC to the Windows VM. Changes the boot configuration: on "
+                      "some hardware the screen stays black at the first start; recovery from a text console "
+                      "(Ctrl+Alt+F2) with: omarchy-enterprise gpu setup --uninstall. Not possible with a single GPU. "
+                      "Based on the work of Sławomir Andreasik (omacom/omarchy#3454)."))
+    try:
+        state = gpu_passthrough.panel_state()
+    except OSError as problem:
+        rows.add(Adw.ActionRow(title=_("Check"), subtitle=str(problem)))
+        return
+    rows.add(Adw.ActionRow(title=_("Graphics cards"), subtitle=state["gpus"] or _("None found"), subtitle_lines=2))
+    rows.add(Adw.ActionRow(title=_("Check"), subtitle=state["verdict"], subtitle_lines=4))
+    rows.add(Adw.ActionRow(title=_("Setup"), subtitle=_("Done") if state["setup_done"] else _("Not done")))
+
+    def run(action):
+        try:
+            gpu_passthrough.open_terminal(action)
+        except (OSError, RuntimeError, ValueError) as problem:
+            _result(center, _("Full GPU passthrough (experimental)"), False, str(problem))
+
+    def ask(title, text, action):
+        return lambda: dialog(center.window, title, text, _("Open the terminal"), lambda: run(action))
+
+    actions = Gtk.Box(spacing=8)
+    setup = button(_("Set up (experimental)…"), ask(
+        _("Set up GPU passthrough?"),
+        _("EXPERIMENTAL. A terminal opens with the warning and the recovery steps; a copy of every file is made "
+          "before any change; the wizard asks again before it changes the bootloader and the initramfs, and asks "
+          "for your password."), "setup"))
+    setup.set_sensitive(state["can_setup"])
+    actions.append(setup)
+    for action, label in (("vm", _("GPU to the VM")), ("host", _("GPU to the host")), ("none", _("No driver"))):
+        mode_button = button(label, ask(_("Change where the GPU is?"),
+                                        _("A terminal opens and asks for your password. Refused while a monitor is "
+                                          "connected to the GPU or programs use it."), action))
+        mode_button.set_sensitive(state["can_change"])
+        actions.append(mode_button)
+    undo = button(_("Undo the setup…"), ask(
+        _("Undo the GPU passthrough setup?"),
+        _("A terminal opens: every file is put back as it was before the setup; then restart the PC."), "uninstall"))
+    undo.set_sensitive(state["setup_done"])
+    actions.append(undo)
+    box.append(actions)
+    lg = button(_("Install Looking Glass (optional)…"), ask(
+        _("Install Looking Glass?"),
+        _("Only for the whole Windows desktop while the GPU is given to the VM; Windows apps keep using RemoteApp. "
+          "A terminal opens and lists the packages (some from the AUR, community packages) before installing them."),
+        "looking-glass"))
+    lg.set_sensitive(state["can_change"])
+    box.append(lg)
 
 
 # ------------------------------------------------------------------------ Domain administration

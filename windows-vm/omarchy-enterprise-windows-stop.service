@@ -2,10 +2,13 @@
 Description=Omarchy Enterprise: shut down the Windows VM container
 After=docker.service
 
+# docker stop asks the container to shut Windows down (ACPI, like the power button) and waits SHUTDOWN_TIMEOUT
+# seconds (windows-vm.conf, default 300) before it gives up and kills QEMU: long enough for Windows to install
+# pending updates at shutdown. The automatic shutdown never starts while Windows looks busy.
 [Service]
 Type=oneshot
-Environment=CONTAINER=windows
+Environment=CONTAINER=windows SHUTDOWN_TIMEOUT=300
 EnvironmentFile=-/etc/omarchy-enterprise/windows-vm.conf
 ExecStartPre=-/usr/bin/docker unpause ${CONTAINER}
-ExecStart=/usr/bin/docker stop -t 120 ${CONTAINER}
-TimeoutStartSec=150
+ExecStart=/usr/bin/docker stop -t ${SHUTDOWN_TIMEOUT} ${CONTAINER}
+TimeoutStartSec=infinity

@@ -232,7 +232,8 @@ def enable(mode: str, pci_addr: str | None = None, *,
            dev_root: Path | str = Path("/dev"),
            conf_path: Path | str = Path(windows_apps.VM_CONF),
            state_path: Path | str = STATE_FILE,
-           run=subprocess.run) -> dict:
+           run=subprocess.run,
+           proc_root: Path | str = Path("/proc")) -> dict:
     """Enable experimental GPU passthrough (vfio or sriov) with strict safety guards and rollback."""
     if mode not in ("vfio", "sriov"):
         raise ValueError(f"Unsupported GPU passthrough mode: {mode!r} (expected 'vfio' or 'sriov')")
@@ -324,6 +325,12 @@ def enable(mode: str, pci_addr: str | None = None, *,
     pci = target["pci"]
     if target["boot_vga"] and not target["is_vf"]:
         raise RuntimeError(f"Refusing to pass through {pci}: it drives the host display (boot_vga=1).")
+    if not target["is_vf"]:
+        from . import gpu_passthrough  # same checks as `omarchy-enterprise gpu mode vm`
+        busy = gpu_passthrough.host_use_problems(pci, sys_root=root, proc_root=Path(proc_root),
+                                                 vendor=target.get("vendor", ""))
+        if busy:
+            raise RuntimeError(f"{pci} stays on the host: " + "; ".join(busy))
     group = target["iommu_group"]
     if not group or not group.isdigit():
         raise RuntimeError(f"PCI device {pci} has no IOMMU group.")

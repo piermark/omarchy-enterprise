@@ -210,6 +210,26 @@ def inbound_rdp(policy=None, *, root=Path("/"), runtime=False):
     }
 
 
+def windows_vm(*, root=Path("/"), runtime=False, run=subprocess.run):
+    """Windows VM on demand: settings from windows-vm.conf and, at runtime, the VM state and the idle timer."""
+    from . import vm_idle
+    conf_path = root / "etc/omarchy-enterprise/windows-vm.conf"
+    if not conf_path.is_file():
+        return {"configuration": "NOT CONFIGURED"}
+    cfg = vm_idle.settings(vm_idle.read_conf(conf_path))
+    result = {"configuration": "CONFIGURED",
+              "auto_pause": f"ON ({cfg['pause_minutes']} min)" if cfg["pause"] else "OFF",
+              "auto_shutdown": f"ON ({cfg['shutdown_minutes']} min)" if cfg["shutdown"] else "OFF",
+              "state": "NOT TESTED", "idle_timer": "NOT TESTED"}
+    if runtime and root == Path("/"):
+        info = vm_idle.status(conf=vm_idle.read_conf(conf_path), system=vm_idle.System(run))
+        result["state"] = info["state"].upper()
+        result["idle_timer"] = info["idle_timer"].upper()
+        if info.get("idle_minutes") is not None:
+            result["idle_minutes"] = info["idle_minutes"]
+    return result
+
+
 def report(*, root=Path("/"), runtime=False):
     units = services() if runtime else {}
     executables = {tool: "CONFIGURED" if os.access(root / "usr/bin" / tool, os.X_OK)
@@ -222,7 +242,8 @@ def report(*, root=Path("/"), runtime=False):
             "configuration_validation": {"SSSD": "NOT TESTED"},
             "functional_acceptance": {name: "NOT TESTED" for name in (
                 "AD authentication", "Samba join", "Winbind trust", "PAM login", "SDDM login")},
-            "inbound_rdp": inbound_rdp(root=root, runtime=runtime)}
+            "inbound_rdp": inbound_rdp(root=root, runtime=runtime),
+            "windows_vm": windows_vm(root=root, runtime=runtime)}
 
 
 def admin_main():

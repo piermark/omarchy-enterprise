@@ -5944,3 +5944,96 @@ msgstr "Impostazioni"
 
 msgid "This PC already has Remote Desktop settings: they are kept. Change them on the Remote Desktop page."
 msgstr "Questo PC ha già impostazioni del Desktop remoto: restano come sono. Si cambiano nella pagina Desktop remoto."
+
+msgid "Starting Windows… The app opens as soon as Windows is ready."
+msgstr "Avvio di Windows… L'app si apre appena Windows è pronto."
+
+msgid "Resuming Windows…"
+msgstr "Ripresa di Windows…"
+
+msgid "Windows is taking longer than usual to start. The app opens as soon as it is ready."
+msgstr "Windows ci mette più del solito ad avviarsi. L'app si apre appena è pronto."
+
+msgid "Windows was suspended because no Windows app was open. It resumes by itself with the next app."
+msgstr "Windows è stato messo in pausa perché nessuna app Windows era aperta. Riprende da solo con la prossima app."
+
+msgid "Windows was shut down because no Windows app was used for a long time. It starts again with the next app."
+msgstr "Windows è stato spento perché nessuna app Windows è stata usata per molto tempo. Si riavvia con la prossima app."
+
+msgid "Windows looks busy (perhaps installing updates): it was not shut down. Trying again later."
+msgstr "Windows sembra occupato (forse sta installando aggiornamenti): non è stato spento. Nuovo tentativo più tardi."
+
+msgid "Automatic shutdown"
+msgstr "Spegnimento automatico"
+
+msgid "Shuts Windows down cleanly after a longer time without connections; never while someone is connected or Windows is busy (updates). It starts again with the next app."
+msgstr "Spegne Windows in modo pulito dopo un tempo più lungo senza connessioni; mai con qualcuno collegato o con Windows occupato (aggiornamenti). Si riavvia con la prossima app."
+
+msgid "Minutes before shutdown"
+msgstr "Minuti prima dello spegnimento"
+
+msgid "Time without active connections before Windows is shut down"
+msgstr "Tempo senza connessioni attive prima che Windows venga spento"
+
+msgid "Save suspension and shutdown settings"
+msgstr "Salva pausa e spegnimento"
+
+msgid "Full GPU passthrough (experimental)"
+msgstr "Passthrough completo della GPU (sperimentale)"
+
+msgid "Gives a second graphics card of this PC to the Windows VM. Changes the boot configuration: on some hardware the screen stays black at the first start; recovery from a text console (Ctrl+Alt+F2) with: omarchy-enterprise gpu setup --uninstall. Not possible with a single GPU. Based on the work of Sławomir Andreasik (omacom/omarchy#3454)."
+msgstr "Assegna alla VM Windows una seconda scheda video di questo PC. Modifica la configurazione di avvio: su alcuni hardware lo schermo resta nero al primo avvio; ripristino da una console testuale (Ctrl+Alt+F2) con: omarchy-enterprise gpu setup --uninstall. Non possibile con una sola GPU. Basato sul lavoro di Sławomir Andreasik (omacom/omarchy#3454)."
+
+msgid "Graphics cards"
+msgstr "Schede video"
+
+msgid "Setup"
+msgstr "Configurazione"
+
+msgid "Not done"
+msgstr "Non fatta"
+
+msgid "None found"
+msgstr "Nessuna trovata"
+
+msgid "Set up (experimental)…"
+msgstr "Configura (sperimentale)…"
+
+msgid "Set up GPU passthrough?"
+msgstr "Configurare il passthrough della GPU?"
+
+msgid "EXPERIMENTAL. A terminal opens with the warning and the recovery steps; a copy of every file is made before any change; the wizard asks again before it changes the bootloader and the initramfs, and asks for your password."
+msgstr "SPERIMENTALE. Si apre un terminale con l'avviso e i passi di ripristino; prima di ogni modifica viene fatta una copia di tutti i file; la procedura chiede di nuovo conferma prima di modificare bootloader e initramfs, e chiede la tua password."
+
+msgid "GPU to the VM"
+msgstr "GPU alla VM"
+
+msgid "GPU to the host"
+msgstr "GPU a Omarchy"
+
+msgid "No driver"
+msgstr "Nessun driver"
+
+msgid "Change where the GPU is?"
+msgstr "Cambiare dove si trova la GPU?"
+
+msgid "A terminal opens and asks for your password. Refused while a monitor is connected to the GPU or programs use it."
+msgstr "Si apre un terminale che chiede la tua password. Rifiutato se alla GPU è collegato un monitor o se dei programmi la usano."
+
+msgid "Undo the setup…"
+msgstr "Annulla la configurazione…"
+
+msgid "Undo the GPU passthrough setup?"
+msgstr "Annullare la configurazione del passthrough della GPU?"
+
+msgid "A terminal opens: every file is put back as it was before the setup; then restart the PC."
+msgstr "Si apre un terminale: ogni file torna com'era prima della configurazione; poi riavvia il PC."
+
+msgid "Install Looking Glass (optional)…"
+msgstr "Installa Looking Glass (facoltativo)…"
+
+msgid "Install Looking Glass?"
+msgstr "Installare Looking Glass?"
+
+msgid "Only for the whole Windows desktop while the GPU is given to the VM; Windows apps keep using RemoteApp. A terminal opens and lists the packages (some from the AUR, community packages) before installing them."
+msgstr "Serve solo per il desktop Windows completo mentre la GPU è assegnata alla VM; le app Windows continuano a usare RemoteApp. Si apre un terminale che elenca i pacchetti (alcuni dall'AUR, pacchetti della comunità) prima di installarli."

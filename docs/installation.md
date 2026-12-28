@@ -63,6 +63,10 @@ repository. To verify and install the package file by hand, follow these steps.
    `gpgv --keyring ./release-keyring.gpg ARCHIVE.sig ARCHIVE`.
    Review the package digest and prerequisites using
    `./install.sh --bootstrap --package ARCHIVE --keyring KEYRING --fingerprint FINGERPRINT`.
+   The bootstrap first checks that the workstation is up to date: it stops if an `omarchy update` is pending
+   or the PC was not restarted after a kernel update, with "Run omarchy update and restart, then run the
+   installation again" (in Italian on an Italian desktop). Do that, then run it again. `--force` installs
+   anyway (not recommended: the packages would meet a system that changes at the next update or restart).
 3. Resolve dependencies through trusted package repositories. For any
    authorized installation, use an administrator-controlled package and
    signature location, recheck the digest and signing identity, and

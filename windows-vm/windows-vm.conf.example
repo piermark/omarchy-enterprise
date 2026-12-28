@@ -17,9 +17,20 @@ DOMAIN_LOGIN=yes
 DOMAIN_NETBIOS=
 # Seconds to wait for the VM to boot.
 WAIT=240
-# Suspend the VM (docker pause: memory and open apps kept, resumes in under a second) after this many minutes
-# without any connection to it from this PC (all users). 0 = never. omarchy-enterprise-windows-idle.timer.
+# Windows VM on demand (omarchy-enterprise-windows-idle.timer; also `omarchy-enterprise vm idle|shutdown` and the
+# Control Center). While no app, Windows desktop or web viewer of any user of this PC is connected to the VM:
+# AUTO_PAUSE=yes suspends it (docker pause: memory and open apps kept, resumes in under a second with the next app)
+# after SUSPEND_AFTER_MINUTES (1-1440; 0 also means off).
+AUTO_PAUSE=yes
 SUSPEND_AFTER_MINUTES=15
+# AUTO_SHUTDOWN=yes also shuts Windows down cleanly after SHUTDOWN_AFTER_MINUTES (5-10080): never while someone is
+# connected, never while Windows is busy (average processor load at or above BUSY_CPU_PERCENT, for example while
+# installing updates: then it is asked again 30 minutes later). It starts again with the next app (a minute or two).
+AUTO_SHUTDOWN=no
+SHUTDOWN_AFTER_MINUTES=60
+BUSY_CPU_PERCENT=25
+# Seconds Windows may take to shut down (installing updates) before the VM is stopped anyway.
+SHUTDOWN_TIMEOUT=300
 # Start the VM in the background at login: "apps" = for users with Windows apps of the VM in their menu,
 # "all" = for every user, "no" = never (the VM then starts with the first app).
 PRESTART=apps

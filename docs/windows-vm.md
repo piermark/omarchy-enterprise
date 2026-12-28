@@ -97,14 +97,37 @@ account has no transparency either.
 
 ### Suspension, start at login, reconnection
 
-- **Suspension instead of shutdown**: after `SUSPEND_AFTER_MINUTES` (default 15) without any connection to the VM
-  from this PC (no Windows app and no Windows desktop open, all users), the VM is suspended (`docker pause`: memory
-  and open programs are kept, the VM uses no CPU). Opening an app resumes it in under a second.
-  `SUSPEND_AFTER_MINUTES=0` turns this off. Checked every minute by `omarchy-enterprise-windows-idle.timer`.
-  An open browser session on the dockur/windows noVNC viewer (`WEB_PORT=8006` by default, `0` to ignore) also
-  counts as an active connection. Outgoing RDP sessions to other machines are never counted.
-  You can also suspend or resume manually with `omarchy-enterprise-windows --pause` / `--resume` (or from
-  Control Center → Windows VM), and check the current state with `--status`.
+- **Windows on demand** (1.3.0): you never start Windows by hand. Opening a Windows app, *Open With Windows*
+  or the Windows desktop starts the VM if it is stopped, or resumes it if it is suspended: a notification says
+  "Starting Windows…" (or "Resuming Windows…") and the app opens as soon as Windows answers Remote Desktop
+  (the launcher waits for a real RDP answer, not only for the port, so no connection error while Windows boots;
+  after a minute it says that Windows is slow and keeps waiting).
+- **Automatic suspension** (on by default, 15 minutes): when no Windows app, Windows desktop or noVNC viewer
+  of any user of this PC has been connected for `SUSPEND_AFTER_MINUTES`, the VM is suspended (`docker pause`:
+  memory and open programs are kept, no CPU used) and a notification says so; the next app resumes it at once.
+  `AUTO_PAUSE=no` turns it off (`SUSPEND_AFTER_MINUTES=0` too, as in 1.2).
+- **Automatic shutdown** (off by default, 60 minutes): `AUTO_SHUTDOWN=yes` shuts Windows down cleanly (`docker
+  stop`: Windows gets an ACPI shutdown and up to `SHUTDOWN_TIMEOUT`, 300 s, to close) after
+  `SHUTDOWN_AFTER_MINUTES` without connections, counted from the last connection, also while it is suspended.
+  Never while a connection is open (checked again right before), and never while Windows is busy: if the
+  container uses more than `BUSY_CPU_PERCENT` (25%) of CPU over 30 s, usually Windows Update, the shutdown is
+  postponed by 30 minutes and Windows is left running so that the updates finish. A suspended VM is resumed for a
+  minute before this check. The next app starts Windows again.
+- **Safeguards**: one check at a time (a lock), nothing in the first 5 minutes after Windows starts or resumes (no
+  start/suspend loops), connections that cannot be counted (`ss` missing or failing) mean "in use". Every
+  decision is written to the journal: `journalctl -u omarchy-enterprise-windows-idle`.
+- **Settings**: Control Center → Windows VM (*Automatic suspension*, *Minutes before suspension*, *Automatic
+  shutdown*, *Minutes before shutdown*) or the command line:
+
+  | Command | |
+  |---|---|
+  | `omarchy-enterprise vm status` | state (running, paused, stopped), timers, idle time |
+  | `omarchy-enterprise vm idle on [--timeout 15]` / `off` / `timeout N` / `status` | automatic suspension |
+  | `omarchy-enterprise vm shutdown on [--timeout 60]` / `off` / `timeout N` / `status` | automatic shutdown |
+
+  Changes need administrator rights (`sudo` asks for the password). `omarchy-enterprise diagnostics` and
+  `omarchy-enterprise winapp doctor` show the state and the timers too.
+- Manual: `omarchy-enterprise-windows --pause` / `--resume` / `--status`, or Control Center → Windows VM.
   A real hibernation to disk (libvirt *managedsave*) is not possible: the VM runs in a Docker container.
 - **Start at login**: `PRESTART=apps` (default) starts the VM in the background when a user who has Windows apps of
   the VM in the menu logs in, so the first app opens quickly; `all` for every user, `no` never.
@@ -254,6 +277,10 @@ not recommended.
 > RDP/RemoteApp adds latency, and many anti-cheat systems block virtual machines. For gaming on Linux, use
 > Steam with Proton (which Omarchy installs from its own menu). This is also distinct from Omarchy Enterprise's
 > `umu-launcher`/Proton option for running office Windows apps directly on the host.
+
+For a complete setup on a PC with two GPUs (boot configuration, GPU modes, Looking Glass) see the
+[full GPU passthrough guide](gpu-passthrough.md) (`omarchy-enterprise gpu`, based on the work of Sławomir
+Andreasik, omacom/omarchy#3454).
 
 ### Checking your hardware
 

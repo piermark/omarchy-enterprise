@@ -1,0 +1,120 @@
+# Full GPU passthrough (experimental)
+
+GPU passthrough based on the work of Sławomir Andreasik (omacom/omarchy#3454), suggested by Dave (@EmmyBearAI) in #3
+
+The scripts of [omacom/omarchy#3454](https://github.com/omacom/omarchy/pull/3454) (MIT, commit `30257e2`) give a
+**second** graphics card to the Windows VM: Windows then draws with a real GPU (CAD, graphics viewers, hardware video)
+and, with Looking Glass, its desktop is shown on Omarchy with very little latency. Omarchy Enterprise ships them in
+`/usr/lib/omarchy-enterprise/gpu-passthrough/`, with the changes listed in
+`/usr/share/doc/omarchy-enterprise/gpu-passthrough/CHANGES.md`, behind one command: `omarchy-enterprise gpu`.
+
+> **Normal Windows apps do not need any of this.** Word, Excel, Edge, management consoles and almost every office
+> program stay on RemoteApp (see the [Windows VM guide](windows-vm.md)). Passthrough and Looking Glass are only for the
+> full Windows desktop on a dedicated GPU.
+
+## Experimental
+
+- **Off by default.** Nothing is changed until you run `omarchy-enterprise gpu setup --experimental` and type `YES`.
+- **Risk: black screen at the first restart** if Omarchy starts on the GPU given to Windows. Set the firmware
+  (BIOS/UEFI) *Primary display* to the integrated GPU (IGD) and connect the monitors to the motherboard before
+  starting, and read the recovery steps below **before** the setup.
+- **A single GPU is not possible**: Omarchy needs it for its own screen. The command says so and changes nothing.
+- Tested by the upstream author on NVIDIA and AMD dedicated GPUs; not tested by Omarchy Enterprise on real
+  hardware with two GPUs.
+
+## Check first (read-only)
+
+```sh
+omarchy-enterprise gpu diagnose
+```
+
+It changes nothing (no root needed). It shows the CPU virtualization, IOMMU and its kernel parameters, the
+bootloader, every GPU with its driver, monitors, the programs that have it open and its IOMMU group, and a verdict:
+*not possible* (single GPU, virtualization off in the firmware, IOMMU turned off on purpose with `iommu=off`, every
+GPU in use), *possible after setup* or *possible*. Also in Control Center → Windows VM → *Full GPU passthrough
+(experimental)* → *Check*.
+
+## Setup
+
+```sh
+omarchy-enterprise gpu setup --experimental
+```
+
+Run it as your own user (not with `sudo`). It shows the diagnosis and the risks, asks for `YES`, then:
+
+1. **Backup**: `sudo` asks for your password once and saves an exact copy (content, permissions, owner) of every
+   file the setup can change: kernel command line (Limine `/etc/default/limine`, GRUB `/etc/default/grub`),
+   `/etc/mkinitcpio.conf`, `/etc/modprobe.d`, udev rules, `/etc/environment`, your `~/.config/uwsm/env*` and
+   `~/.config/hypr/hyprland.conf`, and your groups.
+2. **The upstream wizard** asks before each change; the changes to the bootloader, the kernel parameters and the
+   initramfs are made only after you confirm them.
+3. If the wizard stops or fails, every file is put back from the backup.
+4. **Restart.** Then `omarchy-enterprise gpu info verify`.
+
+What is different from #3454: no `sudoers` rule with `NOPASSWD` (every privileged step asks for the password), no
+automatic AUR installs, no programs killed to free the GPU (it stops and names them), the monitor check always runs,
+and the scripts are not in `PATH`. `omarchy-windows-vm` is not included: Omarchy ships its own, and Omarchy Enterprise
+uses its own Windows VM.
+
+## Using the GPU
+
+| Command | |
+|---|---|
+| `omarchy-enterprise gpu status` | setup done or not, current mode |
+| `omarchy-enterprise gpu mode vm` | GPU to the Windows VM (`vfio-pci`) |
+| `omarchy-enterprise gpu mode host` | GPU back to Omarchy (`nvidia` / `amdgpu`) |
+| `omarchy-enterprise gpu mode none` | no driver (power saving) |
+| `omarchy-enterprise gpu persistent on\|off` | GPUs with the AMD reset bug: on `vfio-pci` from boot |
+| `omarchy-enterprise gpu info status\|verify\|detect\|report\|diagnose` | reports of #3454 |
+
+Before the GPU leaves Omarchy (`vm`, `none`) it is checked that **no program has it open** and that **it drives no
+monitor**; otherwise it stops and explains which program or monitor. The boot display and the only GPU never
+leave the host. The same buttons are in the Control Center (*GPU to the VM*, *GPU to the host*, *No driver*): each
+asks for confirmation and opens a terminal, where `sudo` asks for the password.
+
+## Looking Glass (optional)
+
+Looking Glass shows the Windows desktop of the passed-through GPU in an Omarchy window. It needs a monitor or a
+dummy plug on that GPU.
+
+```sh
+omarchy-enterprise gpu looking-glass install   # lists what it installs and asks before installing
+omarchy-enterprise gpu looking-glass launch
+```
+
+It installs the kernel headers (official repository) and `looking-glass` + `looking-glass-module-dkms` from the
+AUR, **only after showing the list and asking**; the AUR helper runs in front of you, never with `--noconfirm`.
+The Windows VM container needs the IVSHMEM device for Looking Glass (in its `ARGUMENTS`: `-device
+ivshmem-plain,id=shmem0,memdev=looking-glass -object
+memory-backend-file,id=looking-glass,mem-path=/dev/kvmfr0,size=<MB>M,share=yes` and the device `/dev/kvmfr0`).
+The launcher uses the container and compose file of `/etc/omarchy-enterprise/windows-vm.conf`.
+
+## Undo
+
+```sh
+omarchy-enterprise gpu setup --uninstall
+```
+
+It runs the upstream uninstall, then puts back **every** file saved before the setup (content, permissions,
+owner), removes the backup copies made in the meantime, removes you from the groups added (`kvm`, `video`) and
+rebuilds the initramfs and the boot entries only if a boot file had changed. Restart afterwards. Also from the
+Control Center (*Undo the setup…*).
+
+## Recovery from a black screen
+
+1. Press **Ctrl+Alt+F2** and log in with your user.
+2. Run `omarchy-enterprise gpu setup --uninstall` (or `omarchy-enterprise gpu setup --experimental` to configure
+   again).
+3. `sudo reboot`.
+
+If the PC does not get as far as a text login: in the boot menu (Limine: press `E` on the entry; GRUB: `e`) remove
+`intel_iommu=on`, `amd_iommu=on`, `iommu=pt` and `vfio-pci.ids=…` from the kernel line, start, then do steps 1–3.
+Prevention: *Primary display = IGD* in the firmware and monitors on the motherboard.
+
+## Credits and license
+
+- Scripts by Sławomir Andreasik (GitHub `slawomir-andreasik`), from omacom/omarchy pull request #3454, MIT License,
+  Copyright (c) David Heinemeier Hansson and the Omarchy contributors; the copyright notice is kept in every file.
+  The pull request was closed upstream without being merged; Omarchy Enterprise takes its last commit
+  (`30257e2`) under the MIT License of the Omarchy repository. See [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+- Suggested by Dave (@EmmyBearAI) in issue #3.

@@ -1,6 +1,9 @@
 [Unit]
-Description=Omarchy Enterprise: suspend the Windows VM when no one uses it
+Description=Omarchy Enterprise: suspend or shut down the Windows VM when no one uses it
+After=docker.service
 
 [Service]
 Type=oneshot
 ExecStart=/usr/lib/omarchy-enterprise/omarchy-enterprise-windows-idle
+# A shutdown waits for Windows to finish (see omarchy-enterprise-windows-stop.service): never cut short.
+TimeoutStartSec=infinity
