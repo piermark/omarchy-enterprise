@@ -107,7 +107,7 @@ class AgentSyntaxTests(unittest.TestCase):
         agent = (SCRIPTS / "winapps-agent.ps1").read_text(encoding="utf-8")
         # recorded at first sight, before the title bar (and so the style) is changed
         self.assertIn("f = (s & 0x00C00000) == 0x00C00000 && (s & 0x00040000) == 0; seen[h] = f;", agent)
-        self.assertLess(agent.index("[OE.W6]::Fixed("), agent.index("[OE.W6]::Frames([uint32]"))
+        self.assertLess(agent.index("[OE.W7]::Fixed("), agent.index("[OE.W7]::Frames([uint32]"))
         self.assertIn('[IO.File]::WriteAllText("$q\\fixed.txt"', agent)
         # moved only (SWP_NOSIZE) when Omarchy's rectangle comes back
         self.assertIn("$sf=0x14;if($fseen.TryGetValue($h,[ref]$v) -and $v){$sf=0x15}", agent)
@@ -140,7 +140,7 @@ class AgentSyntaxTests(unittest.TestCase):
 
     def test_windows_outside_the_monitors_are_moved_in(self):
         agent = (SCRIPTS / "winapps-agent.ps1").read_text(encoding="utf-8")
-        self.assertEqual(agent.count("Add-Type -Namespace OE -Name W6 "), 1)
+        self.assertEqual(agent.count("Add-Type -Namespace OE -Name W7 "), 1)
         self.assertNotIn("[OE.W]", agent)
         self.assertNotIn("[OE.W3]", agent)  # the old type may still be loaded in the session with fewer methods
         self.assertIn("public static int Inside(System.Collections.Generic.HashSet<IntPtr> skip, uint pid)", agent)
@@ -164,13 +164,13 @@ class AgentSyntaxTests(unittest.TestCase):
             self.assertIn(part, frames)
         self.assertIn("$frames=$true;try{if([IO.File]::ReadAllText(\"$q\\titlebars.txt\").Trim() -eq 'windows'){$frames=$false}}catch{}", agent)
         self.assertIn('foreach($h in $c){$last.Remove("$h")}', agent)   # placed again without the frame
-        self.assertLess(agent.index("[OE.W6]::Frames("), agent.index(" if($z){G;O"))
+        self.assertLess(agent.index("[OE.W7]::Frames("), agent.index(" if($z){G;O"))
 
     def test_geometry_uses_the_window_id_with_the_same_title(self):
         agent = (SCRIPTS / "winapps-agent.ps1").read_text(encoding="utf-8")
         g = agent[agent.index("function G{"):agent.index("function O{")]
         self.assertIn('$f=$l -split "`t",6', g)
-        self.assertIn("if([OE.W6]::Shown($c)){$t=[OE.W6]::Text($c);if($t -eq $k -or", g)
+        self.assertIn("if([OE.W7]::Shown($c)){$t=[OE.W7]::Text($c);if($t -eq $k -or", g)
         self.assertIn("if(-not $k -or $cnt[$k] -ne 1){continue}", g)   # by title only when unique and not empty
         self.assertIn("$fw+$b[0]+$b[2],$fh+$b[1]+$b[3]", g)   # the visible frame fills the Omarchy window
         self.assertNotIn("L \"placed a window at $tg (border $($b -join ','); Windows now $($r.L),$($r.T) $($r.R-$r.L)x$($r.B-$r.T)) $k", g)
@@ -189,11 +189,21 @@ class AgentSyntaxTests(unittest.TestCase):
         # Edge's hover popups made as large as Hyprland's floating window became large black boxes
         agent = (SCRIPTS / "winapps-agent.ps1").read_text(encoding="utf-8")
         g = agent[agent.index("function G{"):agent.index("\n}\n", agent.index("function G{"))]
-        self.assertLess(g.index("[OE.W6]::Popup($h,$tries)){continue}"), g.index("SetWindowPos"))
+        self.assertLess(g.index("[OE.W7]::Popup($h,$tries)){continue}"), g.index("SetWindowPos"))
         self.assertIn("public static bool Popup(IntPtr h", agent)
         self.assertIn("(x & 0x80) != 0 || (x & 0x08000000) != 0", agent)
-        self.assertIn('+@([OE.W6]::Popups([uint32]$me.Id,$tries,$helpers))', agent)
+        self.assertIn('+@([OE.W7]::Popups([uint32]$me.Id,$tries,$helpers))', agent)
         self.assertIn("popup", agent[agent.index("Popups(uint pid"):])
+
+    def test_shadows_and_menu_animations_are_turned_off(self):
+        # SysShadow windows under menus and tooltips reached Omarchy as black translucent boxes
+        agent = (SCRIPTS / "winapps-agent.ps1").read_text(encoding="utf-8")
+        self.assertIn('return b.ToString() == "SysShadow"', agent)
+        self.assertIn("uint[] get = { 0x1024, 0x1012, 0x1002, 0x1016, 0x1018, 0x1014, 0x1004 }", agent)
+        self.assertIn("SetParameter(g + 1, 0, IntPtr.Zero, 3)", agent)
+        self.assertLess(agent.index("Add-Type -Namespace OE -Name W7 "), agent.index("[OE.W7]::Effects()"))
+        popups = agent[agent.index("Popups(uint pid"):]
+        self.assertLess(popups.index("if (Shadow(h))"), popups.index("!Popup(h, tries)"))
 
 if __name__ == "__main__":
     unittest.main()

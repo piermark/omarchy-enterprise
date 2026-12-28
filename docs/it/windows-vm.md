@@ -116,6 +116,10 @@ I menu di Windows 11 (per esempio *File* nel Blocco note) sono traslucidi e in R
 grigio vuoto: a ogni connessione il PowerShell nascosto disattiva gli *Effetti di trasparenza* dell'account Windows
 (Impostazioni → Personalizzazione → Colori; `EnableTransparency=0` nel suo registro), se sono attivi. Anche il desktop
 Windows completo dello stesso account resta senza trasparenze.
+Per lo stesso motivo le ombre sotto menu e suggerimenti e le animazioni di menu e suggerimenti (in RemoteApp riquadri
+neri traslucidi sopra Edge e le altre app) vengono spente nello stesso account (Impostazioni avanzate di sistema →
+Prestazioni → Effetti visivi). Le finestre a comparsa (menu, suggerimenti, anteprime dei link) restano dove e grandi
+quanto le mette Windows.
 
 ### Sospensione, avvio all'accesso, riconnessione
 

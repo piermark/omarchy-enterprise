@@ -113,6 +113,9 @@ Windows 11 menus (for example *File* in Notepad) are translucent, and RemoteApp 
 at each connection the hidden PowerShell turns off the *Transparency effects* of the Windows account (Settings →
 Personalization → Colors; `EnableTransparency=0` in its registry), if they are on. The full Windows desktop of the same
 account has no transparency either.
+For the same reason the shadows under menus and tooltips and the menu and tooltip animations (black translucent boxes
+over Edge and the other apps in RemoteApp) are turned off for the same account (Advanced system settings → Performance
+→ Visual effects). Popups (menus, tooltips, link previews) keep the place and size Windows gives them.
 
 ### Suspension, start at login, reconnection
 
