@@ -729,6 +729,13 @@ sleep 0.2; kill $GEOMETRY_PID 2>/dev/null; pkill -P $GEOMETRY_PID 2>/dev/null; t
         self.assertIn("x = 322, y = 158", calls)
         self.assertIn('x = 180, y = 300, relative = false, window = "address:0xb2"', calls)
         self.assertNotIn("0xa1", calls)
+        # A popup whose corner is outside every monitor in Windows (left of X 0): placed on the nearest monitor (DP-2,
+        # Hyprland 1920): x = 1920 - 106
+        (q / "fixed.txt").write_text("00030326\t322\t158\tpopup\t-106\t1070\n")
+        (d / "calls").unlink()
+        r = self.run_bash(d, script)
+        self.assertIn("x = 1814, y = 1070, relative = false", (d / "calls").read_text())
+        (q / "fixed.txt").write_text("00030326\t322\t158\tpopup\t2100\t300\n")
         # Already where Windows has it: nothing to do. Back at Hyprland's own place (the popup was hidden and shown
         # again): placed again
         for where, again in (([180, 300], False), ([2402, 245], True)):

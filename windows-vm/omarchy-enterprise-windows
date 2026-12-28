@@ -342,8 +342,11 @@ sync_geometry() {
           | .[] | select(.mapped and (.initialClass | test("^RAIL:[0-9A-Fa-f]+$")))
           | $fx[.initialClass[5:] | ascii_upcase | sub("^0+"; "")] as $s | select($s != null)
           | if $s[2] == "popup" then
-              # the monitor whose X rectangle holds the top-left corner of the popup: its Hyprland position and scale
-              ([$m[] | select($s[3] >= .xx and $s[3] < .xx + .xw and $s[4] >= .xy and $s[4] < .xy + .xh)] | first) as $o
+              # the monitor whose X rectangle holds the top-left corner of the popup (or is nearest to it: the link bubble of Edge
+              # sits at the edge of the window, which can be outside every monitor in Windows): its Hyprland position and scale
+              ([$m[] | select(.xw != null) | {o: ., d: (((if $s[3] < .xx then .xx - $s[3] elif $s[3] >= .xx + .xw then $s[3] - .xx - .xw + 1 else 0 end) | . * .)
+                 + ((if $s[4] < .xy then .xy - $s[4] elif $s[4] >= .xy + .xh then $s[4] - .xy - .xh + 1 else 0 end) | . * .))}]
+               | min_by(.d) | .o) as $o
               | select($o != null)
               | "\(.address) \(($s[0] / $o.p) | floor) \(($s[1] / $o.p) | floor) \(.floating) popup \((($o.hx + ($s[3] - $o.xx) / $o.p) | floor)),\((($o.hy + ($s[4] - $o.xy) / $o.p) | floor)) \(.at[0]),\(.at[1]),\(.size[0]),\(.size[1])"
             else
