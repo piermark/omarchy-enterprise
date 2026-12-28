@@ -2,7 +2,7 @@
 
 ## Omarchy Enterprise 1.3.0
 
-Packages `omarchy-enterprise 1.3.0-2` and `omarchy-enterprise-rdp 1.3.0-1`.
+Packages `omarchy-enterprise 1.3.0-3` and `omarchy-enterprise-rdp 1.3.0-1`.
 The new features of 1.3.0 are covered by the offline regression tests (840 in total); they have not yet been tried on the
 reference workstation. GPU passthrough is experimental and has not been tried on a real PC with two GPUs.
 
@@ -30,6 +30,14 @@ reference workstation. GPU passthrough is experimental and has not been tried on
 - Omarchy's theme in the Windows apps: at each connection, and when the theme changes in Omarchy, the starter in the
   VM sets the Windows account to light or dark like the theme, title bars in the theme's background colour and
   selections in its accent colour (colours from Omarchy's `omarchy-theme-color`; only values that differ are written).
+- Edge and Chrome in the Windows apps: their picture stayed where the window was before Omarchy moved or resized it
+  (part black, part cut off, clicks in the wrong place). They draw with the GPU, which the VM does not really have:
+  the starter turns their hardware acceleration off in the browser's own setting (while it is closed) and starts
+  them with `--disable-gpu`.
+- A dialog, menu or popup of a Windows app that opens partly outside the monitors is moved inside the nearest one
+  (windows that Omarchy places, maximized windows and tool windows are left alone).
+- `omarchy-enterprise-windows --stop` (and start/resume) from a terminal failed with "An authentication agent already
+  exists": from a terminal the password is now asked there by systemctl alone.
 
 ### Windows VM on demand (#4)
 

@@ -35,24 +35,24 @@ function G{
  try{$t=[IO.File]::GetLastWriteTimeUtc("$q\geometry.txt")}catch{return}
  $g=@();try{$g=[IO.File]::ReadAllLines("$q\geometry.txt",[Text.Encoding]::UTF8)}catch{return}
  $want=@{};$dup=@{};foreach($l in $g){$f=$l -split "`t",5;if($f.Count -eq 5 -and $f[4]){if($want.ContainsKey($f[4])){$dup[$f[4]]=1}else{$want[$f[4]]=$f}}}
- $have=[OE.W]::Titled();$n=0
+ $have=[OE.W3]::Titled();$n=0
  foreach($k in $want.Keys){if($dup.ContainsKey($k)){continue};$w=$k
   # Long titles (Edge: page title + profile + browser) reach Omarchy cut by RemoteApp: the one Windows title that
   # starts with the cut title is the same window
   if(-not $have.ContainsKey($k)){if($k.Length -lt 100){continue};$p=@($have.Keys|?{$_.StartsWith($k,[StringComparison]::Ordinal)});if($p.Count -ne 1){continue};$w=$p[0]}
   $n++;$f=$want[$k];$h=$have[$w];$tg="$($f[0]),$($f[1]) $($f[2])x$($f[3])"
-  if($last["$h"] -ne $tg){$last["$h"]=$tg;if([OE.W]::IsZoomed($h)){[void][OE.W]::ShowWindow($h,9)}
+  if($last["$h"] -ne $tg){$last["$h"]=$tg;if([OE.W3]::IsZoomed($h)){[void][OE.W3]::ShowWindow($h,9)}
    # Omarchy shows the visible frame: the invisible Windows 10/11 border is added back (else a floating window
    # moved 7 pixels at each round)
-   $b=[OE.W]::Border($h)
-   [void][OE.W]::SetWindowPos($h,[IntPtr]::Zero,[int]$f[0]-$b[0],[int]$f[1]-$b[1],[int]$f[2],[int]$f[3],0x14);$r=New-Object OE.W+RECT;[void][OE.W]::GetWindowRect($h,[ref]$r)
+   $b=[OE.W3]::Border($h)
+   [void][OE.W3]::SetWindowPos($h,[IntPtr]::Zero,[int]$f[0]-$b[0],[int]$f[1]-$b[1],[int]$f[2],[int]$f[3],0x14);$r=New-Object OE.W3+RECT;[void][OE.W3]::GetWindowRect($h,[ref]$r)
    L "placed a window at $tg (border $($b[0]),$($b[1]); Windows now $($r.L),$($r.T) $($r.R-$r.L)x$($r.B-$r.T))"}}
  $m="$($want.Count)/$n";if($m -ne $script:gm){$script:gm=$m;L "geometry: $($want.Count) Omarchy windows, $n matched"}
 }
 # Which program owns each window title: the launcher gives each app window its own window class in Omarchy
 # (oe-winapp-<app>) from it. Only titles with one window, as for geometry; written when it changes.
 function O{
- try{$o=[OE.W]::Owners()}catch{return}
+ try{$o=[OE.W3]::Owners()}catch{return}
  $t=New-Object Text.StringBuilder;$px=@{}
  foreach($k in $o.Keys){$i=$o[$k];if(-not $px.ContainsKey($i)){$x='';try{$x=(Get-Process -Id $i -ErrorAction Stop).Path}catch{};$px[$i]=$x}
   if($px[$i]){[void]$t.Append($k.Replace("`t",' ')+"`t"+$px[$i]+"`n")}}
@@ -86,6 +86,17 @@ function TH{$f="$q\theme.txt";$i=Get-Item -LiteralPath $f -ErrorAction SilentlyC
  $c+=(W $d 'AccentColorInactive' (B $t.background))+(W $a 'AccentColorMenu' (B $t.accent))
  L "theme $($t.mode): $c settings changed";return $c}
 if((TH) -gt 0){$tell=$true}
+# Edge and Chrome draw with the GPU (DirectComposition): in a RemoteApp window their picture stayed where the window was
+# before Omarchy moved or resized it (part black, part cut off, clicks in the wrong place). The VM has no real GPU, so
+# their hardware acceleration is turned off in the browser's own setting (Local State, while it is not running) and each
+# start from here passes --disable-gpu.
+$cr=@{msedge="$env:LOCALAPPDATA\Microsoft\Edge\User Data\Local State";chrome="$env:LOCALAPPDATA\Google\Chrome\User Data\Local State"}
+function NG{foreach($k in $cr.Keys){$f=$cr[$k];if(-not (Test-Path -LiteralPath $f) -or (Get-Process -Name $k -ErrorAction SilentlyContinue)){continue}
+ try{$j=[IO.File]::ReadAllText($f);$o=$j
+  if($j -match '"hardware_acceleration_mode"\s*:\s*\{\s*"enabled"\s*:\s*true'){$j=$j -replace '("hardware_acceleration_mode"\s*:\s*\{\s*"enabled"\s*:\s*)true','${1}false'}
+  elseif($j -notmatch '"hardware_acceleration_mode"' -and $j.StartsWith('{')){$j='{"hardware_acceleration_mode":{"enabled":false},'+$j.Substring(1)}
+  if($j -ne $o){[IO.File]::WriteAllText($f,$j,(New-Object Text.UTF8Encoding $false));L "$k hardware acceleration turned off"}}catch{L "$k hardware acceleration not changed"}}}
+NG
 while($true){
  A
  # A new connection to this session (Windows does not start the program again on reconnection): hand over to the
@@ -98,10 +109,11 @@ while($true){
   $a='';if($p.Contains("`t")){$a=$p.Substring($p.IndexOf("`t")+1);$p=$p.Substring(0,$p.IndexOf("`t"))}
   if($p -eq '#scan'){S;$scanned=$true;$start=Get-Date}
   elseif($p -match '^[A-Za-z]:\\[^"<>|*?\x00-\x1f]+\.[Ee][Xx][Ee]$' -and $p -notmatch '\.\.'){
-   if($a -eq ''){try{Start-Process -FilePath $p;L "run $p"}catch{L "fail $p $($_.Exception.Message)"}}
+   $gx=@();if([IO.Path]::GetFileNameWithoutExtension($p) -in @('msedge','chrome')){NG;$gx=@('--disable-gpu','--disable-gpu-compositing')}
+   if($a -eq ''){try{if($gx){Start-Process -FilePath $p -ArgumentList $gx}else{Start-Process -FilePath $p};L "run $p"}catch{L "fail $p $($_.Exception.Message)"}}
    elseif($a -match '^\\\\tsclient\\home\\[^"\x00-\x1f]+$' -and $a -notmatch '\\\.\.(\\|$)'){
     # a PowerShell script runs with -File (execution policy applies) in a window that stays open
-    $r=@('"'+$a+'"');if([IO.Path]::GetFileName($p) -ieq 'powershell.exe'){$r=@('-NoExit','-File','"'+$a+'"')}
+    $r=@($gx)+@('"'+$a+'"');if([IO.Path]::GetFileName($p) -ieq 'powershell.exe'){$r=@('-NoExit','-File','"'+$a+'"')}
     try{Start-Process -FilePath $p -ArgumentList $r;L "run $p with a file"}catch{L "fail $p $($_.Exception.Message)"}}
    else{L 'refused file'}}
   else{L 'refused request'}}
@@ -111,10 +123,16 @@ while($true){
  if($tell){$tell=$false;try{Add-Type -Namespace OE -Name T -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, UIntPtr w, string l, uint f, uint t, out UIntPtr r);'
   $r=[UIntPtr]::Zero;[void][OE.T]::SendMessageTimeout([IntPtr]0xffff,0x1A,[UIntPtr]::Zero,'ImmersiveColorSet',2,500,[ref]$r)}catch{}}
  $w=@(Get-Process -ErrorAction SilentlyContinue|Where-Object{$_.SessionId -eq $me.SessionId -and $_.Id -ne $me.Id -and $_.MainWindowHandle -ne 0})
- if($z -eq $null){try{Add-Type -Namespace OE -Name W -MemberDefinition '[DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i); public struct RECT { public int L; public int T; public int R; public int B; } [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f); [DllImport("user32.dll")] static extern bool EnumWindows(EP cb, IntPtr l); [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n); [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int n); public static int[] Border(IntPtr h) { RECT w, f; if (!GetWindowRect(h, out w) || DwmGetWindowAttribute(h, 9, out f, 16) != 0) return new int[] { 0, 0 }; return new int[] { f.L - w.L, f.T - w.T }; } public delegate bool EP(IntPtr h, IntPtr l); public static System.Collections.Generic.Dictionary<string, IntPtr> Titled() { var d = new System.Collections.Generic.Dictionary<string, IntPtr>(); var dup = new System.Collections.Generic.HashSet<string>(); EnumWindows(delegate (IntPtr h, IntPtr l) { if (!IsWindowVisible(h)) return true; var b = new System.Text.StringBuilder(1024); if (GetWindowText(h, b, 1024) <= 0) return true; string t = b.ToString(); if (d.ContainsKey(t)) dup.Add(t); else d[t] = h; return true; }, IntPtr.Zero); foreach (var t in dup) d.Remove(t); return d; } [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); public static System.Collections.Generic.Dictionary<string, int> Owners() { var o = new System.Collections.Generic.Dictionary<string, int>(); foreach (var e in Titled()) { uint p; GetWindowThreadProcessId(e.Value, out p); o[e.Key] = (int)p; } return o; }';$z=$true;L "desktop $([OE.W]::GetSystemMetrics(78))x$([OE.W]::GetSystemMetrics(79))"}catch{$z=$false;L 'no window restore'}}
- if($z){foreach($x in $w){try{$h="$($x.MainWindowHandle)";if(-not $known.ContainsKey($h)){$known[$h]=1;$r=New-Object OE.W+RECT;[void][OE.W]::GetWindowRect($x.MainWindowHandle,[ref]$r);L "window $($x.ProcessName) at $($r.L),$($r.T) size $($r.R-$r.L)x$($r.B-$r.T)"}}catch{}
-  try{if([OE.W]::IsZoomed($x.MainWindowHandle)){[void][OE.W]::ShowWindow($x.MainWindowHandle,9);$last.Remove("$($x.MainWindowHandle)");$r=New-Object OE.W+RECT;[void][OE.W]::GetWindowRect($x.MainWindowHandle,[ref]$r);L "restored $($x.ProcessName) to $($r.L),$($r.T) size $($r.R-$r.L)x$($r.B-$r.T)"}}catch{}}}
- if($z){G;O}
+ # OE.W3: a new name whenever the methods change (a type loaded by the starter of an earlier connection cannot be redefined)
+ if($z -eq $null){try{Add-Type -Namespace OE -Name W3 -MemberDefinition '[DllImport("user32.dll")] public static extern bool IsZoomed(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int c); [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r); [DllImport("user32.dll")] public static extern int GetSystemMetrics(int i); public struct RECT { public int L; public int T; public int R; public int B; } [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr a, int x, int y, int cx, int cy, uint f); [DllImport("user32.dll")] static extern bool EnumWindows(EP cb, IntPtr l); [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n); [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int n); public static int[] Border(IntPtr h) { RECT w, f; if (!GetWindowRect(h, out w) || DwmGetWindowAttribute(h, 9, out f, 16) != 0) return new int[] { 0, 0 }; return new int[] { f.L - w.L, f.T - w.T }; } public delegate bool EP(IntPtr h, IntPtr l); public static System.Collections.Generic.Dictionary<string, IntPtr> Titled() { var d = new System.Collections.Generic.Dictionary<string, IntPtr>(); var dup = new System.Collections.Generic.HashSet<string>(); EnumWindows(delegate (IntPtr h, IntPtr l) { if (!IsWindowVisible(h)) return true; var b = new System.Text.StringBuilder(1024); if (GetWindowText(h, b, 1024) <= 0) return true; string t = b.ToString(); if (d.ContainsKey(t)) dup.Add(t); else d[t] = h; return true; }, IntPtr.Zero); foreach (var t in dup) d.Remove(t); return d; } [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p); [DllImport("user32.dll")] static extern IntPtr MonitorFromRect(ref RECT r, uint f); [StructLayout(LayoutKind.Sequential)] public struct MI { public int S; public RECT M; public RECT W; public uint F; } [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr m, ref MI i); [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i); public static int Inside(System.Collections.Generic.HashSet<IntPtr> skip, uint pid) { int n = 0; EnumWindows(delegate (IntPtr h, IntPtr l) { if (!IsWindowVisible(h) || skip.Contains(h) || IsZoomed(h)) return true; uint p; GetWindowThreadProcessId(h, out p); if (p == pid) return true; if ((GetWindowLong(h, -20) & 0x80) != 0) return true; RECT r; if (!GetWindowRect(h, out r)) return true; int w = r.R - r.L, t = r.B - r.T; if (w < 40 || t < 30) return true; IntPtr m = MonitorFromRect(ref r, 2); MI i = new MI(); i.S = 40; if (!GetMonitorInfo(m, ref i)) return true; RECT a = i.W; if (w > a.R - a.L || t > a.B - a.T) return true; int x = Math.Min(Math.Max(r.L, a.L), a.R - w), y = Math.Min(Math.Max(r.T, a.T), a.B - t); if (x != r.L || y != r.T) { SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, 0x15); n++; } return true; }, IntPtr.Zero); return n; } public static System.Collections.Generic.Dictionary<string, int> Owners() { var o = new System.Collections.Generic.Dictionary<string, int>(); foreach (var e in Titled()) { uint p; GetWindowThreadProcessId(e.Value, out p); o[e.Key] = (int)p; } return o; }';$z=$true;L "desktop $([OE.W3]::GetSystemMetrics(78))x$([OE.W3]::GetSystemMetrics(79))"}catch{$z=$false;L 'no window restore'}}
+ if($z){foreach($x in $w){try{$h="$($x.MainWindowHandle)";if(-not $known.ContainsKey($h)){$known[$h]=1;$r=New-Object OE.W3+RECT;[void][OE.W3]::GetWindowRect($x.MainWindowHandle,[ref]$r);L "window $($x.ProcessName) at $($r.L),$($r.T) size $($r.R-$r.L)x$($r.B-$r.T)"}}catch{}
+  try{if([OE.W3]::IsZoomed($x.MainWindowHandle)){[void][OE.W3]::ShowWindow($x.MainWindowHandle,9);$last.Remove("$($x.MainWindowHandle)");$r=New-Object OE.W3+RECT;[void][OE.W3]::GetWindowRect($x.MainWindowHandle,[ref]$r);L "restored $($x.ProcessName) to $($r.L),$($r.T) size $($r.R-$r.L)x$($r.B-$r.T)"}}catch{}}}
+ if($z){G;O
+  # A dialog, menu or popup partly outside every monitor (opened at a position Windows remembers, or beside a window that
+  # Omarchy moved) is moved fully inside the nearest monitor. The windows Omarchy places (geometry), maximized, tool
+  # windows and windows larger than the monitor are left alone.
+  try{$sk=New-Object 'System.Collections.Generic.HashSet[IntPtr]';foreach($k in $last.Keys){[void]$sk.Add([IntPtr][long]$k)}
+   $c=[OE.W3]::Inside($sk,[uint32]$me.Id);if($c -gt 0){L "moved $c window(s) inside a monitor"}}catch{}}
  # The list of programs is refreshed by itself once per connection (the Control Center shows the last one)
  if(-not $scanned -and ((Get-Date)-$t1).TotalSeconds -ge 20){$scanned=$true;S}
  if($w.Count -gt 0){$seen=$true;$idle=0}else{$idle++}

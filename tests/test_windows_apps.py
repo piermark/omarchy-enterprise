@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: MIT
 """oe.windows_apps: programs of the Windows VM as Omarchy menu entries (RemoteApp through the launcher)."""
 import json
+import shlex
 import os
 import subprocess
 import tempfile
@@ -153,7 +154,7 @@ class LauncherTests(unittest.TestCase):
         self.assertIn("special:oe-winapp-hidden", text)
         self.assertIn("connection.id", text)
         self.assertIn("restarting the starter", agent)
-        self.assertIn('if($z){G;O}', agent)
+        self.assertIn('if($z){G;O\n', agent)  # then popups outside the monitors (test_winapps_agent_syntax)
         self.assertNotRegex(agent, r'L "placed[^"]*\$k')
 
 
@@ -536,6 +537,21 @@ class RemoteAppMonitorTests(unittest.TestCase):
             end = text.index("\n}\n", start) + 3
             out.append(text[start:end])
         return "".join(out)
+
+    def test_manage_from_a_terminal_leaves_the_password_to_systemctl(self):
+        # two polkit agents for one program were refused: from a terminal systemctl asks for the password itself
+        d = Path(tempfile.mkdtemp())
+        for tool in ("systemctl", "omarchy-enterprise"):
+            (d / tool).write_text(f"#!/bin/bash\necho {tool} \"$@\"\n")
+            (d / tool).chmod(0o755)
+        script = self.functions("manage") + "manage start x.service\n"
+        env = {"PATH": f"{d}:/usr/bin:/bin", "DISPLAY": ":9"}
+        piped = subprocess.run(["bash", "-c", script], env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertEqual(piped.stdout.strip(), "omarchy-enterprise authorize -- systemctl start x.service")
+        tty = subprocess.run(["script", "-qec", f"bash -c {shlex.quote(script)}", "/dev/null"], env=env,
+                             stdin=subprocess.DEVNULL, capture_output=True, text=True)
+        self.assertIn("systemctl start x.service", tty.stdout)
+        self.assertNotIn("authorize", tty.stdout)
 
     def tools_dir(self, xrandr_lines, monitors, clients):
         d = Path(tempfile.mkdtemp())

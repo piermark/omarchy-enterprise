@@ -93,8 +93,11 @@ su un altro monitor), con uno o più monitor, anche di risoluzioni e scale diver
 (con due o più serve `xorg-xrandr`; `omarchy-enterprise winapp doctor` lo controlla).
 Le app seguono il tema di Omarchy: chiare o scure come il tema, barre del titolo nel suo colore di sfondo, selezioni
 nel suo colore di accento (impostati nell'account Windows a ogni connessione e quando il tema cambia; Windows disegna
-comunque i propri controlli e caratteri). Problema noto (1.2.0): dopo aver spostato la finestra di Edge, una parte può apparire tagliata;
-chiudere e riaprire Edge la mostra di nuovo intera.
+comunque i propri controlli e caratteri). Edge e Chrome girano nella VM senza
+accelerazione grafica (la VM non ha una vera scheda grafica): con l'accelerazione la loro immagine restava dove era la
+finestra prima che Omarchy la spostasse o ridimensionasse. L'avviatore la disattiva nell'impostazione del browser
+mentre il browser è chiuso e li avvia con `--disable-gpu`. Una finestra di dialogo o un menu che si apre in parte fuori
+dai monitor viene spostato dentro il monitor più vicino.
 I menu di Windows 11 (per esempio *File* nel Blocco note) sono traslucidi e in RemoteApp apparivano come un rettangolo
 grigio vuoto: a ogni connessione il PowerShell nascosto disattiva gli *Effetti di trasparenza* dell'account Windows
 (Impostazioni → Personalizzazione → Colori; `EnableTransparency=0` nel suo registro), se sono attivi. Anche il desktop

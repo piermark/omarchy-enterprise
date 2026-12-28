@@ -2,6 +2,8 @@
 """The PowerShell scripts for the Windows VM must be complete: strings closed, brackets balanced, nothing pasted twice."""
 
 from pathlib import Path
+import json
+import re
 import shutil
 import subprocess
 import unittest
@@ -86,6 +88,44 @@ class AgentSyntaxTests(unittest.TestCase):
         self.assertEqual(agent.count("$tell=$true"), 3)
         self.assertIn("if($tell){$tell=$false;try{Add-Type -Namespace OE -Name T ", agent[loop:])
         self.assertIn("SendMessageTimeout([IntPtr]0xffff,0x1A,[UIntPtr]::Zero,'ImmersiveColorSet',2,500,[ref]$r)", agent)
+
+    def test_chromium_browsers_start_without_gpu(self):
+        agent = (SCRIPTS / "winapps-agent.ps1").read_text(encoding="utf-8")
+        loop = agent.index("while($true){")
+        # the browser setting is changed only while the browser is not running, before the first app and before each start
+        self.assertIn("(Get-Process -Name $k -ErrorAction SilentlyContinue)){continue}", agent)
+        self.assertIn("\nNG\nwhile($true){", agent)
+        start = agent.index("if([IO.Path]::GetFileNameWithoutExtension($p) -in @('msedge','chrome')){NG;$gx=@('--disable-gpu','--disable-gpu-compositing')}")
+        self.assertGreater(start, loop)
+        self.assertIn("Start-Process -FilePath $p -ArgumentList $gx", agent)
+        self.assertIn("$r=@($gx)+@('\"'+$a+'\"')", agent)
+
+    def test_local_state_edit(self):
+        # the same two rules as the agent (.NET and Python regular expressions agree here)
+        def edit(j):
+            if re.search(r'"hardware_acceleration_mode"\s*:\s*\{\s*"enabled"\s*:\s*true', j):
+                return re.sub(r'("hardware_acceleration_mode"\s*:\s*\{\s*"enabled"\s*:\s*)true', r"\g<1>false", j)
+            if '"hardware_acceleration_mode"' not in j and j.startswith("{"):
+                return '{"hardware_acceleration_mode":{"enabled":false},' + j[1:]
+            return j
+        agent = (SCRIPTS / "winapps-agent.ps1").read_text(encoding="utf-8")
+        self.assertIn("""-replace '("hardware_acceleration_mode"\\s*:\\s*\\{\\s*"enabled"\\s*:\\s*)true','${1}false'""", agent)
+        for before in ('{"a":1,"hardware_acceleration_mode":{"enabled":true},"b":{"c":2}}', '{"browser":{"x":true}}',
+                       '{"hardware_acceleration_mode":{"enabled":false}}'):
+            after = json.loads(edit(before))
+            self.assertIs(after["hardware_acceleration_mode"]["enabled"], False)
+            rest = {k: v for k, v in json.loads(before).items() if k != "hardware_acceleration_mode"}
+            self.assertEqual({k: v for k, v in after.items() if k != "hardware_acceleration_mode"}, rest)
+
+    def test_windows_outside_the_monitors_are_moved_in(self):
+        agent = (SCRIPTS / "winapps-agent.ps1").read_text(encoding="utf-8")
+        self.assertEqual(agent.count("Add-Type -Namespace OE -Name W3 "), 1)
+        self.assertNotIn("[OE.W]", agent)  # the old type may still be loaded in the session with fewer methods
+        self.assertIn("public static int Inside(System.Collections.Generic.HashSet<IntPtr> skip, uint pid)", agent)
+        # windows Omarchy places, maximized, tool windows and windows larger than the monitor are left alone
+        for part in ("skip.Contains(h) || IsZoomed(h)", "(GetWindowLong(h, -20) & 0x80) != 0", "if (w > a.R - a.L || t > a.B - a.T) return true;",
+                     "SetWindowPos(h, IntPtr.Zero, x, y, 0, 0, 0x15)", "foreach($k in $last.Keys){[void]$sk.Add([IntPtr][long]$k)}"):
+            self.assertIn(part, agent)
 
     @unittest.skipUnless(shutil.which("pwsh"), "PowerShell is not installed")
     def test_powershell_parses_the_scripts(self):

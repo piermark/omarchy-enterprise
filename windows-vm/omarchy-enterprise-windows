@@ -54,7 +54,9 @@ vm_running() { systemctl is-active --quiet "$UNIT"; }
 # password; elsewhere (a Remote Desktop session) polkit asks for an administrator password, and
 # `omarchy-enterprise authorize` shows that request in a window of this session instead of on the physical screen.
 manage() {
-  if [[ -n ${WAYLAND_DISPLAY:-}${DISPLAY:-} ]] && command -v omarchy-enterprise >/dev/null; then
+  # From a terminal systemctl asks for the password there itself (its own polkit agent): a second agent for the same
+  # program was refused ("An authentication agent already exists for the given subject").
+  if [[ ! -t 0 && -n ${WAYLAND_DISPLAY:-}${DISPLAY:-} ]] && command -v omarchy-enterprise >/dev/null; then
     omarchy-enterprise authorize -- systemctl "$@"
   else
     systemctl "$@"
