@@ -12,7 +12,7 @@ exercised there from what still needs acceptance for the 1.3.0 packages
 | Status | Meaning |
 | --- | --- |
 | `IMPLEMENTED` | The feature is present in 1.3.0. |
-| `OFFLINE_TESTED` | The regression tests (870 for the Control Center and tools, 898 for the Remote Desktop service) cover the stated scope with fixtures and adapters. |
+| `OFFLINE_TESTED` | The regression tests (872 for the Control Center and tools, 898 for the Remote Desktop service) cover the stated scope with fixtures and adapters. |
 | `REFERENCE_HOST_TESTED` | Functionally exercised on the reference workstation during development, within the stated scope. |
 | `PENDING_RELEASE_ACCEPTANCE` | Still to be accepted for the released package, for example on a clean Omarchy installation, or only partially exercised so far. |
 | `ROADMAP` | Future work; not available in 1.3.0. |

@@ -268,6 +268,7 @@ agent_gone() {
 sync_geometry() {
   (
     exec 9>&-
+    declare -A sized=()
     prev= prev_mon= xmon='{}' theme_seen=$(stat -c %Y "$HOME/.local/state/omarchy/current/theme/colors.toml" 2>/dev/null)
     while sleep 0.5; do
       # Theme changed in Omarchy: the starter applies the new one to the open apps
@@ -301,6 +302,23 @@ sync_geometry() {
           and (.workspace.name != "special:oe-winapp-hidden")) | .address'); do
         [[ $a =~ ^0x[0-9a-f]+$ ]] && hyprctl eval "hl.dispatch(hl.dsp.window.move({ workspace = \"special:oe-winapp-hidden\", follow = false, window = \"address:$a\" }))" >/dev/null 2>&1
       done
+      # Windows that cannot be resized in Windows (fixed.txt from the starter: dialogs such as PuTTY's configuration)
+      # float at their own size, centred, as fixed-size dialogs of Linux apps do: tiled they were larger, with the app
+      # in a corner and the rest grey. Size and centre once per window and size; tiled again (Super+T) they float back.
+      if [[ -s $QUEUE/fixed.txt ]]; then
+        while read -r a w h fl; do
+          [[ $a =~ ^0x[0-9a-f]+$ && $w =~ ^[0-9]+$ && $h =~ ^[0-9]+$ ]] || continue
+          [[ ${sized[$a]:-} == "$w $h" && $fl == true ]] && continue
+          sized[$a]="$w $h"
+          hyprctl eval "hl.dispatch(hl.dsp.window.float({ action = \"on\", window = \"address:$a\" })) hl.dispatch(hl.dsp.window.resize({ x = $w, y = $h, relative = false, window = \"address:$a\" })) hl.dispatch(hl.dsp.window.center({ window = \"address:$a\" }))" >/dev/null 2>&1
+        done < <(hyprctl clients -j 2>/dev/null | jq -r --rawfile f "$QUEUE/fixed.txt" --argjson m "$mmap" '
+          ($f | split("\n") | map(select(test("^[0-9A-Fa-f]+\t[0-9]+\t[0-9]+$")) | split("\t")
+            | {key: (.[0] | ascii_upcase | sub("^0+"; "")), value: [(.[1] | tonumber), (.[2] | tonumber)]}) | from_entries) as $fx
+          | .[] | select(.mapped and (.initialClass | test("^RAIL:[0-9A-Fa-f]+$")))
+          | $fx[.initialClass[5:] | ascii_upcase | sub("^0+"; "")] as $s | select($s != null)
+          | ($m[.monitor | tostring].p // 1) as $p
+          | "\(.address) \(($s[0] / $p) | floor) \(($s[1] / $p) | floor) \(.floating)"' 2>/dev/null)
+      fi
       [[ $cur == "$prev" ]] && continue
       printf '%s\n' "$cur" > "$QUEUE/geometry.tmp" && mv -f "$QUEUE/geometry.tmp" "$QUEUE/geometry.txt" && prev=$cur
     done
@@ -328,6 +346,9 @@ settle_new_window() {
     done
     [[ -n $addr ]] || exit 0
     sleep 3
+    # A window that cannot be resized in Windows stays floating at its own size (sync_geometry places it)
+    hex=$(hyprctl clients -j 2>/dev/null | jq -r --arg a "$addr" '.[] | select(.address == $a) | (.initialClass | capture("^RAIL:(?<h>[0-9A-Fa-f]+)$") | .h) // empty')
+    [[ $hex =~ ^[0-9A-Fa-f]+$ && -s $QUEUE/fixed.txt ]] && grep -qiE "^0*${hex#"${hex%%[!0]*}"}"$'\t' "$QUEUE/fixed.txt" && exit 0
     floating=$(hyprctl clients -j 2>/dev/null | jq -r --arg a "$addr" '.[] | select(.address == $a) | .floating')
     if [[ $floating == false ]]; then
       hyprctl eval "hl.dispatch(hl.dsp.window.float({ action = \"on\", window = \"address:$addr\" }))" >/dev/null 2>&1
@@ -357,7 +378,7 @@ if [[ -n $APP_PATH ]]; then
     pkill -TERM -P "$old" xfreerdp3 2>/dev/null
     for ((i = 0; i < 20; i++)); do kill -0 "$old" 2>/dev/null || break; sleep 0.25; done
   fi
-  rm -f "$QUEUE"/*.req "$QUEUE"/.req.* "$QUEUE"/agent.alive "$QUEUE"/agent.ended "$QUEUE"/agent.stale "$QUEUE"/geometry.txt "$QUEUE"/geometry.tmp "$QUEUE"/apps.tmp
+  rm -f "$QUEUE"/*.req "$QUEUE"/.req.* "$QUEUE"/agent.alive "$QUEUE"/agent.ended "$QUEUE"/agent.stale "$QUEUE"/geometry.txt "$QUEUE"/geometry.tmp "$QUEUE"/fixed.txt "$QUEUE"/apps.tmp
   [[ -e $QUEUE/agent.log ]] && mv -f "$QUEUE/agent.log" "$QUEUE/agent.log.1"
   install -m 600 "$WINAPP_AGENT" "$QUEUE/agent.ps1" || { note "Windows apps starter missing: $WINAPP_AGENT"; exit 1; }
   write_theme

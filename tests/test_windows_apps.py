@@ -575,6 +575,15 @@ class RemoteAppMonitorTests(unittest.TestCase):
         example = (ROOT / "windows-vm/windows-vm.conf.example").read_text()
         self.assertIn("\nAPP_GRAPHICS=classic\n", example)
 
+    def test_fixed_size_windows_float_at_their_size(self):
+        launcher = (ROOT / "windows-vm" / "omarchy-enterprise-windows").read_text()
+        self.assertIn('"$QUEUE"/fixed.txt', launcher)
+        self.assertIn('hl.dsp.window.resize({ x = $w, y = $h, relative = false', launcher)
+        self.assertIn('[[ ${sized[$a]:-} == "$w $h" && $fl == true ]] && continue', launcher)
+        # the first window of a new app is not tiled when it cannot be resized
+        settle = launcher[launcher.index("settle_new_window() {"):]
+        self.assertLess(settle.index('fixed.txt" && exit 0'), settle.index('action = \\"off\\"'))
+
     def test_app_title_bars(self):
         # omarchy by default (Windows' title bar off); windows only when the system or the user asks
         text = self.LAUNCHER.read_text()

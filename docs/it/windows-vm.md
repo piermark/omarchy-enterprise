@@ -107,6 +107,9 @@ La barra del titolo e il bordo di Windows vengono tolti dalle finestre delle app
 app Linux (Super+W chiude). I programmi che disegnano da sé la barra (Edge, Chrome, Office, il nuovo Blocco note) la
 tengono. `APP_TITLE_BARS=windows` in `windows-vm.conf` o in `~/.config/omarchy-enterprise-windows.conf` mantiene le
 barre di Windows (per le finestre aperte dopo la connessione successiva).
+Le finestre che in Windows non si possono ridimensionare (dialoghi come la configurazione di PuTTY) restano
+flottanti alla loro misura, centrate, come i dialoghi a misura fissa delle app Linux; le finestre ridimensionabili si
+affiancano.
 I menu di Windows 11 (per esempio *File* nel Blocco note) sono traslucidi e in RemoteApp apparivano come un rettangolo
 grigio vuoto: a ogni connessione il PowerShell nascosto disattiva gli *Effetti di trasparenza* dell'account Windows
 (Impostazioni → Personalizzazione → Colori; `EnableTransparency=0` nel suo registro), se sono attivi. Anche il desktop
