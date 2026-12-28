@@ -87,8 +87,12 @@ one Windows session; a small hidden PowerShell in the VM starts each program you
 the Omarchy title bar and buttons like every other app and follow every Omarchy window mode (tiling,
 scrolling, floating, full screen, workspaces); Windows still draws the app's own header inside. A newly opened
 app joins the tiling (its dialogs float); Super+T floats it.
-The Windows window follows the size Omarchy gives it (tiled, floating, resized) when every monitor has the same
-scale. Known issue (1.2.0): after Edge's window is moved, part of it can look cut; closing and reopening Edge shows it
+The Windows window follows the size and place Omarchy gives it (tiled, floating, resized, moved to another
+monitor), with one monitor or several, also of different resolutions and scales: Windows gets every monitor
+(`xorg-xrandr` is needed with two or more; `omarchy-enterprise winapp doctor` checks it).
+The apps follow Omarchy's theme: light or dark like the theme, title bars in its background colour, selections in
+its accent colour (set in the Windows account at each connection and when the theme changes; Windows still draws
+its own controls and fonts). Known issue (1.2.0): after Edge's window is moved, part of it can look cut; closing and reopening Edge shows it
 whole again.
 Windows 11 menus (for example *File* in Notepad) are translucent, and RemoteApp showed them as an empty grey rectangle:
 at each connection the hidden PowerShell turns off the *Transparency effects* of the Windows account (Settings →
@@ -144,8 +148,8 @@ account has no transparency either.
   manager for the types the program knows: Word, Excel, PowerPoint, PDF…). The home folder is shared with the
   apps session as `\\tsclient\home`, so `~/Documents/a.docx` opens as `\\tsclient\home\Documents\a.docx`.
   Only files in the home folder. Wine apps get the file as `Z:\…`.
-- **HiDPI**: Windows draws the apps at the scale of the Omarchy monitor (`/scale-desktop`, any percentage, for
-  example 125% or 150%).
+- **HiDPI**: Windows draws the apps at the scale of the Omarchy monitor that has focus when the apps connection
+  opens (`/scale-desktop`, any percentage, for example 125% or 150%); Windows has one text size for all monitors.
 - The list of the VM's programs is refreshed by itself once per apps connection; the Control Center shows the
   last one.
 - **Fallback**: without XWayland or `xfreerdp3`, the Windows icon opens the Windows desktop with `sdl-freerdp3`

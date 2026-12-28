@@ -88,8 +88,12 @@ sessione Windows; un piccolo PowerShell nascosto nella VM avvia ogni programma c
 finestre delle app hanno la barra del titolo e i pulsanti di Omarchy come ogni altra app e seguono tutte le modalità di finestra di
 Omarchy (affiancate, scorrimento, flottanti, tutto schermo, workspace); dentro resta l'intestazione dell'app Windows.
 Un'app appena aperta entra nella disposizione affiancata (le sue finestre di dialogo restano flottanti); Super+T la rende flottante.
-La finestra Windows segue la dimensione data da Omarchy (affiancata, flottante, ridimensionata) se tutti i monitor
-hanno la stessa scala. Problema noto (1.2.0): dopo aver spostato la finestra di Edge, una parte può apparire tagliata;
+La finestra Windows segue la dimensione e la posizione date da Omarchy (affiancata, flottante, ridimensionata, spostata
+su un altro monitor), con uno o più monitor, anche di risoluzioni e scale diverse: Windows riceve tutti i monitor
+(con due o più serve `xorg-xrandr`; `omarchy-enterprise winapp doctor` lo controlla).
+Le app seguono il tema di Omarchy: chiare o scure come il tema, barre del titolo nel suo colore di sfondo, selezioni
+nel suo colore di accento (impostati nell'account Windows a ogni connessione e quando il tema cambia; Windows disegna
+comunque i propri controlli e caratteri). Problema noto (1.2.0): dopo aver spostato la finestra di Edge, una parte può apparire tagliata;
 chiudere e riaprire Edge la mostra di nuovo intera.
 I menu di Windows 11 (per esempio *File* nel Blocco note) sono traslucidi e in RemoteApp apparivano come un rettangolo
 grigio vuoto: a ogni connessione il PowerShell nascosto disattiva gli *Effetti di trasparenza* dell'account Windows
@@ -145,8 +149,8 @@ Windows completo dello stesso account resta senza trasparenze.
   gestore file per i tipi che il programma conosce: Word, Excel, PowerPoint, PDF…). La cartella home è condivisa
   con la sessione delle app come `\\tsclient\home`, quindi `~/Documenti/a.docx` si apre come
   `\\tsclient\home\Documenti\a.docx`. Solo file nella cartella home. Le app Wine ricevono il file come `Z:\…`.
-- **HiDPI**: Windows disegna le app alla scala del monitor Omarchy (`/scale-desktop`, qualsiasi percentuale, per
-  esempio 125% o 150%).
+- **HiDPI**: Windows disegna le app alla scala del monitor Omarchy attivo quando si apre la connessione delle app
+  (`/scale-desktop`, qualsiasi percentuale, per esempio 125% o 150%); Windows ha una sola dimensione del testo per tutti i monitor.
 - L'elenco dei programmi della VM si aggiorna da solo una volta per connessione delle app; il Centro di controllo
   mostra l'ultimo.
 - **Ripiego**: senza XWayland o `xfreerdp3` l'icona Windows apre il desktop Windows con `sdl-freerdp3` (Wayland

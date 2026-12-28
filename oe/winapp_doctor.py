@@ -7,6 +7,7 @@ the messages of the last connection and of the starter in the VM (RemoteApp not 
 session left open). Each check is (level, name, detail): level OK, INFO, WARN or FAIL."""
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -125,6 +126,13 @@ def diagnose(*, run=subprocess.run, env=None, conf=None, port_open=_port_open, w
         add("WARN", "client", "no xfreerdp3 or XWayland in this session: apps open in the Windows desktop (sdl-freerdp3)")
     else:
         add("FAIL", "client", "FreeRDP is not installed (sudo pacman -S freerdp)")
+    # Two or more monitors: the launcher reads XWayland's monitors with xrandr to give Windows all of them
+    try:
+        monitors = json.loads(run(["hyprctl", "monitors", "-j"], capture_output=True, text=True, timeout=5).stdout or "[]")
+    except (OSError, ValueError, subprocess.SubprocessError):
+        monitors = []
+    if len([m for m in monitors if not str(m.get("name", "")).startswith("hypr-rdp")]) > 1 and not which("xrandr"):
+        add("WARN", "monitors", "several monitors but no xrandr: apps on the other monitors show empty (sudo pacman -S xorg-xrandr)")
     # VM state
     state, paused = _active(START_UNIT, run), _active(PAUSE_UNIT, run) == "active"
     if state == "active" and paused:

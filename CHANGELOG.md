@@ -2,7 +2,7 @@
 
 ## Omarchy Enterprise 1.3.0
 
-Packages `omarchy-enterprise 1.3.0-1` and `omarchy-enterprise-rdp 1.3.0-1`.
+Packages `omarchy-enterprise 1.3.0-2` and `omarchy-enterprise-rdp 1.3.0-1`.
 The new features of 1.3.0 are covered by the offline regression tests (840 in total); they have not yet been tried on the
 reference workstation. GPU passthrough is experimental and has not been tried on a real PC with two GPUs.
 
@@ -15,6 +15,21 @@ reference workstation. GPU passthrough is experimental and has not been tried on
 - Separate remote sessions draw on the render node of the boot display's GPU (`oe-rdp-render-node`), never on a GPU
   given to the Windows VM or without a driver; until now always `/dev/dri/renderD128`. On a PC with one GPU nothing
   changes.
+
+### Windows apps on one or more monitors
+
+- With two monitors the apps of the Windows VM opened transparent (Notepad) or white (Edge): FreeRDP gave Windows only
+  the monitor under the mouse, and Windows does not draw app windows outside its desktop. The launcher now gives
+  Windows every monitor (`/multimon`, the monitor at X 0,0 as Windows' primary).
+- The window rectangles sent to Windows are X11 coordinates: XWayland lays the monitors out in Hyprland's monitor
+  order, not at Hyprland's positions, so with the second monitor on the left Windows got positions one monitor
+  away and a floating window kept sliding off screen.
+- Monitors of different resolutions and scales side by side: each window is measured at its own monitor's scale
+  (until now the sizes were sent only when every monitor had the same scale).
+- `winapp doctor` warns when there are several monitors and no `xrandr` (optional dependency `xorg-xrandr`).
+- Omarchy's theme in the Windows apps: at each connection, and when the theme changes in Omarchy, the starter in the
+  VM sets the Windows account to light or dark like the theme, title bars in the theme's background colour and
+  selections in its accent colour (colours from Omarchy's `omarchy-theme-color`; only values that differ are written).
 
 ### Windows VM on demand (#4)
 

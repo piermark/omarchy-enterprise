@@ -82,7 +82,8 @@ class AgentSyntaxTests(unittest.TestCase):
         block = agent[agent.index("$th="):loop]
         self.assertEqual(block.count("L 'transparency") + block.count('L "transparency'), 3)
         self.assertEqual(agent.count("transparency effects"), 4)  # the three messages and the comment
-        self.assertEqual(agent.count("$tell=$true"), 1)
+        # transparency turned off, Omarchy theme applied before the loop and when it changes
+        self.assertEqual(agent.count("$tell=$true"), 3)
         self.assertIn("if($tell){$tell=$false;try{Add-Type -Namespace OE -Name T ", agent[loop:])
         self.assertIn("SendMessageTimeout([IntPtr]0xffff,0x1A,[UIntPtr]::Zero,'ImmersiveColorSet',2,500,[ref]$r)", agent)
 

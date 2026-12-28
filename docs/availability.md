@@ -7,7 +7,7 @@ with offline tests or simulated environments. Version 1.2.4 was tested on
 additions of 1.3.0 (Windows on demand, check before installing, experimental GPU
 passthrough) are covered by the offline tests only. This matrix separates what was
 exercised there from what still needs acceptance for the 1.3.0 packages
-(`omarchy-enterprise 1.3.0-1`, `omarchy-enterprise-rdp 1.3.0-1`).
+(`omarchy-enterprise 1.3.0-2`, `omarchy-enterprise-rdp 1.3.0-1`).
 
 | Status | Meaning |
 | --- | --- |

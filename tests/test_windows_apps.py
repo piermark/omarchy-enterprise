@@ -143,7 +143,7 @@ class LauncherTests(unittest.TestCase):
         # Window placement: the launcher writes the app windows' rectangles, the starter moves the Windows windows
         self.assertIn("sync_geometry", text)
         self.assertIn("geometry.txt", text)
-        self.assertIn("[.[].scale] | unique | length == 1", text)
+        self.assertIn("x_monitors", text)  # X11 coordinates, each monitor at its own scale (RemoteAppMonitorTests)
         self.assertIn("SetWindowPos", agent)
         self.assertIn("DwmGetWindowAttribute", agent)
         # Edge: long titles arrive cut in Omarchy, the Windows title that starts with them is the same window;
@@ -519,3 +519,154 @@ class DoctorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RemoteAppMonitorTests(unittest.TestCase):
+    """RemoteApp windows with one and two monitors: Windows must know every monitor, and the window rectangles sent
+    to Windows are X11 coordinates (XWayland lays the monitors out in Hyprland's monitor order, not at Hyprland's
+    positions; FreeRDP keeps Windows coordinates = X coordinates)."""
+
+    LAUNCHER = ROOT / "windows-vm/omarchy-enterprise-windows"
+
+    def functions(self, *names):
+        text = self.LAUNCHER.read_text()
+        out = []
+        for name in names:
+            start = text.index(f"\n{name}() {{\n") + 1
+            end = text.index("\n}\n", start) + 3
+            out.append(text[start:end])
+        return "".join(out)
+
+    def tools_dir(self, xrandr_lines, monitors, clients):
+        d = Path(tempfile.mkdtemp())
+        if xrandr_lines is None:  # xrandr missing or not answering
+            (d / "xrandr").write_text("#!/bin/bash\nexit 1\n")
+        else:
+            (d / "xrandr").write_text("#!/bin/bash\ncat <<'X'\nMonitors: %d\n%s\nX\n" % (len(xrandr_lines), "\n".join(xrandr_lines)))
+        (d / "xrandr").chmod(0o755)
+        (d / "monitors.json").write_text(json.dumps(monitors))
+        (d / "clients.json").write_text(json.dumps(clients))
+        (d / "hyprctl").write_text(f"""#!/bin/bash
+case "$1 $2" in
+  "monitors -j") cat {d}/monitors.json ;;
+  "clients -j") cat {d}/clients.json ;;
+  *) exit 0 ;;
+esac
+""")
+        (d / "hyprctl").chmod(0o755)
+        return d
+
+    def run_bash(self, d, script):
+        env = {"PATH": f"{d}:/usr/bin:/bin", "DISPLAY": ":9", "HOME": str(d)}
+        return subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, timeout=30)
+
+    def geometry(self, d):
+        q = d / "queue"
+        q.mkdir()
+        script = self.functions("x_monitors", "sync_geometry") + f"""
+QUEUE={q}; ZERO_SCALING=1
+sync_geometry
+for i in $(seq 1 40); do [[ -s {q}/geometry.txt ]] && break; sleep 0.1; done
+sleep 0.2; kill $GEOMETRY_PID 2>/dev/null; pkill -P $GEOMETRY_PID 2>/dev/null
+cat {q}/geometry.txt
+"""
+        r = self.run_bash(d, script)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return [line.split("\t")[:4] for line in r.stdout.splitlines() if line]
+
+    @staticmethod
+    def mon(mid, name, x, y=0, w=1920, h=1080, scale=1):
+        return {"id": mid, "name": name, "x": x, "y": y, "width": w, "height": h, "scale": scale,
+                "activeWorkspace": {"id": 1}, "specialWorkspace": {"id": 0}}
+
+    @staticmethod
+    def win(title, monitor, x, y, w, h):
+        return {"class": "oe-winapp-notepad", "mapped": True, "hidden": False, "title": title, "monitor": monitor,
+                "at": [x, y], "size": [w, h], "workspace": {"id": 1}}
+
+    def test_two_monitors_use_x11_positions(self):
+        # Omarchy: HDMI-A-3 on the left (0), DP-2 on the right (1920); XWayland: DP-2 at 0, HDMI-A-3 at 1920
+        d = self.tools_dir(
+            [" 0: +*DP-2 1920/527x1080/296+0+0  DP-2", " 1: +HDMI-A-3 1920/527x1080/296+1920+0  HDMI-A-3"],
+            [self.mon(0, "DP-2", 1920), self.mon(1, "HDMI-A-3", 0)],
+            [self.win("Edge", 1, 12, 38, 941, 1030), self.win("Notepad", 0, 2395, 245, 1114, 741)])
+        self.assertEqual(self.geometry(d), [["1932", "38", "941", "1030"], ["475", "245", "1114", "741"]])
+
+    def test_different_resolutions_and_scales(self):
+        # Omarchy: a 4K laptop screen at scale 2 (1920x1080 in Hyprland units) on the left, a 1080p monitor on the
+        # right; XWayland in pixels: eDP-1 3840x2160 at 0, DP-1 at 3840
+        d = self.tools_dir(
+            [" 0: +*eDP-1 3840/344x2160/194+0+0  eDP-1", " 1: +DP-1 1920/527x1080/296+3840+0  DP-1"],
+            [self.mon(0, "eDP-1", 0, 0, 3840, 2160, 2), self.mon(1, "DP-1", 1920)],
+            [self.win("Word", 0, 10, 40, 900, 500), self.win("Notepad", 1, 1930, 40, 800, 600)])
+        self.assertEqual(self.geometry(d), [["20", "80", "1800", "1000"], ["3850", "40", "800", "600"]])
+
+    def test_one_monitor(self):
+        d = self.tools_dir([" 0: +*eDP-1 1920/344x1200/215+0+0  eDP-1"], [self.mon(0, "eDP-1", 0, 0, 1920, 1200)],
+                           [self.win("Notepad", 0, 100, 50, 800, 600)])
+        self.assertEqual(self.geometry(d), [["100", "50", "800", "600"]])
+
+    def test_without_xrandr_the_old_way(self):
+        d = self.tools_dir(None, [self.mon(0, "DP-2", 1920), self.mon(1, "HDMI-A-3", 0)],
+                           [self.win("Notepad", 0, 2395, 245, 1114, 741)])
+        self.assertEqual(self.geometry(d), [["2395", "245", "1114", "741"]])
+
+    def test_freerdp_gets_every_monitor_primary_at_zero(self):
+        fn = self.functions("multimon_args")
+        def args(*lines):
+            r = subprocess.run(["bash", "-c", fn + 'multimon_args "$@"', "x", *lines], capture_output=True, text=True)
+            return r.stdout.split()
+        self.assertEqual(args("0 DP-2 1920 0 1920 1080", "1 HDMI-A-3 0 0 1920 1080"), ["/multimon", "/monitors:1,0"])
+        self.assertEqual(args("0 DP-2 0 0 1920 1080", "1 HDMI-A-3 1920 0 1920 1080", "2 DP-3 3840 0 1920 1080"),
+                         ["/multimon", "/monitors:0,1,2"])
+        self.assertEqual(args("0 eDP-1 0 0 1920 1200"), [])
+        self.assertEqual(args(), [])
+        self.assertEqual(args("0 A 10 0 100 100", "1 B 200 0 100 100"), [])
+        self.assertIn('RDP_ARGS+=("${MULTIMON[@]}")', self.LAUNCHER.read_text())
+
+    def test_doctor_warns_without_xrandr_on_two_monitors(self):
+        from oe import winapp_doctor as d
+        monitors = json.dumps([self.mon(0, "DP-2", 1920), self.mon(1, "HDMI-A-3", 0)])
+        def run(args, **kw):
+            if args[0] == "hyprctl":
+                return subprocess.CompletedProcess(args, 0, stdout=monitors)
+            return subprocess.CompletedProcess(args, 1, stdout="")
+        with tempfile.TemporaryDirectory() as runtime, \
+                mock.patch.object(wa, "tools", return_value={"vm": True, "freerdp": True}), \
+                mock.patch.dict(os.environ, {"XDG_CACHE_HOME": str(Path(runtime, "k"))}):
+            env = {"XDG_RUNTIME_DIR": runtime, "USER": "u", "HOME": runtime, "DISPLAY": ":0"}
+            common = dict(run=run, env=env, port_open=lambda *a: True, sys_root=Path(runtime))
+            missing = d.report(d.diagnose(which=lambda n: None if n == "xrandr" else "/usr/bin/" + n, **common))
+            present = d.report(d.diagnose(which=lambda n: "/usr/bin/" + n, **common))
+        self.assertIn("WARN  monitors: several monitors but no xrandr", missing)
+        self.assertNotIn("monitors:", present)
+
+    def test_omarchy_theme_goes_to_windows(self):
+        d = Path(tempfile.mkdtemp())
+        theme = d / "home/.local/state/omarchy/current/theme"
+        theme.mkdir(parents=True)
+        (theme / "colors.toml").write_text('mode = "light"\naccent = "#1e66f5"\nbackground = "#eff1f5"\nforeground = "#4c4f69"\n')
+        q = d / "queue"
+        q.mkdir()
+        env = {"PATH": "/usr/share/omarchy/bin:/usr/bin:/bin", "HOME": str(d / "home")}
+        fake = d / "bin"
+        fake.mkdir()
+        if not Path("/usr/share/omarchy/bin/omarchy-theme-color").exists():
+            (fake / "omarchy-theme-color").write_text('#!/bin/bash\ncase "$3" in mode) echo light;; accent) echo "#1e66f5";; '
+                                                       'background) echo "#eff1f5";; foreground) echo "#4c4f69";; esac\n')
+            (fake / "omarchy-theme-color").chmod(0o755)
+            env["PATH"] = f"{fake}:/usr/bin:/bin"
+        r = subprocess.run(["bash", "-c", self.functions("write_theme") + f"QUEUE={q}; write_theme"], env=env,
+                           capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual((q / "theme.txt").read_text(), "mode=light\naccent=1e66f5\nbackground=eff1f5\nforeground=4c4f69\n")
+        self.assertEqual(oct((q / "theme.txt").stat().st_mode & 0o777), "0o600")
+        # a broken theme writes nothing (the Windows account keeps what it has)
+        (theme / "colors.toml").write_text('mode = "light"\naccent = "red; rm -rf /"\n')
+        subprocess.run(["bash", "-c", self.functions("write_theme") + f"QUEUE={q}; write_theme"], env=env, check=True)
+        self.assertFalse((q / "theme.txt").exists())
+        agent = (ROOT / "windows-vm/winapps-agent.ps1").read_text(encoding="utf-8")
+        for key in ("AppsUseLightTheme", "SystemUsesLightTheme", "AccentColor", "AccentColorInactive", "AccentColorMenu"):
+            self.assertIn(f"'{key}'", agent)
+        self.assertIn("theme.txt", agent)
+        self.assertIn("write_theme", self.LAUNCHER.read_text())

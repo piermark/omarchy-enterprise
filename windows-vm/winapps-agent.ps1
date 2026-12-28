@@ -70,6 +70,22 @@ try{if((Get-ItemProperty -LiteralPath $th -Name EnableTransparency -ErrorAction 
  else{if(-not (Test-Path -LiteralPath $th)){[void](New-Item -Path $th -Force)}
   [void](New-ItemProperty -LiteralPath $th -Name EnableTransparency -PropertyType DWord -Value 0 -Force -ErrorAction Stop);$tell=$true;L 'transparency effects turned off'}
 }catch{L "transparency effects not changed $($_.Exception.Message)"}
+# Omarchy's theme (theme.txt, written by the launcher with omarchy-theme-color): light or dark apps, title bars in the
+# theme's background colour (Windows picks the text colour), selections in its accent colour. Only values that differ
+# are written; read again when the launcher writes a new one (theme changed in Omarchy).
+$ts=@{t=$null}
+function W($k,$n,$v){try{if(-not (Test-Path -LiteralPath $k)){[void](New-Item -Path $k -Force)}
+ if((Get-ItemProperty -LiteralPath $k -Name $n -ErrorAction SilentlyContinue).$n -ne $v){[void](New-ItemProperty -LiteralPath $k -Name $n -PropertyType DWord -Value $v -Force -ErrorAction Stop);return 1}}catch{};return 0}
+function B($h){[Convert]::ToInt32('FF'+$h.Substring(4,2)+$h.Substring(2,2)+$h.Substring(0,2),16)}
+function TH{$f="$q\theme.txt";$i=Get-Item -LiteralPath $f -ErrorAction SilentlyContinue
+ if(-not $i -or $i.LastWriteTimeUtc -eq $ts.t){return 0};$ts.t=$i.LastWriteTimeUtc;$t=@{}
+ try{foreach($l in [IO.File]::ReadAllLines($f)){if($l -match '^(mode|accent|background)=(light|dark|[0-9a-fA-F]{6})$'){$t[$matches[1]]=$matches[2]}}}catch{}
+ if($t.Count -ne 3 -or $t.mode -notmatch '^(light|dark)$' -or $t.accent -notmatch '^[0-9a-fA-F]{6}$' -or $t.background -notmatch '^[0-9a-fA-F]{6}$'){L 'theme ignored';return 0}
+ $lt=[int]($t.mode -eq 'light');$d='HKCU:\Software\Microsoft\Windows\DWM';$a='HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Accent'
+ $c=(W $th 'AppsUseLightTheme' $lt)+(W $th 'SystemUsesLightTheme' $lt)+(W $d 'ColorPrevalence' 1)+(W $d 'AccentColor' (B $t.background))
+ $c+=(W $d 'AccentColorInactive' (B $t.background))+(W $a 'AccentColorMenu' (B $t.accent))
+ L "theme $($t.mode): $c settings changed";return $c}
+if((TH) -gt 0){$tell=$true}
 while($true){
  A
  # A new connection to this session (Windows does not start the program again on reconnection): hand over to the
@@ -89,6 +105,7 @@ while($true){
     try{Start-Process -FilePath $p -ArgumentList $r;L "run $p with a file"}catch{L "fail $p $($_.Exception.Message)"}}
    else{L 'refused file'}}
   else{L 'refused request'}}
+ if((TH) -gt 0){$tell=$true}
  # Tell the running programs (WM_SETTINGCHANGE to every window), after the first requests: compiling takes seconds. A type
  # of its own, because OE.W may already be loaded by the starter of an earlier connection.
  if($tell){$tell=$false;try{Add-Type -Namespace OE -Name T -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr h, uint m, UIntPtr w, string l, uint f, uint t, out UIntPtr r);'
