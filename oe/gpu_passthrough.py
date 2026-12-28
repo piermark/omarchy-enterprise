@@ -60,12 +60,17 @@ SYSTEM_FILES = (
     "/etc/udev/rules.d/90-vfio-pci-permissions.rules", "/etc/udev/rules.d/99-kvmfr.rules",
     "/etc/udev/rules.d/99-vfio-usb-override.rules",
     "/etc/sudoers.d/omarchy-gpu-passthrough", "/etc/sudoers.d/omarchy-looking-glass",
+    # Omarchy 4.x: kernel parameter group (Limine, systemd-boot) and the initramfs drop-in
+    "/etc/limine-entry-tool.d/gpu-passthrough.conf", "/etc/cmdline.d/gpu-passthrough.conf",
+    "/etc/mkinitcpio.conf.d/zz-omarchy-gpu-passthrough.conf",
 )
 USER_FILES = (".config/hypr/hyprland.conf", ".config/uwsm/env", ".config/uwsm/env-hyprland",
-              ".config/looking-glass/client.ini", ".local/share/applications/windows-looking-glass.desktop")
+              ".config/looking-glass/client.ini", ".local/share/applications/windows-looking-glass.desktop",
+              ".local/share/applications/icons/windows.png")
 BOOT_FILES = ("/etc/default/limine", "/etc/default/grub", "/etc/mkinitcpio.conf", "/etc/modprobe.d/vfio.conf",
               "/etc/modprobe.d/kvm.conf", "/etc/modprobe.d/blacklist-gpu-passthrough.conf",
-              "/etc/modprobe.d/kvmfr.conf")
+              "/etc/modprobe.d/kvmfr.conf", "/etc/limine-entry-tool.d/gpu-passthrough.conf",
+              "/etc/cmdline.d/gpu-passthrough.conf", "/etc/mkinitcpio.conf.d/zz-omarchy-gpu-passthrough.conf")
 # copies the upstream scripts leave next to a file when they change or uninstall it
 LEFTOVERS = re.compile(r"\.backup\.(uninstall\.)?[0-9-]+$")
 
@@ -194,8 +199,18 @@ def cpu_info(proc_root=Path("/proc")) -> dict:
     return {"vendor": vendor, "virtualization": "vmx" in flags or "svm" in flags}
 
 
-def bootloader(root=Path("/")) -> str:
+def bootloader(root=Path("/"), which=shutil.which, run=subprocess.run) -> str:
+    """limine, grub, systemd-boot or unknown; on Omarchy 4.x, whose boot is managed by omarchy-boot-* (kernel
+    parameters in their own group, Secure Boot signing), "omarchy-limine" or "omarchy-systemd-boot"."""
     root = Path(root)
+    if root == Path("/") and which("omarchy-boot-backend") and which("omarchy-boot-cmdline") \
+            and which("omarchy-boot-rebuild"):
+        try:
+            backend = run(["omarchy-boot-backend"], capture_output=True, text=True, timeout=15).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            backend = ""
+        if backend in ("limine", "systemd-boot"):
+            return "omarchy-" + backend
     if (root / "etc/default/limine").is_file():
         return "limine"
     if (root / "etc/default/grub").is_file():
@@ -428,7 +443,9 @@ def changed_files(root=Path("/")) -> list[str]:
 
 
 def regenerate_commands(root=Path("/"), which=shutil.which) -> list[list[str]]:
-    loader = bootloader(root)
+    loader = bootloader(root, which)
+    if loader.startswith("omarchy-") and which("omarchy-boot-rebuild"):
+        return [["omarchy-boot-rebuild"]]   # Omarchy 4.x: initramfs, boot entries and Secure Boot signatures
     if loader == "limine" and which("limine-mkinitcpio"):
         return [["limine-mkinitcpio"]]
     commands = [["mkinitcpio", "-P"]]

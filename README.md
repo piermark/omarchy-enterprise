@@ -6,9 +6,22 @@
 
 Created by **[Marco Porro](https://www.marcoporro.it)** ([x.com/MarcoPorro](https://x.com/MarcoPorro) · [www.marcoporro.it](https://www.marcoporro.it))
 
-Repository: **[github.com/piermark/omarchy-enterprise](https://github.com/piermark/omarchy-enterprise)** · Version **1.2.4** (tag `v1.2.4`, packages `omarchy-enterprise 1.2.4-1` and `omarchy-enterprise-rdp 1.2.3-1`) · License **[MIT](LICENSE)**
+Repository: **[github.com/piermark/omarchy-enterprise](https://github.com/piermark/omarchy-enterprise)** · Version **1.3.0** (tag `v1.3.0`, packages `omarchy-enterprise 1.3.0-1` and `omarchy-enterprise-rdp 1.2.3-1`) · License **[MIT](LICENSE)**
 
 **Tested on Omarchy 4.6.1** (Hyprland 0.57) on a physical workstation joined to a real Active Directory domain.
+
+**New in 1.3.0**
+
+- **Windows on demand** (suggested by @jdeal1725-sys in #4): the Windows VM starts or resumes by itself when a
+  Windows app is opened ("Starting Windows…"), pauses after 15 minutes without connections and, if you turn it on,
+  shuts down cleanly after 60 minutes; never with a session open or while Windows is busy (updates). Command
+  `omarchy-enterprise vm` and the Windows VM page of the Control Center.
+- **Check before installing:** the installer stops when an Omarchy update is pending or the PC must restart after a
+  kernel update ("Run omarchy update and restart, then run the installation again"); `--force` to skip.
+- **GPU passthrough (experimental, off by default):** a second graphics card for the Windows VM, adapted to
+  Omarchy 4.x, with a read-only check, a backup of every file and a full undo (`omarchy-enterprise gpu`, Control
+  Center). GPU passthrough based on the work of Sławomir Andreasik (omacom/omarchy#3454), suggested by Dave
+  (@EmmyBearAI) in #3. See [docs/gpu-passthrough.md](docs/gpu-passthrough.md).
 
 **New in 1.2.4**
 
@@ -443,13 +456,13 @@ Download from **[Releases](https://github.com/piermark/omarchy-enterprise/releas
 
 | Asset | Description |
 | --- | --- |
-| `omarchy-enterprise-1.2.4-release.tar` | **All-in-one release:** both packages, `install-1.2.4.sh`, `SHA256SUMS`, changelog and guides |
-| `omarchy-enterprise-1.2.4-source.tar.gz` | Source archive of Omarchy Enterprise with `SOURCE-SHA256SUMS` |
+| `omarchy-enterprise-1.3.0-release.tar` | **All-in-one release:** both packages, `install-1.3.0.sh`, `SHA256SUMS`, changelog and guides |
+| `omarchy-enterprise-1.3.0-source.tar.gz` | Source archive of Omarchy Enterprise with `SOURCE-SHA256SUMS` |
 | `omarchy-enterprise-rdp-1.2.3.tar.zst` | Source bundle of the Remote Desktop service (hypr-rdp, IronRDP and sspi forks, patched aquamarine, vendored crates, `REVISIONS`) |
 | `Omarchy-Enterprise-User-Guide.pdf` | Illustrated user guide (9 pages, English) |
 | `SHA256SUMS` / `SHA256SUMS.asc` | Checksums and their detached OpenPGP signature |
 | `omarchy-enterprise-signing-key.asc` / `release-keyring.gpg` | Public release signing key (armored / binary keyring for `gpgv`) |
-| `omarchy-enterprise-1.2.4-1-any.pkg.tar.zst` (+ `.sig`) | Signed prebuilt package, served by the [signed pacman repository](#install) |
+| `omarchy-enterprise-1.3.0-1-any.pkg.tar.zst` (+ `.sig`) | Signed prebuilt package, served by the [signed pacman repository](#install) |
 | `omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst` (+ `.sig`) | Signed Remote Desktop service package (optional) |
 
 Release signing key: **Marco Porro (Omarchy Enterprise) &lt;piermark@gmail.com&gt;**, Ed25519,
@@ -467,9 +480,9 @@ sha256sum -c --ignore-missing SHA256SUMS                  # every downloaded fil
 ## Install the prebuilt package
 
 > The signed package is available from the [signed pacman repository](https://piermark.github.io/omarchy-enterprise/x86_64/).
-> Requires x86_64 Omarchy 4.6 or 4.5 (1.2.4 (base tested on Omarchy 4.6.1)). Keep Pacman signature verification enabled.
+> Requires x86_64 Omarchy 4.6 or 4.5 (1.3.0; its 1.2.4 base was tested on Omarchy 4.6.1). Keep Pacman signature verification enabled.
 
-1. Download `omarchy-enterprise-1.2.4-1-any.pkg.tar.zst` (and, for Remote Desktop,
+1. Download `omarchy-enterprise-1.3.0-1-any.pkg.tar.zst` (and, for Remote Desktop,
    `omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst`), their `.sig`, `SHA256SUMS`,
    `SHA256SUMS.asc` and the public key, then verify them as shown above.
 2. Trust the release key in Pacman's keyring and install:
@@ -477,7 +490,7 @@ sha256sum -c --ignore-missing SHA256SUMS                  # every downloaded fil
    ```sh
    sudo pacman-key --add omarchy-enterprise-signing-key.asc
    sudo pacman-key --lsign-key CDBB05E013F4F1E8BBE8F0006E3D9649B45ADEC7
-   sudo pacman -U omarchy-enterprise-1.2.4-1-any.pkg.tar.zst
+   sudo pacman -U omarchy-enterprise-1.3.0-1-any.pkg.tar.zst
    # optional, on a domain-joined workstation:
    sudo pacman -U omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst
    sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
@@ -497,10 +510,10 @@ sha256sum -c --ignore-missing SHA256SUMS                  # every downloaded fil
 3. **First launch:** as the regular desktop user, open **Omarchy Enterprise** from the
    menu (or run `omarchy-enterprise desktop`), start with Overview, then open
    **Omarchy Enterprise Installer** (`omarchy-enterprise provision-wizard`) to stage and
-   review the Standalone profile. Check `omarchy-enterprise --version` reports `v1.2.4`.
+   review the Standalone profile. Check `omarchy-enterprise --version` reports `v1.3.0`.
 4. **Uninstall:** `sudo pacman -Rns omarchy-enterprise`. Review and roll back any
    deployed policy with `omarchy-enterprise-admin operational rollback` first.
-   `1.2.4-1` upgrades every 1.2.3, 1.2.2, 1.2.1, 1.2.0, 1.0.0, 0.6.0 and 0.5.0 package and earlier laboratory builds. Remove Remote Desktop with `sudo pacman -Rns omarchy-enterprise-rdp`.
+   `1.3.0-1` upgrades every 1.2.4, 1.2.3, 1.2.2, 1.2.1, 1.2.0, 1.0.0, 0.6.0 and 0.5.0 package and earlier laboratory builds. Remove Remote Desktop with `sudo pacman -Rns omarchy-enterprise-rdp`.
 
 ## Build the package from source
 
@@ -508,11 +521,11 @@ On Omarchy (Arch Linux based) with `base-devel` and `gettext` installed, as a
 regular user:
 
 ```sh
-tar -xzf omarchy-enterprise-1.2.4-source.tar.gz
+tar -xzf omarchy-enterprise-1.3.0-source.tar.gz
 cd omarchy-enterprise
 sha256sum -c SOURCE-SHA256SUMS
 cd packaging && makepkg --syncdeps      # runs the tests in check()
-sudo pacman -U omarchy-enterprise-1.2.4-1-any.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-1.3.0-1-any.pkg.tar.zst
 ```
 
 The Remote Desktop package builds offline from its source bundle (Rust 1.94 or later,

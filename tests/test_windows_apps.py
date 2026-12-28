@@ -408,7 +408,7 @@ class VmSuspensionTests(unittest.TestCase):
         result, calls, _ = self._idle(endpoints=["127.0.0.1:8006"], since=30, conf_extra="WEB_PORT=0")
         self.assertEqual(calls, "start omarchy-enterprise-windows-pause.service\n")
         # Case C: Remote Desktop to OTHER hosts does not count
-        result, calls, _ = self._idle(endpoints=["10.20.30.40:3389", "192.168.1.50:3389"], since=30,
+        result, calls, _ = self._idle(endpoints=["192.0.2.40:3389", "198.51.100.50:3389"], since=30,
                                       conf_extra="HOST=127.0.0.1\nPORT=3389")
         self.assertEqual(calls, "start omarchy-enterprise-windows-pause.service\n")
 

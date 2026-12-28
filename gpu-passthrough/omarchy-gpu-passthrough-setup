@@ -23,7 +23,7 @@ fi
 # Backup Functions
 
 create_backup_snapshot() {
-  local backup_dir="/var/backups/omarchy-enterprise gpu"
+  local backup_dir="/var/backups/omarchy-gpu-passthrough"
   local snapshot_dir="$backup_dir/setup-$(date +%Y%m%d-%H%M%S)"
 
   msg_info "Creating backup snapshot..."
@@ -111,6 +111,11 @@ configure_kernel_parameters() {
   local bootloader=$(detect_bootloader)
 
   case "$bootloader" in
+  omarchy)
+    log_info "Bootloader: $(get_bootloader_display_name omarchy) (omarchy-boot-cmdline)"
+    configure_omarchy_boot_cmdline "$iommu_param"
+    return $?
+    ;;
   limine)
     log_info "Bootloader: Limine (automatic configuration)"
     configure_omarchy_limine "$iommu_param"
@@ -203,6 +208,58 @@ remove_dangerous_params() {
       msg_warning "Removed dangerous kernel parameter: $param"
     fi
   done
+}
+
+# Omarchy 4.x: the parameters go into their own group (Limine: /etc/limine-entry-tool.d/gpu-passthrough.conf,
+# systemd-boot: /etc/cmdline.d/gpu-passthrough.conf); Omarchy's own files are never edited.
+configure_omarchy_boot_cmdline() {
+  local iommu_param="$1"
+  local current ours
+  ours=$(omarchy-boot-cmdline get "$OMARCHY_BOOT_CMDLINE_GROUP" 2>/dev/null) || ours=""
+  current=$(omarchy_boot_cmdline_all)
+  # Parameters of our own group do not count as "already present".
+  local others=" $current "
+  local param
+  for param in $ours; do others=${others// $param / }; done
+
+  if [[ "$others" =~ (^|[[:space:]])((amd_iommu|intel_iommu)=off|iommu=off)([[:space:]]|$) ]]; then
+    echo ""
+    msg_error "Conflicting IOMMU parameter detected (iommu=off)"
+    msg_warning "The kernel command line turns the IOMMU off on purpose: remove it first if that is right"
+    log_error "Setup aborted: iommu=off in the Omarchy boot configuration"
+    return 1
+  fi
+
+  local dangerous
+  for dangerous in pci=noats video=efifb:off iommu.strict=1; do
+    if [[ " $others " == *" $dangerous "* ]]; then
+      msg_warning "Kernel parameter $dangerous is set elsewhere and can disturb GPU passthrough (left as it is)"
+    fi
+  done
+
+  local params=()
+  [[ "$others" =~ (amd_iommu|intel_iommu)=on ]] || params+=("$iommu_param")
+  [[ "$others" =~ (^|[[:space:]])iommu=pt([[:space:]]|$) ]] || params+=("iommu=pt")
+  if [[ -n "${GPU_VENDOR_ID:-}" ]] && [[ "${GPU_VENDOR_ID}" == "10de" || "${GPU_VENDOR_ID[0]:-}" == "10de" ]]; then
+    local gpu_pci="${GPU_PCI_ADDR:-}"
+    [[ -z "$gpu_pci" ]] && gpu_pci="${GPU_PCI_ADDR[0]:-}"
+    if ! [[ "$others" =~ pci=realloc ]] && [[ -n "$gpu_pci" ]] && check_resizable_bar "$gpu_pci" 2>/dev/null; then
+      params+=("pci=realloc")
+    fi
+  fi
+
+  if ((${#params[@]} == 0)); then
+    sudo omarchy-boot-cmdline unset "$OMARCHY_BOOT_CMDLINE_GROUP" 2>/dev/null || true
+    msg_info "Kernel parameters already set"
+    return 0
+  fi
+  if ! sudo omarchy-boot-cmdline set "$OMARCHY_BOOT_CMDLINE_GROUP" "${params[@]}"; then
+    msg_error "Failed to set the kernel parameters (omarchy-boot-cmdline)"
+    return 1
+  fi
+  msg_success "Kernel parameters: ${params[*]}"
+  log_info "omarchy-boot-cmdline group $OMARCHY_BOOT_CMDLINE_GROUP: ${params[*]}"
+  return 0
 }
 
 configure_omarchy_limine() {
@@ -657,7 +714,7 @@ EOF
 }
 
 configure_sudoers_gpu_passthrough() {
-  local sudoers_file="/etc/sudoers.d/omarchy-enterprise gpu"
+  local sudoers_file="/etc/sudoers.d/omarchy-gpu-passthrough"
   local real_user="${SUDO_USER:-$USER}"
 
   if [[ -z "$real_user" ]] || [[ "$real_user" =~ [^a-zA-Z0-9_-] ]]; then
@@ -746,7 +803,7 @@ $real_user ALL=(ALL) NOPASSWD: /usr/bin/rm -f /var/run/omarchy-vm-gpu-mode
 }
 
 unconfigure_sudoers_gpu_passthrough() {
-  local sudoers_file="/etc/sudoers.d/omarchy-enterprise gpu"
+  local sudoers_file="/etc/sudoers.d/omarchy-gpu-passthrough"
 
   if sudo test -f "$sudoers_file"; then
     sudo rm -f "$sudoers_file"
@@ -777,7 +834,56 @@ cleanup_mkinitcpio_modules_whitespace() {
   sudo sed -i -E '/^MODULES=/s/[[:space:]]+\)/)/g' "$MKINITCPIO_CONF"
 }
 
+# Omarchy 4.x: a drop-in, sourced after every other one, puts the host iGPU driver and the VFIO modules first and,
+# when the GPU given to the VM is an NVIDIA one, leaves the NVIDIA modules (Omarchy adds them in nvidia.conf) out.
+configure_vfio_modules_dropin() {
+  local hooks
+  hooks=$(mkinitcpio_effective HOOKS)
+  if [[ -n "$hooks" && " $hooks " != *" modconf "* ]]; then
+    msg_warning "modconf hook missing from HOOKS - softdep may not work"
+    log_warn "modconf not in HOOKS: $hooks"
+  fi
+
+  local host_driver=""
+  if [[ -n "${IGPU_PCI:-}" ]]; then
+    case "$(lspci -n -s "$IGPU_PCI" 2>/dev/null | awk '{print $3}' | cut -d: -f1)" in
+      8086) host_driver="i915" ;;
+      1002) host_driver="amdgpu" ;;
+    esac
+  fi
+  local drop_nvidia=false
+  [[ "${GPU_VENDOR_ID:-}" == "10de" || "${GPU_VENDOR_ID[0]:-}" == "10de" ]] && drop_nvidia=true
+
+  local content
+  content="# Omarchy Enterprise GPU passthrough (omarchy-enterprise gpu setup): VFIO modules early, host GPU driver
+# first. Removed by: omarchy-enterprise gpu setup --uninstall
+_oe_gpu_modules=()
+for _oe_gpu_module in \"\${MODULES[@]}\"; do
+  case \$_oe_gpu_module in
+    vfio_pci | vfio-pci | vfio | vfio_iommu_type1${host_driver:+ | $host_driver}) ;;
+$([[ $drop_nvidia == true ]] && echo "    nvidia | nvidia_modeset | nvidia_uvm | nvidia_drm) ;;")
+    *) _oe_gpu_modules+=(\"\$_oe_gpu_module\") ;;
+  esac
+done
+MODULES=(${host_driver:+$host_driver }vfio_pci vfio vfio_iommu_type1 \"\${_oe_gpu_modules[@]}\")
+unset _oe_gpu_modules _oe_gpu_module"
+
+  sudo mkdir -p "$MKINITCPIO_DROPIN_DIR" || return 1
+  if ! printf '%s\n' "$content" | sudo tee "$MKINITCPIO_DROPIN.new" >/dev/null ||
+    ! sudo mv -f "$MKINITCPIO_DROPIN.new" "$MKINITCPIO_DROPIN"; then
+    msg_error "Failed to write $MKINITCPIO_DROPIN"
+    return 1
+  fi
+  [[ $drop_nvidia == true ]] && msg_success "  NVIDIA modules left out of the initramfs"
+  msg_success "VFIO modules added to initramfs${host_driver:+ (order: $host_driver → vfio)} ($MKINITCPIO_DROPIN)"
+  return 0
+}
+
 configure_vfio_modules_mkinitcpio() {
+  if omarchy_boot_managed; then
+    configure_vfio_modules_dropin
+    return $?
+  fi
   if [[ ! -f "$MKINITCPIO_CONF" ]]; then
     msg_warning "$MKINITCPIO_CONF not found"
     return 1
@@ -901,6 +1007,15 @@ configure_hyprland_igpu() {
   fi
 
   local hypr_conf="$user_home/.config/hypr/hyprland.conf"
+  if [[ ! -f "$hypr_conf" && -f "$user_home/.config/hypr/hyprland.lua" ]]; then
+    # Omarchy 4.x: Lua configuration without the old env lines; the GPU choice is in ~/.config/uwsm/env*.
+    log_info "Hyprland Lua configuration: nothing to clean"
+    if [[ "$IS_MUXLESS_LAPTOP" == "true" ]]; then
+      configure_uwsm_env_muxless "$igpu_pci" "$user_home"
+      msg_success "Hyprland: GPU passthrough environment configured (MUX-less)"
+    fi
+    return 0
+  fi
   if [[ ! -f "$hypr_conf" ]]; then
     msg_warning "Hyprland config not found - skipping Hyprland configuration"
     log_info "Hyprland config not found at $hypr_conf - user may not use Hyprland"
@@ -1242,6 +1357,10 @@ unconfigure_uwsm_env_muxless() {
 }
 
 unconfigure_vfio_modules_mkinitcpio() {
+  if [[ -f "$MKINITCPIO_DROPIN" ]]; then
+    sudo rm -f "$MKINITCPIO_DROPIN"
+    msg_success "VFIO modules removed from initramfs ($MKINITCPIO_DROPIN)"
+  fi
   if [[ ! -f "$MKINITCPIO_CONF" ]]; then
     return 0
   fi
@@ -1313,6 +1432,20 @@ unconfigure_pci_binding_permissions() {
 
 unconfigure_kernel_parameters() {
   local bootloader=$(detect_bootloader)
+
+  if [[ "$bootloader" == "omarchy" ]]; then
+    if ! sudo omarchy-boot-cmdline unset "$OMARCHY_BOOT_CMDLINE_GROUP"; then
+      return 1
+    fi
+    msg_success "Kernel parameters removed (group $OMARCHY_BOOT_CMDLINE_GROUP)"
+    # Parameters an older version wrote straight into /etc/default/limine are removed below.
+    if [[ -f "$LIMINE_DEFAULT" ]] && grep '^KERNEL_CMDLINE\[default\]' "$LIMINE_DEFAULT" 2>/dev/null |
+      grep -qE '(amd_iommu|intel_iommu)=on|iommu=pt|vfio-pci\.ids='; then
+      bootloader=limine
+    else
+      return 0
+    fi
+  fi
 
   case "$bootloader" in
   limine)
@@ -1601,8 +1734,8 @@ show_intro_banner() {
   local bootloader_safety
 
   if is_bootloader_supported "$bootloader"; then
-    if [[ "$bootloader" == "limine" ]]; then
-      bootloader_safety="Limine snapshots available in boot menu (rollback option)"
+    if [[ "$bootloader" == "limine" || "$bootloader" == "omarchy" ]]; then
+      bootloader_safety="Snapshots in the boot menu (rollback) and a complete backup (omarchy-enterprise gpu setup --uninstall)"
     else
       bootloader_safety="$(get_bootloader_display_name "$bootloader") config backed up before changes"
     fi
@@ -1960,21 +2093,12 @@ cmd_setup() {
   local bootloader=$(detect_bootloader)
   msg_info "Rebuilding initramfs..."
   log_info "Rebuilding initramfs via $bootloader"
-  if [[ "$bootloader" == "limine" ]]; then
-    if ! sudo limine-mkinitcpio; then
-      log_error "limine-mkinitcpio failed"
-      msg_error "Failed to rebuild initramfs"
-      exit 1
-    fi
-    log_info "limine-mkinitcpio completed successfully"
-  else
-    if ! sudo mkinitcpio -P; then
-      log_error "mkinitcpio -P failed"
-      msg_error "Failed to rebuild initramfs"
-      exit 1
-    fi
-    log_info "mkinitcpio -P completed successfully"
+  if ! rebuild_boot_images "$bootloader"; then
+    log_error "boot image rebuild failed ($bootloader)"
+    msg_error "Failed to rebuild initramfs"
+    exit 1
   fi
+  log_info "boot images rebuilt ($bootloader)"
   msg_success "Initramfs rebuilt"
 
   if [[ "$IS_MUXLESS_LAPTOP" == "true" ]]; then
@@ -2090,20 +2214,11 @@ cmd_uninstall() {
   fi
   msg_info "Rebuilding initramfs..."
   log_info "Rebuilding initramfs via $bootloader"
-  if [[ "$bootloader" == "limine" ]]; then
-    if ! sudo limine-mkinitcpio; then
-      log_error "limine-mkinitcpio failed during uninstall"
-      msg_warning "Initramfs rebuild failed - run manually: sudo limine-mkinitcpio"
-    else
-      msg_success "Initramfs rebuilt"
-    fi
+  if ! rebuild_boot_images "$bootloader"; then
+    log_error "boot image rebuild failed during uninstall ($bootloader)"
+    msg_warning "Initramfs rebuild failed - run manually: $([[ $bootloader == omarchy ]] && echo "sudo omarchy-boot-rebuild" || echo "sudo mkinitcpio -P")"
   else
-    if ! sudo mkinitcpio -P; then
-      log_error "mkinitcpio -P failed during uninstall"
-      msg_warning "Initramfs rebuild failed - run manually: sudo mkinitcpio -P"
-    else
-      msg_success "Initramfs rebuilt"
-    fi
+    msg_success "Initramfs rebuilt"
   fi
 
   msg_section "Uninstall Complete!"

@@ -97,7 +97,7 @@ account has no transparency either.
 
 ### Suspension, start at login, reconnection
 
-- **Windows on demand** (1.3.0): you never start Windows by hand. Opening a Windows app, *Open With Windows*
+- **Windows on demand** (1.3.0, suggested by @jdeal1725-sys in #4): you never start Windows by hand. Opening a Windows app, *Open With Windows*
   or the Windows desktop starts the VM if it is stopped, or resumes it if it is suspended: a notification says
   "Starting Windows…" (or "Resuming Windows…") and the app opens as soon as Windows answers Remote Desktop
   (the launcher waits for a real RDP answer, not only for the port, so no connection error while Windows boots;
@@ -320,7 +320,7 @@ PCI display devices, and SR-IOV capability read-only.
 
 ### Risks and upstream references
 
-- **Experimental**: GPU passthrough is opt-in and untested on real hardware in 1.2.4.
+- **Experimental**: GPU passthrough is opt-in and untested on real hardware (1.2.4 and 1.3.0); see also [gpu-passthrough.md](gpu-passthrough.md).
 - Out-of-tree DKMS drivers (`i915-sriov-dkms`) can break on Arch/Omarchy kernel updates and affect the host
   display.
 - Upstream `dockur/windows` `GPU: "Y"` + `/dev/dri` is meant for Linux video transcoding, not a Windows

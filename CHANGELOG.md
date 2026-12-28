@@ -1,10 +1,14 @@
 # Changelog
 
-## Omarchy Enterprise 1.3.0 (unreleased)
+## Omarchy Enterprise 1.3.0
 
-Not released yet: the version number stays 1.2.4 until the release. The Remote Desktop package does not change.
+Package `omarchy-enterprise 1.3.0-1`. The Remote Desktop package does not change (`omarchy-enterprise-rdp 1.2.3-1`).
+The new features of 1.3.0 are covered by the offline regression tests (840 in total); they have not yet been tried on the
+reference workstation. GPU passthrough is experimental and has not been tried on a real PC with two GPUs.
 
 ### Windows VM on demand (#4)
+
+Suggested by @jdeal1725-sys in #4.
 
 - **Windows starts by itself**: opening a Windows app (RemoteApp), *Open With Windows* or the Windows desktop starts
   the stopped VM or resumes the paused one, with the notification "Starting Windows…" ("Avvio di Windows…") or
@@ -34,6 +38,10 @@ Not released yet: the version number stays 1.2.4 until the release. The Remote D
 
 GPU passthrough based on the work of Sławomir Andreasik (omacom/omarchy#3454), suggested by Dave (@EmmyBearAI) in #3
 
+- Adapted to Omarchy 4.x (the pull request was written for Omarchy 3.1-3.2): kernel parameters in their own
+  `omarchy-boot-cmdline` group (Limine and systemd-boot), VFIO modules in a mkinitcpio drop-in that also keeps
+  Omarchy's NVIDIA modules out when the VM gets the NVIDIA card, boot images rebuilt with `omarchy-boot-rebuild`
+  (Secure Boot signatures included), Hyprland Lua configuration; Omarchy's own boot files are not edited.
 - The scripts of omacom/omarchy#3454 (MIT, commit `30257e2`) in `/usr/lib/omarchy-enterprise/gpu-passthrough/`,
   with their copyright kept, behind `omarchy-enterprise gpu diagnose | setup --experimental | setup --uninstall |
   mode none|vm|host | persistent | info | looking-glass install|launch`, and in Control Center → Windows VM →

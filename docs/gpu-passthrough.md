@@ -19,8 +19,9 @@ and, with Looking Glass, its desktop is shown on Omarchy with very little latenc
   (BIOS/UEFI) *Primary display* to the integrated GPU (IGD) and connect the monitors to the motherboard before
   starting, and read the recovery steps below **before** the setup.
 - **A single GPU is not possible**: Omarchy needs it for its own screen. The command says so and changes nothing.
-- Tested by the upstream author on NVIDIA and AMD dedicated GPUs; not tested by Omarchy Enterprise on real
-  hardware with two GPUs.
+- Tested by the upstream author on NVIDIA and AMD dedicated GPUs with Omarchy 3.1-3.2. Omarchy Enterprise adapted
+  it to Omarchy 4.x (see below) and checked it with simulated files; it has not been tried on a real PC with two
+  GPUs yet.
 
 ## Check first (read-only)
 
@@ -43,13 +44,20 @@ omarchy-enterprise gpu setup --experimental
 Run it as your own user (not with `sudo`). It shows the diagnosis and the risks, asks for `YES`, then:
 
 1. **Backup**: `sudo` asks for your password once and saves an exact copy (content, permissions, owner) of every
-   file the setup can change: kernel command line (Limine `/etc/default/limine`, GRUB `/etc/default/grub`),
-   `/etc/mkinitcpio.conf`, `/etc/modprobe.d`, udev rules, `/etc/environment`, your `~/.config/uwsm/env*` and
-   `~/.config/hypr/hyprland.conf`, and your groups.
+   file the setup can change: kernel command line, initramfs configuration, `/etc/modprobe.d`, udev rules,
+   `/etc/environment`, your `~/.config/uwsm/env*`, and your groups.
 2. **The upstream wizard** asks before each change; the changes to the bootloader, the kernel parameters and the
    initramfs are made only after you confirm them.
 3. If the wizard stops or fails, every file is put back from the backup.
 4. **Restart.** Then `omarchy-enterprise gpu info verify`.
+
+**On Omarchy 4.x** (boot managed by Omarchy, Limine or systemd-boot) the setup follows Omarchy's own way and
+leaves Omarchy's files alone: the kernel parameters (`intel_iommu=on` or `amd_iommu=on`, `iommu=pt`) go into their
+own group with `omarchy-boot-cmdline set gpu-passthrough …`, the VFIO modules into
+`/etc/mkinitcpio.conf.d/zz-omarchy-gpu-passthrough.conf` (which also keeps Omarchy's NVIDIA modules out of the
+initramfs when the GPU for Windows is an NVIDIA card), and the boot images are rebuilt with `omarchy-boot-rebuild`
+(Secure Boot signatures included). `iommu=off` on the kernel command line stops the setup. On GRUB the original
+behaviour of #3454 is kept.
 
 What is different from #3454: no `sudoers` rule with `NOPASSWD` (every privileged step asks for the password), no
 automatic AUR installs, no programs killed to free the GPU (it stops and names them), the monitor check always runs,
@@ -107,7 +115,10 @@ Control Center (*Undo the setup…*).
    again).
 3. `sudo reboot`.
 
-If the PC does not get as far as a text login: in the boot menu (Limine: press `E` on the entry; GRUB: `e`) remove
+By hand, as an administrator: `sudo omarchy-boot-cmdline unset gpu-passthrough`,
+`sudo rm /etc/mkinitcpio.conf.d/zz-omarchy-gpu-passthrough.conf`, `sudo omarchy-boot-rebuild`, then restart.
+
+If the PC does not get as far as a text login: in the boot menu (Limine: press `E` on the entry; systemd-boot: `e`; GRUB: `e`) remove
 `intel_iommu=on`, `amd_iommu=on`, `iommu=pt` and `vfio-pci.ids=…` from the kernel line, start, then do steps 1–3.
 Prevention: *Primary display = IGD* in the firmware and monitors on the motherboard.
 

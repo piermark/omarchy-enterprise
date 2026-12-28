@@ -98,7 +98,7 @@ Windows completo dello stesso account resta senza trasparenze.
 
 ### Sospensione, avvio all'accesso, riconnessione
 
-- **Windows su richiesta** (1.3.0): Windows non si avvia mai a mano. Aprire un'app Windows, *Apri con Windows* o il
+- **Windows su richiesta** (1.3.0, suggerito da @jdeal1725-sys nella #4): Windows non si avvia mai a mano. Aprire un'app Windows, *Apri con Windows* o il
   desktop Windows avvia la VM se è spenta, o la riprende se è in pausa: una notifica dice "Avvio di Windows…" (o
   "Ripresa di Windows…") e l'app si apre appena Windows risponde al Desktop remoto (il lanciatore aspetta una vera
   risposta RDP, non solo la porta aperta: niente errori di connessione mentre Windows si avvia; dopo un minuto avvisa
@@ -326,7 +326,7 @@ lettura i gruppi IOMMU, le GPU PCI presenti e il supporto SR-IOV.
 
 ### Rischi e riferimenti upstream
 
-- **Sperimentale**: nella 1.2.4 il passthrough GPU è opt-in e non testato su hardware reale.
+- **Sperimentale**: il passthrough GPU è opt-in e non testato su hardware reale (1.2.4 e 1.3.0); vedi anche [gpu-passthrough.md](gpu-passthrough.md).
 - I driver DKMS esterni (`i915-sriov-dkms`) possono rompersi con gli aggiornamenti del kernel su Arch/Omarchy
   e compromettere lo schermo host.
 - L'opzione upstream `GPU: "Y"` + `/dev/dri` di `dockur/windows` è pensata per la transcodifica video su

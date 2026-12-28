@@ -121,6 +121,14 @@ verify_kernel_config() {
     local bootloader=$(detect_bootloader)
     echo ""
     case "$bootloader" in
+      omarchy)
+        echo "  Omarchy boot command line (group $OMARCHY_BOOT_CMDLINE_GROUP):"
+        if [[ "$(omarchy_boot_cmdline_all)" =~ (amd_iommu|intel_iommu)=on ]]; then
+          msg_success "    IOMMU parameters present"
+        else
+          msg_warning "    IOMMU parameters NOT in config - run setup to reconfigure"
+        fi
+        ;;
       limine)
         echo "  Limine config ($LIMINE_DEFAULT):"
         local limine_params
@@ -1163,6 +1171,10 @@ cmd_diagnose() {
     echo "[Bootloader Configuration: $bootloader]"
     echo '```'
     case "$bootloader" in
+      omarchy)
+        echo "group $OMARCHY_BOOT_CMDLINE_GROUP: $(omarchy-boot-cmdline get "$OMARCHY_BOOT_CMDLINE_GROUP" 2>/dev/null)"
+        echo "all: $(omarchy_boot_cmdline_all)"
+        ;;
       limine)
         if [[ -f "$LIMINE_DEFAULT" ]]; then
           grep "^KERNEL_CMDLINE" "$LIMINE_DEFAULT" || echo "No KERNEL_CMDLINE entries found"

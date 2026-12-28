@@ -3,6 +3,7 @@
 Fake sysfs, /proc and lspci only: nothing touches the real hardware or the real /etc."""
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -11,6 +12,8 @@ from unittest import mock
 
 from oe import gpu_passthrough as gp, windows_gpu
 from test_windows_gpu import _make_pci_dev
+
+GPU_DIR = Path(__file__).resolve().parents[1] / "gpu-passthrough"
 
 REPO = Path(__file__).resolve().parents[1]
 SCRIPTS = REPO / "gpu-passthrough"
@@ -218,6 +221,33 @@ class BackupAndRollback(unittest.TestCase):
         self.assertIn(["limine-mkinitcpio"], self.calls)                    # a boot file had changed
         self.assertTrue(any("restart the PC" in m for m in messages))
         self.assertEqual(gp.load_state(self.root), {})
+
+    def test_omarchy_4_setup_is_undone_with_omarchy_boot_rebuild(self):
+        """Omarchy 4.x: the new files (kernel parameter group, initramfs drop-in) are removed again and the boot
+        images are rebuilt the Omarchy way (Secure Boot signatures included)."""
+        before = tree(self.root)
+        gp.snapshot("user1", root=self.root, home="/home/user1", now=1767000000, member=self.member)
+        group = self.root / "etc/limine-entry-tool.d/gpu-passthrough.conf"
+        dropin = self.root / "etc/mkinitcpio.conf.d/zz-omarchy-gpu-passthrough.conf"
+        for path, text in ((group, 'KERNEL_CMDLINE[default]+=" intel_iommu=on iommu=pt"\n'),
+                           (dropin, "MODULES=(i915 vfio_pci vfio vfio_iommu_type1)\n")):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+        self.assertIn("/etc/mkinitcpio.conf.d/zz-omarchy-gpu-passthrough.conf", gp.changed_files(self.root))
+        with mock.patch.object(gp, "bootloader", return_value="omarchy-limine"):
+            gp.restore(root=self.root, run=self.run_fake, which=lambda name: "/usr/bin/" + name, member=self.member)
+        self.assertFalse(group.exists())
+        self.assertFalse(dropin.exists())
+        self.assertIn(["omarchy-boot-rebuild"], self.calls)
+        self.assertNotIn(["limine-mkinitcpio"], self.calls)
+        after = {k: v for k, v in tree(self.root).items() if "/var/lib/omarchy-enterprise/" not in k}
+        self.assertEqual(after, before)   # every file as before (tree() lists files, not folders)
+
+    def test_omarchy_boot_is_recognised(self):
+        which = lambda name: "/usr/bin/" + name
+        run = lambda argv, **kw: subprocess.CompletedProcess(argv, 0, "systemd-boot\n", "")
+        self.assertEqual(gp.bootloader(Path("/"), which, run), "omarchy-systemd-boot")
+        self.assertNotIn("omarchy", gp.bootloader(Path("/"), lambda name: None, run))   # Omarchy 3.x / other Arch
 
     def test_the_first_snapshot_is_kept(self):
         first = gp.snapshot("user1", root=self.root, home="/home/user1", now=1, member=self.member)
@@ -429,3 +459,121 @@ class ControlCenter(unittest.TestCase):
         source = (REPO / "oe/control_center/services_page.py").read_text()
         self.assertIn("_gpu_passthrough_rows(center, box)", source)
         self.assertIn("omacom/omarchy#3454", source)
+
+class Omarchy46Boot(unittest.TestCase):
+    """The #3454 scripts were written for Omarchy 3.x (sed on /etc/default/limine and /etc/mkinitcpio.conf).
+    On Omarchy 4.x they use omarchy-boot-cmdline, a mkinitcpio drop-in and omarchy-boot-rebuild."""
+
+    FAKE_CMDLINE = """set -e; a=$1 n=$2; shift 2
+d=$OMARCHY_BOOT_LIMINE_DROPINS; [ "${FAKE_BACKEND:-limine}" = systemd-boot ] && d=$OMARCHY_BOOT_CMDLINE_DIR
+mkdir -p "$d"
+case $a in
+  set) if [ "$d" = "$OMARCHY_BOOT_LIMINE_DROPINS" ]; then printf 'KERNEL_CMDLINE[default]+=" %s"\\n' "$*" > "$d/$n.conf"; else echo "$*" > "$d/$n.conf"; fi ;;
+  unset) rm -f "$OMARCHY_BOOT_LIMINE_DROPINS/$n.conf" "$OMARCHY_BOOT_CMDLINE_DIR/$n.conf" ;;
+  get) if [ -f "$d/$n.conf" ]; then sed -e 's/^KERNEL_CMDLINE\\[default\\]+=" *//; s/"$//' "$d/$n.conf"; fi ;;
+esac"""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp)
+        t = self.tmp
+        for d in ("bin", "etc/limine-entry-tool.d", "etc/mkinitcpio.conf.d", "scripts"):
+            (t / d).mkdir(parents=True)
+        for f in GPU_DIR.glob("omarchy-*"):
+            shutil.copy(f, t / "scripts" / f.name)
+        fakes = {
+            "sudo": 'echo "sudo $*" >> "$T/calls"; exec "$@"',
+            "omarchy-boot-backend": 'echo "${FAKE_BACKEND:-limine}"',
+            "omarchy-boot-rebuild": 'echo rebuild >> "$T/calls"',
+            "lspci": 'echo "00:02.0 0300: 8086:4680 (rev 0c)"',
+            "omarchy-boot-cmdline": self.FAKE_CMDLINE,   # the interface of Omarchy 4.6's command, files only
+        }
+        for name, body in fakes.items():
+            (t / "bin" / name).write_text("#!/bin/bash\n" + body + "\n")
+            (t / "bin" / name).chmod(0o755)
+        (t / "etc/mkinitcpio.conf").write_text("MODULES=()\nHOOKS=(base systemd autodetect modconf kms block filesystems)\n")
+        (t / "etc/mkinitcpio.conf.d/nvidia.conf").write_text("MODULES+=(nvidia nvidia_modeset nvidia_uvm nvidia_drm)\n")
+        (t / "etc/mkinitcpio.conf.d/thunderbolt_module.conf").write_text("MODULES+=(thunderbolt)\n")
+        (t / "etc/default-limine").write_text('ESP_PATH="/boot"\nKERNEL_CMDLINE[default]+="root=/dev/mapper/root rw"\n')
+
+    def sh(self, code, backend="limine"):
+        t = self.tmp
+        script = ('cd "$T/scripts"; sed \'/^case "${1:-}" in/,$d\' omarchy-gpu-passthrough-setup > f; source ./f\n'
+                  'LIMINE_DEFAULT="$T/etc/default-limine"; MKINITCPIO_CONF="$T/etc/mkinitcpio.conf"\n'
+                  'msg_info(){ echo "INFO: $*"; }; msg_success(){ echo "OK: $*"; }; msg_warning(){ echo "WARN: $*"; }\n'
+                  'msg_error(){ echo "ERR: $*"; }; log_info(){ :; }; log_warn(){ :; }; log_error(){ :; }\n'
+                  'check_resizable_bar(){ return 1; }\n' + code)
+        env = {"T": str(t), "PATH": f"{t}/bin:/usr/bin:/bin", "HOME": str(t), "USER": "user1", "FAKE_BACKEND": backend,
+               "OMARCHY_BOOT_LIMINE_DROPINS": f"{t}/etc/limine-entry-tool.d",
+               "OMARCHY_BOOT_CMDLINE_DIR": f"{t}/etc/cmdline.d",
+               "OE_GPU_MKINITCPIO_DROPIN_DIR": f"{t}/etc/mkinitcpio.conf.d"}
+        return subprocess.run(["bash", "-c", script], env=env, capture_output=True, text=True, timeout=30)
+
+    def modules(self):
+        t = self.tmp
+        out = subprocess.run(["bash", "-c", f'source {t}/etc/mkinitcpio.conf; for f in {t}/etc/mkinitcpio.conf.d/*.conf; '
+                              'do source "$f"; done; echo "${MODULES[*]}"'], capture_output=True, text=True)
+        return out.stdout.split()
+
+    def test_limine_parameters_go_to_their_own_group_and_omarchy_files_stay(self):
+        before = (self.tmp / "etc/default-limine").read_text()
+        out = self.sh("detect_bootloader; GPU_VENDOR_ID=10de; configure_kernel_parameters; echo rc=$?; "
+                      "configure_kernel_parameters >/dev/null; rebuild_boot_images")
+        self.assertIn("omarchy\n", out.stdout, out.stderr)
+        self.assertIn("rc=0", out.stdout)
+        group = (self.tmp / "etc/limine-entry-tool.d/gpu-passthrough.conf").read_text()
+        self.assertEqual(group, 'KERNEL_CMDLINE[default]+=" intel_iommu=on iommu=pt"\n')   # run twice = once
+        self.assertEqual((self.tmp / "etc/default-limine").read_text(), before)
+        calls = (self.tmp / "calls").read_text()
+        self.assertIn("rebuild", calls)
+        self.assertNotIn("limine-mkinitcpio", calls)
+
+    def test_systemd_boot_is_configured_too(self):
+        out = self.sh("configure_kernel_parameters; echo rc=$?", backend="systemd-boot")
+        self.assertIn("rc=0", out.stdout, out.stderr)
+        self.assertEqual((self.tmp / "etc/cmdline.d/gpu-passthrough.conf").read_text().split(),
+                         ["intel_iommu=on", "iommu=pt"])
+
+    def test_iommu_off_on_purpose_stops_the_setup(self):
+        (self.tmp / "etc/limine-entry-tool.d/local.conf").write_text('KERNEL_CMDLINE[default]+=" iommu=off"\n')
+        out = self.sh("configure_kernel_parameters; echo rc=$?")
+        self.assertIn("rc=1", out.stdout)
+        self.assertFalse((self.tmp / "etc/limine-entry-tool.d/gpu-passthrough.conf").exists())
+
+    def test_initramfs_drop_in_puts_vfio_first_and_drops_nvidia_for_an_nvidia_vm_gpu(self):
+        out = self.sh("GPU_VENDOR_ID=10de; IGPU_PCI=0000:00:02.0; configure_vfio_modules_mkinitcpio; echo rc=$?")
+        self.assertIn("rc=0", out.stdout, out.stderr)
+        self.assertEqual(self.modules(), ["i915", "vfio_pci", "vfio", "vfio_iommu_type1", "thunderbolt"])
+        self.assertEqual((self.tmp / "etc/mkinitcpio.conf").read_text().splitlines()[0], "MODULES=()")
+
+    def test_initramfs_keeps_nvidia_when_the_vm_gets_an_amd_gpu(self):
+        self.sh("GPU_VENDOR_ID=1002; IGPU_PCI=0000:00:02.0; configure_vfio_modules_mkinitcpio")
+        self.assertEqual(self.modules()[:4], ["i915", "vfio_pci", "vfio", "vfio_iommu_type1"])
+        self.assertIn("nvidia_drm", self.modules())
+
+    def test_uninstall_removes_the_group_and_the_drop_in(self):
+        self.sh("GPU_VENDOR_ID=10de; IGPU_PCI=0000:00:02.0; configure_kernel_parameters; configure_vfio_modules_mkinitcpio")
+        out = self.sh("unconfigure_kernel_parameters; echo rc=$?; unconfigure_vfio_modules_mkinitcpio; echo rc=$?")
+        self.assertEqual(out.stdout.count("rc=0"), 2, out.stdout + out.stderr)
+        self.assertEqual(list((self.tmp / "etc/limine-entry-tool.d").iterdir()), [])
+        self.assertEqual(sorted(p.name for p in (self.tmp / "etc/mkinitcpio.conf.d").iterdir()),
+                         ["nvidia.conf", "thunderbolt_module.conf"])
+
+    def test_a_lua_hyprland_config_still_gets_the_mux_less_environment(self):
+        (self.tmp / ".config/hypr").mkdir(parents=True)
+        (self.tmp / ".config/hypr/hyprland.lua").write_text("-- Omarchy 4\n")
+        out = self.sh('validate_pci_address(){ return 0; }; configure_uwsm_env_muxless(){ echo "uwsm $1 $2"; }; '
+                      'getent(){ echo "user1:x:1:1::$T:/bin/bash"; }; id(){ return 0; }; '
+                      'IS_MUXLESS_LAPTOP=true; configure_hyprland_igpu 0000:00:02.0; echo rc=$?')
+        self.assertIn(f"uwsm 0000:00:02.0 {self.tmp}", out.stdout, out.stderr)
+        self.assertIn("rc=0", out.stdout)
+        self.assertFalse((self.tmp / ".config/hypr/hyprland.conf").exists())
+
+    def test_no_path_was_renamed_by_the_command_rename(self):
+        for f in GPU_DIR.glob("omarchy-*"):
+            for line in f.read_text().splitlines():
+                self.assertNotRegex(line, r'["=]/[^"]*omarchy-enterprise gpu', f"{f.name}: {line}")
+
+
+if __name__ == "__main__":
+    unittest.main()

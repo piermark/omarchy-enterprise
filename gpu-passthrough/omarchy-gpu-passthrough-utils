@@ -27,6 +27,15 @@ KVM_CONF="/etc/modprobe.d/kvm.conf"
 MKINITCPIO_CONF="/etc/mkinitcpio.conf"
 GPU_PASSTHROUGH_CONF="/etc/omarchy-gpu-passthrough.conf"
 
+# Omarchy Enterprise: Omarchy 4.x manages the boot (Limine or systemd-boot, Secure Boot signing) through
+# omarchy-boot-cmdline and omarchy-boot-rebuild, and builds the initramfs from /etc/mkinitcpio.conf plus the
+# drop-ins in /etc/mkinitcpio.conf.d (where Omarchy also puts the NVIDIA modules). On such a system the kernel
+# parameters go into their own omarchy-boot-cmdline group and the VFIO modules into their own drop-in, sourced
+# last; /etc/default/limine and /etc/mkinitcpio.conf are not edited. The OE_GPU_* variables exist for tests.
+OMARCHY_BOOT_CMDLINE_GROUP="gpu-passthrough"
+MKINITCPIO_DROPIN_DIR="${OE_GPU_MKINITCPIO_DROPIN_DIR:-/etc/mkinitcpio.conf.d}"
+MKINITCPIO_DROPIN="$MKINITCPIO_DROPIN_DIR/zz-omarchy-gpu-passthrough.conf"
+
 # Runtime state paths
 STATE_MARKER_FILE="/var/run/omarchy-vm-gpu-mode"
 
@@ -35,7 +44,7 @@ STATE_MARKER_FILE="/var/run/omarchy-vm-gpu-mode"
 VFIO_SERVICE="/etc/systemd/system/omarchy-gpu-passthrough.service"
 
 # Logging configuration
-LOG_DIR="/var/log/omarchy-enterprise gpu"
+LOG_DIR="/var/log/omarchy-gpu-passthrough"
 LOG_FILE="$LOG_DIR/gpu-passthrough.log"
 LOG_MAX_SIZE=$((10 * 1024 * 1024)) # 10 MB
 
@@ -1261,8 +1270,46 @@ count_connected_monitors_for_pci() {
   echo "$count"
 }
 
+# True on Omarchy 4.x, whose boot is managed by omarchy-boot-* (Limine or systemd-boot).
+omarchy_boot_managed() {
+  command -v omarchy-boot-cmdline >/dev/null 2>&1 && command -v omarchy-boot-rebuild >/dev/null 2>&1 &&
+    command -v omarchy-boot-backend >/dev/null 2>&1 &&
+    [[ "$(omarchy-boot-backend 2>/dev/null)" =~ ^(limine|systemd-boot)$ ]]
+}
+
+# Every kernel parameter the next boot gets from the Omarchy-managed files (comments left out).
+omarchy_boot_cmdline_all() {
+  local file
+  for file in "$LIMINE_DEFAULT" "${OMARCHY_BOOT_LIMINE_DROPINS:-/etc/limine-entry-tool.d}"/*.conf \
+    "${OMARCHY_BOOT_CMDLINE_DIR:-/etc/cmdline.d}"/*.conf /etc/kernel/cmdline; do
+    [[ -f "$file" ]] && grep -v '^[[:space:]]*#' "$file"
+  done 2>/dev/null | sed -E 's/^[[:space:]]*KERNEL_CMDLINE\[[^]]*\][+]?=//; s/"/ /g' | tr '\n' ' '
+}
+
+# The kernel modules mkinitcpio will put in the image: mkinitcpio.conf plus every drop-in (ours left out).
+mkinitcpio_effective() {
+  local what="$1"
+  bash -c 'MODULES=(); HOOKS=()
+    source "$1" 2>/dev/null
+    for f in "$2"/*.conf; do [[ -f $f && $f != "$3" ]] && source "$f" 2>/dev/null; done
+    if [[ $4 == HOOKS ]]; then echo "${HOOKS[*]}"; else echo "${MODULES[*]}"; fi' _ \
+    "$MKINITCPIO_CONF" "$MKINITCPIO_DROPIN_DIR" "$MKINITCPIO_DROPIN" "$what"
+}
+
+# Rebuilds the initramfs and the boot entries the way this system wants it.
+rebuild_boot_images() {
+  local bootloader="${1:-$(detect_bootloader)}"
+  case "$bootloader" in
+    omarchy) sudo omarchy-boot-rebuild ;;
+    limine) sudo limine-mkinitcpio ;;
+    *) sudo mkinitcpio -P ;;
+  esac
+}
+
 detect_bootloader() {
-  if [[ -f "$LIMINE_DEFAULT" ]]; then
+  if omarchy_boot_managed; then
+    echo "omarchy"
+  elif [[ -f "$LIMINE_DEFAULT" ]]; then
     echo "limine"
   elif [[ -d /boot/grub ]] || [[ -f "$GRUB_DEFAULT" ]]; then
     echo "grub"
@@ -1278,6 +1325,7 @@ detect_bootloader() {
 get_bootloader_display_name() {
   local id="${1:-$(detect_bootloader)}"
   case "$id" in
+    omarchy) echo "Omarchy ($(omarchy-boot-backend 2>/dev/null))" ;;
     limine) echo "Limine" ;;
     grub) echo "GRUB" ;;
     systemd-boot) echo "systemd-boot" ;;
@@ -1289,6 +1337,7 @@ get_bootloader_display_name() {
 get_bootloader_config_path() {
   local id="${1:-$(detect_bootloader)}"
   case "$id" in
+    omarchy) echo "omarchy-boot-cmdline group $OMARCHY_BOOT_CMDLINE_GROUP" ;;
     limine) echo "/etc/default/limine" ;;
     grub) echo "/etc/default/grub" ;;
     systemd-boot) echo "/boot/loader/entries/*.conf" ;;
@@ -1299,7 +1348,7 @@ get_bootloader_config_path() {
 
 is_bootloader_supported() {
   local id="${1:-$(detect_bootloader)}"
-  [[ "$id" == "limine" || "$id" == "grub" ]]
+  [[ "$id" == "omarchy" || "$id" == "limine" || "$id" == "grub" ]]
 }
 
 detect_hybrid_graphics_laptop() {
