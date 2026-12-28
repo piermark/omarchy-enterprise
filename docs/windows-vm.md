@@ -96,6 +96,15 @@ its own controls and fonts). Edge and Chrome run in the VM without hardware
 acceleration (the VM has no real GPU): with it their picture stayed where the window was before Omarchy moved or
 resized it. The starter turns it off in the browser's own setting while the browser is closed, and starts them with
 `--disable-gpu`. A dialog or menu that opens partly outside the monitors is moved inside the nearest one.
+The windows are drawn from the Windows desktop at their real position (`APP_GRAPHICS=classic`, the default in
+`windows-vm.conf`); `APP_GRAPHICS=gfx` uses FreeRDP's per-window pictures, which can stay behind when a window is
+moved, resized or tiled.
+
+Windows' own title bar and frame are taken off the app windows where Windows draws them (`APP_TITLE_BARS=omarchy`,
+the default): a tiled app has no title bar and a floating one has Omarchy's, as for Linux apps (Super+W closes).
+Programs that draw their own title bar (Edge, Chrome, Office, the new Notepad) keep it. `APP_TITLE_BARS=windows` in
+`windows-vm.conf` or in `~/.config/omarchy-enterprise-windows.conf` keeps Windows' title bars (for windows opened
+after the next connection).
 Windows 11 menus (for example *File* in Notepad) are translucent, and RemoteApp showed them as an empty grey rectangle:
 at each connection the hidden PowerShell turns off the *Transparency effects* of the Windows account (Settings →
 Personalization → Colors; `EnableTransparency=0` in its registry), if they are on. The full Windows desktop of the same

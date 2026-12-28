@@ -98,6 +98,15 @@ accelerazione grafica (la VM non ha una vera scheda grafica): con l'accelerazion
 finestra prima che Omarchy la spostasse o ridimensionasse. L'avviatore la disattiva nell'impostazione del browser
 mentre il browser è chiuso e li avvia con `--disable-gpu`. Una finestra di dialogo o un menu che si apre in parte fuori
 dai monitor viene spostato dentro il monitor più vicino.
+Le finestre sono disegnate dal desktop di Windows nella loro posizione reale (`APP_GRAPHICS=classic`, il predefinito
+in `windows-vm.conf`); `APP_GRAPHICS=gfx` usa le immagini per finestra di FreeRDP, che possono restare indietro quando
+una finestra viene spostata, ridimensionata o affiancata.
+
+La barra del titolo e il bordo di Windows vengono tolti dalle finestre delle app dove li disegna Windows
+(`APP_TITLE_BARS=omarchy`, il predefinito): un'app affiancata non ha barra e una flottante ha quella di Omarchy, come le
+app Linux (Super+W chiude). I programmi che disegnano da sé la barra (Edge, Chrome, Office, il nuovo Blocco note) la
+tengono. `APP_TITLE_BARS=windows` in `windows-vm.conf` o in `~/.config/omarchy-enterprise-windows.conf` mantiene le
+barre di Windows (per le finestre aperte dopo la connessione successiva).
 I menu di Windows 11 (per esempio *File* nel Blocco note) sono traslucidi e in RemoteApp apparivano come un rettangolo
 grigio vuoto: a ogni connessione il PowerShell nascosto disattiva gli *Effetti di trasparenza* dell'account Windows
 (Impostazioni → Personalizzazione → Colori; `EnableTransparency=0` nel suo registro), se sono attivi. Anche il desktop

@@ -2,8 +2,8 @@
 
 ## Omarchy Enterprise 1.3.0
 
-Packages `omarchy-enterprise 1.3.0-3` and `omarchy-enterprise-rdp 1.3.0-1`.
-The new features of 1.3.0 are covered by the offline regression tests (840 in total); they have not yet been tried on the
+Packages `omarchy-enterprise 1.3.0-4` and `omarchy-enterprise-rdp 1.3.0-1`.
+The new features of 1.3.0 are covered by the offline regression tests (857 in total); they have not yet been tried on the
 reference workstation. GPU passthrough is experimental and has not been tried on a real PC with two GPUs.
 
 ### Remote Desktop (`omarchy-enterprise-rdp 1.3.0-1`)
@@ -34,6 +34,19 @@ reference workstation. GPU passthrough is experimental and has not been tried on
   (part black, part cut off, clicks in the wrong place). They draw with the GPU, which the VM does not really have:
   the starter turns their hardware acceleration off in the browser's own setting (while it is closed) and starts
   them with `--disable-gpu`.
+- Windows app windows are drawn from the Windows desktop at each window's real position (`APP_GRAPHICS=classic`,
+  the new default): with FreeRDP's per-window pictures (`gfx`) the picture stayed where the window was when Omarchy
+  moved, resized or tiled/floated it, in Edge and Notepad alike. `APP_GRAPHICS=gfx` in
+  `/etc/omarchy-enterprise/windows-vm.conf` (or in the user's `~/.config/omarchy-enterprise-windows.conf`) goes back.
+- Windows app windows look like the other Omarchy windows: Windows' own title bar and frame are taken off where
+  Windows draws them, so a tiled app has no title bar and a floating one has Omarchy's (Super+W closes, as for Linux
+  apps). Programs that draw their own title bar (Edge, Chrome, Office, the new Notepad) and tool windows are left as
+  they are. `APP_TITLE_BARS=windows` keeps them.
+- Every app window is placed, also windows without a title and windows with the same title as another (two
+  "Untitled" documents): FreeRDP no longer gets a fixed window class, so each window keeps the Windows window id
+  (`RAIL:<id>`) as its initial class in Hyprland and the launcher sends that id with its position. The starter uses
+  it only when the window still has the same title. The visible frame of a window with an invisible Windows border
+  now fills the Omarchy window exactly (it was a few pixels narrower).
 - A dialog, menu or popup of a Windows app that opens partly outside the monitors is moved inside the nearest one
   (windows that Omarchy places, maximized windows and tool windows are left alone).
 - `omarchy-enterprise-windows --stop` (and start/resume) from a terminal failed with "An authentication agent already

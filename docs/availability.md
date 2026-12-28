@@ -7,12 +7,12 @@ with offline tests or simulated environments. Version 1.2.4 was tested on
 additions of 1.3.0 (Windows on demand, check before installing, experimental GPU
 passthrough) are covered by the offline tests only. This matrix separates what was
 exercised there from what still needs acceptance for the 1.3.0 packages
-(`omarchy-enterprise 1.3.0-3`, `omarchy-enterprise-rdp 1.3.0-1`).
+(`omarchy-enterprise 1.3.0-4`, `omarchy-enterprise-rdp 1.3.0-1`).
 
 | Status | Meaning |
 | --- | --- |
 | `IMPLEMENTED` | The feature is present in 1.3.0. |
-| `OFFLINE_TESTED` | The regression tests (840 for the Control Center and tools, 897 for the Remote Desktop service) cover the stated scope with fixtures and adapters. |
+| `OFFLINE_TESTED` | The regression tests (857 for the Control Center and tools, 898 for the Remote Desktop service) cover the stated scope with fixtures and adapters. |
 | `REFERENCE_HOST_TESTED` | Functionally exercised on the reference workstation during development, within the stated scope. |
 | `PENDING_RELEASE_ACCEPTANCE` | Still to be accepted for the released package, for example on a clean Omarchy installation, or only partially exercised so far. |
 | `ROADMAP` | Future work; not available in 1.3.0. |

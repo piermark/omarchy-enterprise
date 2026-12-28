@@ -34,8 +34,17 @@ SHUTDOWN_TIMEOUT=300
 # Start the VM in the background at login: "apps" = for users with Windows apps of the VM in their menu,
 # "all" = for every user, "no" = never (the VM then starts with the first app).
 PRESTART=apps
+# How the Windows app windows are drawn: classic (default) = from the Windows desktop at each window's real position;
+# gfx = one picture per window (FreeRDP's graphics pipeline; the picture can stay behind when a window is moved or
+# resized). A user can choose too, with APP_GRAPHICS=gfx in ~/.config/omarchy-enterprise-windows.conf.
+APP_GRAPHICS=classic
 # Experimental GPU passthrough (off by default; see `omarchy-enterprise winapp gpu status`):
 # off = disabled (recommended for office/admin use), vfio = dedicated second GPU, sriov = Intel SR-IOV VF.
 GPU_PASSTHROUGH=off
 # PCI address of the GPU or SR-IOV VF (0000:xx:yy.z), or empty to auto-pick a VF in sriov mode.
 GPU_PCI=
+# Title bars of the app windows: omarchy = Windows' own title bar is taken off where Windows draws one, so the apps
+# look like the other Omarchy windows (Omarchy's title bar on floating windows, none on tiled ones; Super+W closes);
+# windows = kept. Programs that draw their own title bar (Edge, Chrome, Office) keep it either way. A user can choose
+# too, with APP_TITLE_BARS=windows in ~/.config/omarchy-enterprise-windows.conf.
+APP_TITLE_BARS=omarchy

@@ -314,6 +314,28 @@ class WindowClassTests(unittest.TestCase):
         self.assertIsNone(w.class_for("Page", owners_long, {}), "short titles must match exactly")
         self.assertIsNone(w.class_for(long[:252], owners_long | {long + "x": "C:\\a.exe"}, {}), "ambiguous cut title")
 
+    def test_rail_windows_are_renamed_once_shown(self):
+        from oe import winapp_watch as w
+
+        class FakeX:
+            def __init__(self):
+                self.cls = {1: "RAIL:0003A1B2", 2: "RAIL:0003A1C4", 3: "oe-winapp", 4: "foot", 5: "RAIL:00050A10"}
+                self.titles = {1: "Untitled - Notepad", 2: "", 3: "Untitled - Notepad", 4: "Untitled - Notepad", 5: "x"}
+                self.shown = {1, 2, 3, 4}
+            def windows(self): return list(self.cls)
+            def window_class(self, win): return self.cls[win]
+            def title(self, win): return self.titles[win]
+            def viewable(self, win): return win in self.shown
+            def set_class(self, win, name): self.cls[win] = name
+
+        x = FakeX()
+        w.classify(x, {"Untitled - Notepad": "C:\\Windows\\notepad.exe"}, {})
+        self.assertEqual(x.cls, {1: "oe-winapp-notepad", 2: "oe-winapp", 3: "oe-winapp-notepad", 4: "foot",
+                                 5: "RAIL:00050A10"})
+        x = FakeX()
+        w.classify(x, {}, {})
+        self.assertEqual((x.cls[1], x.cls[3]), ("oe-winapp", "oe-winapp"), "no owners yet: app class later")
+
     def test_owners_file_and_found_list_cache(self):
         from oe import winapp_watch as w
         with tempfile.TemporaryDirectory() as folder:
@@ -538,6 +560,38 @@ class RemoteAppMonitorTests(unittest.TestCase):
             out.append(text[start:end])
         return "".join(out)
 
+    def test_app_graphics(self):
+        # classic by default (FreeRDP without the graphics pipeline); gfx only when the system or the user asks
+        text = self.LAUNCHER.read_text()
+        self.assertIn("APP_GRAPHICS=classic\n", text)
+        self.assertIn("[[ $APP_GRAPHICS == classic ]] && RDP_ARGS+=(-gfx /bpp:32)", text)
+        block = text[text.index("# How the app windows are drawn"):text.index("[[ $APP_GRAPHICS == gfx ]] || APP_GRAPHICS=classic") + 60]
+        d = Path(tempfile.mkdtemp())
+        for conf, want in (("", "classic"), ("APP_GRAPHICS=gfx\n", "gfx"), ("APP_GRAPHICS=nonsense\n", "classic"), ("APP_GRAPHICS=classic\n", "classic")):
+            (d / "u.conf").write_text(conf)
+            out = subprocess.run(["bash", "-c", f"APP_GRAPHICS=classic USER_CONF={d}/u.conf\n" + block.split("\n", 2)[2].rsplit("\n", 1)[0] + "\necho $APP_GRAPHICS"],
+                                 capture_output=True, text=True)
+            self.assertEqual(out.stdout.strip(), want, conf)
+        example = (ROOT / "windows-vm/windows-vm.conf.example").read_text()
+        self.assertIn("\nAPP_GRAPHICS=classic\n", example)
+
+    def test_app_title_bars(self):
+        # omarchy by default (Windows' title bar off); windows only when the system or the user asks
+        text = self.LAUNCHER.read_text()
+        self.assertIn(" APP_TITLE_BARS=omarchy\n", text)
+        self.assertIn('printf \'%s\\n\' "$APP_TITLE_BARS" > "$QUEUE/titlebars.txt"', text)
+        self.assertNotIn("/wm-class:", text)   # FreeRDP names the windows RAIL:<window id>
+        self.assertIn('match = { class = "^(oe-winapp.*|RAIL:[0-9A-Fa-f]+)$" }', text)
+        start = text.index("if [[ -r $USER_CONF ]] && grep -qE '^APP_TITLE_BARS")
+        block = text[start:text.index("\n", text.index("[[ $APP_TITLE_BARS == windows ]]"))]
+        d = Path(tempfile.mkdtemp())
+        for conf, want in (("", "omarchy"), ("APP_TITLE_BARS=windows\n", "windows"), ("APP_TITLE_BARS=x\n", "omarchy")):
+            (d / "u.conf").write_text(conf)
+            out = subprocess.run(["bash", "-c", f"APP_TITLE_BARS=omarchy USER_CONF={d}/u.conf\n{block}\necho $APP_TITLE_BARS"],
+                                 capture_output=True, text=True)
+            self.assertEqual(out.stdout.strip(), want, conf)
+        self.assertIn("\nAPP_TITLE_BARS=omarchy\n", (ROOT / "windows-vm/windows-vm.conf.example").read_text())
+
     def test_manage_from_a_terminal_leaves_the_password_to_systemctl(self):
         # two polkit agents for one program were refused: from a terminal systemctl asks for the password itself
         d = Path(tempfile.mkdtemp())
@@ -597,7 +651,7 @@ cat {q}/geometry.txt
 
     @staticmethod
     def win(title, monitor, x, y, w, h):
-        return {"class": "oe-winapp-notepad", "mapped": True, "hidden": False, "title": title, "monitor": monitor,
+        return {"class": "oe-winapp-notepad", "initialClass": "oe-winapp", "mapped": True, "hidden": False, "title": title, "monitor": monitor,
                 "at": [x, y], "size": [w, h], "workspace": {"id": 1}}
 
     def test_two_monitors_use_x11_positions(self):
@@ -616,6 +670,18 @@ cat {q}/geometry.txt
             [self.mon(0, "eDP-1", 0, 0, 3840, 2160, 2), self.mon(1, "DP-1", 1920)],
             [self.win("Word", 0, 10, 40, 900, 500), self.win("Notepad", 1, 1930, 40, 800, 600)])
         self.assertEqual(self.geometry(d), [["20", "80", "1800", "1000"], ["3850", "40", "800", "600"]])
+
+    def test_window_id_goes_with_each_window(self):
+        d = self.tools_dir([" 0: +*eDP-1 1920/344x1200/215+0+0  eDP-1"], [self.mon(0, "eDP-1", 0, 0, 1920, 1200)],
+                           [self.win("Notepad", 0, 100, 50, 800, 600) | {"initialClass": "RAIL:0003A1B2"},
+                            self.win("", 0, 900, 50, 400, 300) | {"class": "RAIL:0003A1C4", "initialClass": "RAIL:0003A1C4"},
+                            self.win("Old", 0, 10, 10, 200, 100),
+                            self.win("Other", 0, 10, 10, 200, 100) | {"class": "foot", "initialClass": "foot"}])
+        q = d / "queue"
+        self.geometry(d)
+        lines = [line.split("\t") for line in (q / "geometry.txt").read_text().splitlines()]
+        self.assertEqual(lines, [["100", "50", "800", "600", "0003A1B2", "Notepad"], ["900", "50", "400", "300", "0003A1C4", ""],
+                                 ["10", "10", "200", "100", "", "Old"]])
 
     def test_one_monitor(self):
         d = self.tools_dir([" 0: +*eDP-1 1920/344x1200/215+0+0  eDP-1"], [self.mon(0, "eDP-1", 0, 0, 1920, 1200)],
