@@ -316,14 +316,15 @@ sync_geometry() {
       #            Windows has them; Hyprland's own placement (a large cascaded floating window) made them large black boxes
       if [[ -s $QUEUE/fixed.txt ]]; then
         listed=" "
-        while read -r a w h fl kind hid; do
+        while read -r a w h fl kind hid now; do
           [[ $a =~ ^0x[0-9a-f]+$ && $w =~ ^[0-9]+$ && $h =~ ^[0-9]+$ ]] || continue
           listed+="$a "
           if [[ $kind == popup ]]; then
             # w h = Windows' size in Hyprland units, hid = "x,y" Hyprland position of Windows' rectangle
             [[ $hid =~ ^-?[0-9]+,-?[0-9]+$ ]] || continue
-            [[ ${sized[$a]:-} == "popup $w $h $hid" ]] && continue
-            sized[$a]="popup $w $h $hid"
+            # Compared with where the window is now, not with what was done before: Windows shows and hides the same popup
+            # (Edge's link bubble) and Hyprland places it again, large and cascaded, each time it comes back
+            [[ $now == "$hid,$w,$h" ]] && continue
             hyprctl eval "hl.dispatch(hl.dsp.window.float({ action = \"on\", window = \"address:$a\" })) hl.dispatch(hl.dsp.window.resize({ x = $w, y = $h, relative = false, window = \"address:$a\" })) hl.dispatch(hl.dsp.window.move({ x = ${hid%,*}, y = ${hid#*,}, relative = false, window = \"address:$a\" }))" >/dev/null 2>&1
             continue
           fi
@@ -344,7 +345,7 @@ sync_geometry() {
               # the monitor whose X rectangle holds the top-left corner of the popup: its Hyprland position and scale
               ([$m[] | select($s[3] >= .xx and $s[3] < .xx + .xw and $s[4] >= .xy and $s[4] < .xy + .xh)] | first) as $o
               | select($o != null)
-              | "\(.address) \(($s[0] / $o.p) | floor) \(($s[1] / $o.p) | floor) \(.floating) popup \((($o.hx + ($s[3] - $o.xx) / $o.p) | floor)),\((($o.hy + ($s[4] - $o.xy) / $o.p) | floor))"
+              | "\(.address) \(($s[0] / $o.p) | floor) \(($s[1] / $o.p) | floor) \(.floating) popup \((($o.hx + ($s[3] - $o.xx) / $o.p) | floor)),\((($o.hy + ($s[4] - $o.xy) / $o.p) | floor)) \(.at[0]),\(.at[1]),\(.size[0]),\(.size[1])"
             else
               ($m[.monitor | tostring].p // 1) as $p
               | "\(.address) \(($s[0] / $p) | floor) \(($s[1] / $p) | floor) \(.floating) \($s[2]) \(.workspace.name == "special:oe-winapp-hidden")"

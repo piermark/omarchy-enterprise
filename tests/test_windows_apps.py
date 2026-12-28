@@ -729,6 +729,17 @@ sleep 0.2; kill $GEOMETRY_PID 2>/dev/null; pkill -P $GEOMETRY_PID 2>/dev/null; t
         self.assertIn("x = 322, y = 158", calls)
         self.assertIn('x = 180, y = 300, relative = false, window = "address:0xb2"', calls)
         self.assertNotIn("0xa1", calls)
+        # Already where Windows has it: nothing to do. Back at Hyprland's own place (the popup was hidden and shown
+        # again): placed again
+        for where, again in (([180, 300], False), ([2402, 245], True)):
+            clients = json.loads((d / "clients.json").read_text())
+            clients[1].update({"at": where, "size": [322, 158] if not again else [1100, 734]})
+            (d / "clients.json").write_text(json.dumps(clients))
+            (d / "calls").unlink(missing_ok=True)
+            (q / "geometry.txt").unlink(missing_ok=True)
+            r = self.run_bash(d, script.replace("-s {d}/calls ]]".format(d=d), "-s {d}/calls || $i -gt 20 ]]".format(d=d)))
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertEqual((d / "calls").exists(), again, where)
 
     def test_one_monitor(self):
         d = self.tools_dir([" 0: +*eDP-1 1920/344x1200/215+0+0  eDP-1"], [self.mon(0, "eDP-1", 0, 0, 1920, 1200)],

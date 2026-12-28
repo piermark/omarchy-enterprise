@@ -2,7 +2,7 @@
 
 ## Omarchy Enterprise 1.3.0
 
-Packages `omarchy-enterprise 1.3.0-9` and `omarchy-enterprise-rdp 1.3.0-2`, tested on Omarchy 4.6.1.
+Packages `omarchy-enterprise 1.3.0-10` and `omarchy-enterprise-rdp 1.3.0-2`, tested on Omarchy 4.6.1.
 Covered by the offline regression tests (895 for the console, 900 for Remote Desktop). Tried on the reference
 workstation: the keyboard over Remote Desktop, the Windows apps on two monitors (placement, title bars, helper windows),
 the VM suspension when no app is open. GPU passthrough is experimental and has not been tried on a real PC with two
@@ -47,7 +47,8 @@ GPUs.
 - Large black boxes over Edge (and other apps) while moving the mouse over a page: the transparent popups Windows opens
   (hover cards, link and status bubbles, menus) were placed by Hyprland as large cascaded floating windows, and that
   size was sent back to Windows. Popups (no title bar and no sizing border, or tool windows) now keep the size and
-  place Windows gives them, in Windows and in Omarchy.
+  place Windows gives them, in Windows and in Omarchy, also when Windows hides and shows the same popup again (Edge's
+  link bubble came back large and cascaded).
 - The shadows under menus and tooltips (separate translucent windows in Windows 11) and the fade and slide animations of
   menus and tooltips reached Omarchy as black translucent boxes: they are turned off for the account the apps run in
   (as the transparency effects already were), and shadows still open are hidden.
