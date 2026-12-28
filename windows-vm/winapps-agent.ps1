@@ -96,7 +96,9 @@ if((TH) -gt 0){$tell=$true}
 # their hardware acceleration is turned off in the browser's own setting (Local State, while it is not running) and each
 # start from here passes --disable-gpu.
 $cr=@{msedge="$env:LOCALAPPDATA\Microsoft\Edge\User Data\Local State";chrome="$env:LOCALAPPDATA\Google\Chrome\User Data\Local State"}
-function NG{foreach($k in $cr.Keys){$f=$cr[$k];if(-not (Test-Path -LiteralPath $f) -or (Get-Process -Name $k -ErrorAction SilentlyContinue)){continue}
+# With a real GPU given to the VM (gpu.txt from the launcher) nothing is turned off.
+$hw=Test-Path -LiteralPath "$q\gpu.txt";if($hw){L 'GPU in the VM: browsers keep their hardware acceleration'}
+function NG{if($hw){return};foreach($k in $cr.Keys){$f=$cr[$k];if(-not (Test-Path -LiteralPath $f) -or (Get-Process -Name $k -ErrorAction SilentlyContinue)){continue}
  try{$j=[IO.File]::ReadAllText($f);$o=$j
   if($j -match '"hardware_acceleration_mode"\s*:\s*\{\s*"enabled"\s*:\s*true'){$j=$j -replace '("hardware_acceleration_mode"\s*:\s*\{\s*"enabled"\s*:\s*)true','${1}false'}
   elseif($j -notmatch '"hardware_acceleration_mode"' -and $j.StartsWith('{')){$j='{"hardware_acceleration_mode":{"enabled":false},'+$j.Substring(1)}
@@ -114,7 +116,7 @@ while($true){
   $a='';if($p.Contains("`t")){$a=$p.Substring($p.IndexOf("`t")+1);$p=$p.Substring(0,$p.IndexOf("`t"))}
   if($p -eq '#scan'){S;$scanned=$true;$start=Get-Date}
   elseif($p -match '^[A-Za-z]:\\[^"<>|*?\x00-\x1f]+\.[Ee][Xx][Ee]$' -and $p -notmatch '\.\.'){
-   $gx=@();if([IO.Path]::GetFileNameWithoutExtension($p) -in @('msedge','chrome')){NG;$gx=@('--disable-gpu','--disable-gpu-compositing')}
+   $gx=@();if(-not $hw -and [IO.Path]::GetFileNameWithoutExtension($p) -in @('msedge','chrome')){NG;$gx=@('--disable-gpu','--disable-gpu-compositing')}
    if($a -eq ''){try{if($gx){Start-Process -FilePath $p -ArgumentList $gx}else{Start-Process -FilePath $p};L "run $p"}catch{L "fail $p $($_.Exception.Message)"}}
    elseif($a -match '^\\\\tsclient\\home\\[^"\x00-\x1f]+$' -and $a -notmatch '\\\.\.(\\|$)'){
     # a PowerShell script runs with -File (execution policy applies) in a window that stays open

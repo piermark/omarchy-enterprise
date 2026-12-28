@@ -1206,6 +1206,9 @@ def _gpu_passthrough_rows(center, box):
     rows.add(Adw.ActionRow(title=_("Graphics cards"), subtitle=state["gpus"] or _("None found"), subtitle_lines=2))
     rows.add(Adw.ActionRow(title=_("Check"), subtitle=state["verdict"], subtitle_lines=4))
     rows.add(Adw.ActionRow(title=_("Setup"), subtitle=_("Done") if state["setup_done"] else _("Not done")))
+    rows.add(Adw.ActionRow(title=_("GPU in the Windows VM"),
+                           subtitle=_("Yes: Windows (GPU) in the menu opens the Windows desktop with Looking Glass")
+                           if state.get("in_vm") else _("No")))
 
     def run(action):
         try:
@@ -1215,6 +1218,26 @@ def _gpu_passthrough_rows(center, box):
 
     def ask(title, text, action):
         return lambda: dialog(center.window, title, text, _("Open the terminal"), lambda: run(action))
+
+    # The one button: GPU to the VM, VM made again with the GPU and Looking Glass (same Windows disk), then the VM and
+    # Looking Glass start. Its opposite gives the GPU back.
+    main = Gtk.Box(spacing=8)
+    use = button(_("Use the GPU in the VM"), ask(
+        _("Use the GPU in the Windows VM?"),
+        _("A terminal opens. It installs Looking Glass if it is missing (after asking), shuts the Windows VM down "
+          "(save your work first), gives the GPU to the VM and adds it to the VM with Looking Glass without touching "
+          "the Windows disk, turns the automatic suspension of the VM off, then starts Windows and Looking Glass. "
+          "sudo asks for your password."), "use-in-vm"))
+    use.add_css_class("suggested-action")
+    use.set_sensitive(state.get("can_use_in_vm", False))
+    main.append(use)
+    back = button(_("Give the GPU back to Omarchy…"), ask(
+        _("Take the GPU out of the Windows VM?"),
+        _("A terminal opens: the Windows VM is shut down (save your work first) and made again without the GPU (same "
+          "disk), the automatic suspension is set as before and the GPU goes back to Omarchy."), "stop-using-in-vm"))
+    back.set_sensitive(state.get("in_vm", False))
+    main.append(back)
+    box.append(main)
 
     actions = Gtk.Box(spacing=8)
     setup = button(_("Set up (experimental)…"), ask(

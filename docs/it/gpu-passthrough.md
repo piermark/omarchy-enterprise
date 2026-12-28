@@ -95,6 +95,33 @@ finché un programma, comprese le sessioni remote, usa la GPU per Windows. Le co
 interessate. Anche le sessioni remote leggono le variabili GPU che la configurazione scrive in `~/.config/uwsm/env*`;
 non è stato provato su un PC con due GPU.
 
+## Usare la GPU nella VM Windows (un pulsante)
+
+Dopo la configurazione e il riavvio, **Centro di controllo → VM Windows → Usa la GPU nella VM** (oppure
+`omarchy-enterprise gpu use-in-vm` in un terminale) fa tutto in un terminale; sudo chiede la password:
+
+1. controlla che la configurazione sia fatta e installa Looking Glass se manca (prima elenca i pacchetti e chiede);
+2. spegne la VM Windows (prima salva il lavoro), dà la GPU alla VM (`gpu mode vm`, con i suoi controlli: nessun
+   monitor, nessun programma sulla GPU) e aggiunge `/etc/omarchy-enterprise/windows-gpu-compose.yml` ai file docker
+   compose della VM: la GPU e la sua funzione audio, la memoria condivisa di Looking Glass e SPICE (tastiera, mouse,
+   audio, appunti). Il container viene ricreato con esso; **il disco di Windows non viene toccato**: la modifica è
+   rifiutata se i file compose darebbero al container cartelle diverse da quelle che ha ora. La sospensione
+   automatica della VM viene spenta (non funziona con una GPU passata) e il valore precedente viene conservato;
+3. avvia Windows e Looking Glass. Nel menu compare **Windows (GPU)**: la volta successiva ripete gli stessi passi (la
+   VM e Looking Glass).
+
+La prima volta, in Windows: installa il driver della scheda video (NVIDIA o AMD) e il programma host di Looking Glass,
+e collega un monitor o un adattatore "dummy" (HDMI/DisplayPort) alla scheda: Looking Glass mostra quello che mostra
+quell'uscita. Giochi e programmi 3D girano sul desktop intero di Windows in Looking Glass. Le app Windows del menu
+continuano a funzionare (RemoteApp) e disegnano sulla GPU, anche Edge e Chrome (la loro accelerazione hardware non
+viene più spenta); la loro immagine però passa dal Desktop remoto, quindi per i giochi è meglio Looking Glass. I giochi
+con anti-cheat spesso rifiutano di girare in una macchina virtuale.
+
+**Restituisci la GPU a Omarchy…** (`omarchy-enterprise gpu stop-using-in-vm`) annulla tutto: la VM viene ricreata dai
+suoi file compose (stesso disco), la sospensione torna come prima, la GPU torna al PC e la voce di menu viene tolta.
+Il pulsante richiede una VM Windows creata con docker compose (lo sono quella di Omarchy e quella di Omarchy
+Enterprise); per un altro container spiega il motivo e non cambia nulla. Non ancora provato su un PC vero con due GPU.
+
 ## Looking Glass (facoltativo)
 
 Looking Glass mostra il desktop Windows della GPU passata alla VM in una finestra di Omarchy. Serve un monitor o un

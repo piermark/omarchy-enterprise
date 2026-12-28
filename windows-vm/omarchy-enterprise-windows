@@ -25,12 +25,12 @@ set -uo pipefail
 
 SYS_CONF=/etc/omarchy-enterprise/windows-vm.conf
 CONTAINER=windows HOST=127.0.0.1 PORT=3389 WAIT=240 TITLE="Windows" CERT_FINGERPRINT="" KRB5_CONFIG_FILE=""
-DOMAIN_LOGIN=yes DOMAIN_NETBIOS="" PRESTART=apps SUSPEND_AFTER_MINUTES=15 APP_GRAPHICS=classic APP_TITLE_BARS=omarchy
+DOMAIN_LOGIN=yes DOMAIN_NETBIOS="" PRESTART=apps SUSPEND_AFTER_MINUTES=15 APP_GRAPHICS=classic APP_TITLE_BARS=omarchy GPU_PASSTHROUGH=off
 if [[ -r $SYS_CONF ]]; then
   while IFS='=' read -r key value; do
     value=${value%\"}; value=${value#\"}
     case $key in
-      CONTAINER|HOST|PORT|WAIT|TITLE|CERT_FINGERPRINT|KRB5_CONFIG_FILE|DOMAIN_LOGIN|DOMAIN_NETBIOS|PRESTART|SUSPEND_AFTER_MINUTES|APP_GRAPHICS|APP_TITLE_BARS) printf -v "$key" '%s' "$value" ;;
+      CONTAINER|HOST|PORT|WAIT|TITLE|CERT_FINGERPRINT|KRB5_CONFIG_FILE|DOMAIN_LOGIN|DOMAIN_NETBIOS|PRESTART|SUSPEND_AFTER_MINUTES|APP_GRAPHICS|APP_TITLE_BARS|GPU_PASSTHROUGH) printf -v "$key" '%s' "$value" ;;
     esac
   done < <(grep -E '^[A-Z0-9_]+=' "$SYS_CONF")
 fi
@@ -451,7 +451,9 @@ if [[ -n $APP_PATH ]]; then
   # No fixed window class: FreeRDP then names each window RAIL:<window id> (the Windows window handle), which Hyprland
   # keeps as its initial class. The launcher sends that id with each window's place, so the starter in Windows finds
   # windows without a title or with the same title as another; the watcher then gives the window its app class.
-  ( umask 077; printf '%s\n' "$APP_TITLE_BARS" > "$QUEUE/titlebars.txt" )
+  ( umask 077; printf '%s\n' "$APP_TITLE_BARS" > "$QUEUE/titlebars.txt"
+    # a real GPU in the VM (gpu use-in-vm): Edge and Chrome keep their hardware acceleration
+    if [[ $GPU_PASSTHROUGH =~ ^(vfio|sriov)$ ]]; then echo gpu > "$QUEUE/gpu.txt"; else rm -f "$QUEUE/gpu.txt"; fi )
   [[ $APP_GRAPHICS == classic ]] && RDP_ARGS+=(-gfx /bpp:32)
   # Windows draws RemoteApp windows only inside the session's desktop (1024x768 unless told otherwise): a
   # maximized or tiled app bigger than that is cut. The desktop spans the Omarchy monitors (pixels; the

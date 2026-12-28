@@ -95,7 +95,10 @@ class AgentSyntaxTests(unittest.TestCase):
         # the browser setting is changed only while the browser is not running, before the first app and before each start
         self.assertIn("(Get-Process -Name $k -ErrorAction SilentlyContinue)){continue}", agent)
         self.assertIn("\nNG\nwhile($true){", agent)
-        start = agent.index("if([IO.Path]::GetFileNameWithoutExtension($p) -in @('msedge','chrome')){NG;$gx=@('--disable-gpu','--disable-gpu-compositing')}")
+        start = agent.index("if(-not $hw -and [IO.Path]::GetFileNameWithoutExtension($p) -in @('msedge','chrome')){NG;$gx=@('--disable-gpu','--disable-gpu-compositing')}")
+        # with a real GPU in the VM (gpu.txt) the browsers keep it
+        self.assertIn('$hw=Test-Path -LiteralPath "$q\\gpu.txt"', agent)
+        self.assertIn("function NG{if($hw){return};", agent)
         self.assertGreater(start, loop)
         self.assertIn("Start-Process -FilePath $p -ArgumentList $gx", agent)
         self.assertIn("$r=@($gx)+@('\"'+$a+'\"')", agent)

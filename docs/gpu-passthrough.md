@@ -94,6 +94,33 @@ a remote session included, uses the GPU for Windows. Connections to the workstat
 variables the setup writes to `~/.config/uwsm/env*` are also read by remote sessions; this has not been tried on a
 PC with two GPUs.
 
+## Use the GPU in the Windows VM (one button)
+
+After the setup and the restart, **Control Center → Windows VM → Use the GPU in the VM** (or
+`omarchy-enterprise gpu use-in-vm` in a terminal) does everything in one terminal; sudo asks for the password:
+
+1. checks that the setup is done and installs Looking Glass if it is missing (it lists the packages and asks first);
+2. shuts the Windows VM down (save your work first), gives the GPU to the VM (`gpu mode vm`, with its checks: no
+   monitor, no program on the GPU) and adds `/etc/omarchy-enterprise/windows-gpu-compose.yml` to the VM's own
+   docker compose files: the GPU and its audio function, the Looking Glass shared memory and SPICE (keyboard, mouse,
+   sound, clipboard). The container is made again with it; **the Windows disk is not touched**: the change is refused
+   if the compose files would give the container any other folder than it has now. The automatic suspension of the
+   VM is turned off (it does not work with a passed-through GPU) and its previous value is kept;
+3. starts Windows and Looking Glass. **Windows (GPU)** is added to the menu: it opens the same steps (the VM and
+   Looking Glass) next time.
+
+The first time, in Windows: install the driver of the graphics card (NVIDIA or AMD) and the Looking Glass host
+program, and connect a monitor or a dummy plug (HDMI/DisplayPort) to the card: Looking Glass shows what that output
+shows. Games and 3D programs run on the full Windows desktop in Looking Glass. Windows apps from the menu keep working
+(RemoteApp) and draw on the GPU, also Edge and Chrome (their hardware acceleration is no longer turned off); their
+picture still travels over Remote Desktop, so games are better in Looking Glass. Games with anti-cheat often refuse
+to run in a virtual machine.
+
+**Give the GPU back to Omarchy…** (`omarchy-enterprise gpu stop-using-in-vm`) undoes it: the VM is made again from its
+own compose files (same disk), the suspension is set as before, the GPU goes back to the host and the menu entry is
+removed. The button needs a Windows VM made by docker compose (the VM of Omarchy and of Omarchy Enterprise are); for
+another container it explains why and changes nothing. Not yet tried on a real PC with two GPUs.
+
 ## Looking Glass (optional)
 
 Looking Glass shows the Windows desktop of the passed-through GPU in an Omarchy window. It needs a monitor or a

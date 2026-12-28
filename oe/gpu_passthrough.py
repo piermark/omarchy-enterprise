@@ -637,10 +637,13 @@ def looking_glass(action: str) -> int:
         code = subprocess.call([script("omarchy-looking-glass-install")])
         _sudo("settle")
         return code
+    from . import gpu_vm
     conf = _vm_conf()
     env = dict(os.environ, OE_WINDOWS_CONTAINER=conf.get("CONTAINER") or "windows")
     if conf.get("COMPOSE_FILE"):
         env["OE_WINDOWS_COMPOSE"] = conf["COMPOSE_FILE"]
+    if gpu_vm.in_use():
+        env["OE_WINDOWS_COMPOSE"] = str(gpu_vm.OVERRIDE)   # the compose file with the Looking Glass device
     return subprocess.call([script("omarchy-looking-glass-launch")], env=env)
 
 
@@ -654,6 +657,8 @@ PANEL_ACTIONS = {
     "host": ["mode", "host"],
     "none": ["mode", "none"],
     "looking-glass": ["looking-glass", "install"],
+    "use-in-vm": ["use-in-vm"],
+    "stop-using-in-vm": ["stop-using-in-vm"],
 }
 
 
@@ -676,7 +681,11 @@ def panel_state(report: dict | None = None) -> dict:
     report = report if report is not None else diagnose()
     two = len(report.get("gpus", [])) >= 2
     done = bool(report.get("setup", {}).get("files")) or bool(configured_gpu())
+    from . import gpu_vm
+    in_vm = gpu_vm.in_use()
     return {
+        "in_vm": in_vm,
+        "can_use_in_vm": two and done,
         "verdict": report.get("verdict", ""),
         "gpus": ", ".join(f"{g.get('vendor_name', '?')} {g.get('pci', '')}" for g in report.get("gpus", [])),
         "setup_done": done,
@@ -705,7 +714,12 @@ def add_arguments(commands) -> None:
     persistent.add_argument("value", nargs="?", choices=("on", "off"))
     lg = actions.add_parser("looking-glass", help="optional: the Windows desktop on the GPU of the VM")
     lg.add_argument("action", choices=("status", "install", "launch"))
-    for hidden in ("backup", "restore", "settle"):
+    use = actions.add_parser("use-in-vm", help="one step: GPU to the Windows VM, VM with Looking Glass, then starts "
+                                               "the VM and Looking Glass (after the setup)")
+    use.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
+    back = actions.add_parser("stop-using-in-vm", help="undo use-in-vm: VM without the GPU, GPU back to the host")
+    back.add_argument("--yes", action="store_true", help=argparse.SUPPRESS)
+    for hidden in ("backup", "restore", "settle", "vm-apply", "vm-remove"):
         h = actions.add_parser(hidden)
         if hidden == "backup":
             h.add_argument("--user", required=True)
@@ -739,6 +753,12 @@ def main(args) -> int:
             return setup(args.yes)
         if command == "looking-glass":
             return looking_glass(args.action)
+        if command == "use-in-vm":
+            from . import gpu_vm
+            return gpu_vm.use_in_vm(args.yes)
+        if command == "stop-using-in-vm":
+            from . import gpu_vm
+            return gpu_vm.stop_using_in_vm(args.yes)
         if command in ("mode", "persistent") and (args.mode if command == "mode" else args.value) is None:
             target = [script("omarchy-gpu-passthrough-bind"), command]
             return subprocess.call(target)
@@ -763,7 +783,11 @@ def main(args) -> int:
         if command == "settle":
             print(settle())
             return 0
+        if command in ("vm-apply", "vm-remove"):
+            from . import gpu_vm
+            print("\n".join(gpu_vm.apply() if command == "vm-apply" else gpu_vm.remove()))
+            return 0
         return 2
-    except (ValueError, RuntimeError, OSError) as error:
+    except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as error:
         print(f"omarchy-enterprise gpu: {error}", file=sys.stderr)
         return 1

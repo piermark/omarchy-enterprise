@@ -6037,3 +6037,27 @@ msgstr "Installare Looking Glass?"
 
 msgid "Only for the whole Windows desktop while the GPU is given to the VM; Windows apps keep using RemoteApp. A terminal opens and lists the packages (some from the AUR, community packages) before installing them."
 msgstr "Serve solo per il desktop Windows completo mentre la GPU è assegnata alla VM; le app Windows continuano a usare RemoteApp. Si apre un terminale che elenca i pacchetti (alcuni dall'AUR, pacchetti della comunità) prima di installarli."
+
+msgid "GPU in the Windows VM"
+msgstr "GPU nella VM Windows"
+
+msgid "Yes: Windows (GPU) in the menu opens the Windows desktop with Looking Glass"
+msgstr "Sì: Windows (GPU) nel menu apre il desktop di Windows con Looking Glass"
+
+msgid "Use the GPU in the VM"
+msgstr "Usa la GPU nella VM"
+
+msgid "Use the GPU in the Windows VM?"
+msgstr "Usare la GPU nella VM Windows?"
+
+msgid "A terminal opens. It installs Looking Glass if it is missing (after asking), shuts the Windows VM down (save your work first), gives the GPU to the VM and adds it to the VM with Looking Glass without touching the Windows disk, turns the automatic suspension of the VM off, then starts Windows and Looking Glass. sudo asks for your password."
+msgstr "Si apre un terminale. Installa Looking Glass se manca (dopo averlo chiesto), spegne la VM Windows (prima salva il lavoro), dà la GPU alla VM e la aggiunge alla VM con Looking Glass senza toccare il disco di Windows, spegne la sospensione automatica della VM, poi avvia Windows e Looking Glass. sudo chiede la tua password."
+
+msgid "Give the GPU back to Omarchy…"
+msgstr "Restituisci la GPU a Omarchy…"
+
+msgid "Take the GPU out of the Windows VM?"
+msgstr "Togliere la GPU dalla VM Windows?"
+
+msgid "A terminal opens: the Windows VM is shut down (save your work first) and made again without the GPU (same disk), the automatic suspension is set as before and the GPU goes back to Omarchy."
+msgstr "Si apre un terminale: la VM Windows viene spenta (prima salva il lavoro) e ricreata senza la GPU (stesso disco), la sospensione automatica torna come prima e la GPU torna a Omarchy."
