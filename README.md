@@ -6,7 +6,7 @@
 
 Created by **[Marco Porro](https://www.marcoporro.it)** ([x.com/MarcoPorro](https://x.com/MarcoPorro) · [www.marcoporro.it](https://www.marcoporro.it))
 
-Repository: **[github.com/piermark/omarchy-enterprise](https://github.com/piermark/omarchy-enterprise)** · Version **1.3.0** (tag `v1.3.0`, packages `omarchy-enterprise 1.3.0-12` and `omarchy-enterprise-rdp 1.3.0-2`) · License **[MIT](LICENSE)**
+Repository: **[github.com/piermark/omarchy-enterprise](https://github.com/piermark/omarchy-enterprise)** · Version **1.3.0** (tag `v1.3.0`, packages `omarchy-enterprise 1.3.0-13` and `omarchy-enterprise-rdp 1.3.0-2`) · License **[MIT](LICENSE)**
 
 **Tested on Omarchy 4.6.1** (Hyprland 0.57) on a physical workstation joined to a real Active Directory domain.
 
@@ -469,7 +469,7 @@ Download from **[Releases](https://github.com/piermark/omarchy-enterprise/releas
 | `Omarchy-Enterprise-User-Guide.pdf` | Illustrated user guide (9 pages, English) |
 | `SHA256SUMS` / `SHA256SUMS.asc` | Checksums and their detached OpenPGP signature |
 | `omarchy-enterprise-signing-key.asc` / `release-keyring.gpg` | Public release signing key (armored / binary keyring for `gpgv`) |
-| `omarchy-enterprise-1.3.0-12-any.pkg.tar.zst` (+ `.sig`) | Signed prebuilt package, served by the [signed pacman repository](#install) |
+| `omarchy-enterprise-1.3.0-13-any.pkg.tar.zst` (+ `.sig`) | Signed prebuilt package, served by the [signed pacman repository](#install) |
 | `omarchy-enterprise-rdp-1.3.0-2-x86_64.pkg.tar.zst` (+ `.sig`) | Signed Remote Desktop service package (optional) |
 
 Release signing key: **Marco Porro (Omarchy Enterprise) &lt;piermark@gmail.com&gt;**, Ed25519,
@@ -489,7 +489,7 @@ sha256sum -c --ignore-missing SHA256SUMS                  # every downloaded fil
 > The signed package is available from the [signed pacman repository](https://piermark.github.io/omarchy-enterprise/x86_64/).
 > Requires x86_64 Omarchy 4.6 or 4.5 (1.3.0; its 1.2.4 base was tested on Omarchy 4.6.1). Keep Pacman signature verification enabled.
 
-1. Download `omarchy-enterprise-1.3.0-12-any.pkg.tar.zst` (and, for Remote Desktop,
+1. Download `omarchy-enterprise-1.3.0-13-any.pkg.tar.zst` (and, for Remote Desktop,
    `omarchy-enterprise-rdp-1.3.0-2-x86_64.pkg.tar.zst`), their `.sig`, `SHA256SUMS`,
    `SHA256SUMS.asc` and the public key, then verify them as shown above.
 2. Trust the release key in Pacman's keyring and install:
@@ -497,7 +497,7 @@ sha256sum -c --ignore-missing SHA256SUMS                  # every downloaded fil
    ```sh
    sudo pacman-key --add omarchy-enterprise-signing-key.asc
    sudo pacman-key --lsign-key CDBB05E013F4F1E8BBE8F0006E3D9649B45ADEC7
-   sudo pacman -U omarchy-enterprise-1.3.0-12-any.pkg.tar.zst
+   sudo pacman -U omarchy-enterprise-1.3.0-13-any.pkg.tar.zst
    # optional, on a domain-joined workstation:
    sudo pacman -U omarchy-enterprise-rdp-1.3.0-2-x86_64.pkg.tar.zst
    sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
@@ -520,7 +520,7 @@ sha256sum -c --ignore-missing SHA256SUMS                  # every downloaded fil
    review the Standalone profile. Check `omarchy-enterprise --version` reports `v1.3.0`.
 4. **Uninstall:** `sudo pacman -Rns omarchy-enterprise`. Review and roll back any
    deployed policy with `omarchy-enterprise-admin operational rollback` first.
-   `1.3.0-12` upgrades every 1.2.4, 1.2.3, 1.2.2, 1.2.1, 1.2.0, 1.0.0, 0.6.0 and 0.5.0 package and earlier laboratory builds. Remove Remote Desktop with `sudo pacman -Rns omarchy-enterprise-rdp`.
+   `1.3.0-13` upgrades every 1.2.4, 1.2.3, 1.2.2, 1.2.1, 1.2.0, 1.0.0, 0.6.0 and 0.5.0 package and earlier laboratory builds. Remove Remote Desktop with `sudo pacman -Rns omarchy-enterprise-rdp`.
 
 ## Build the package from source
 
@@ -532,7 +532,7 @@ tar -xzf omarchy-enterprise-1.3.0-source.tar.gz
 cd omarchy-enterprise
 sha256sum -c SOURCE-SHA256SUMS
 cd packaging && makepkg --syncdeps      # runs the tests in check()
-sudo pacman -U omarchy-enterprise-1.3.0-12-any.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-1.3.0-13-any.pkg.tar.zst
 ```
 
 The Remote Desktop package builds offline from its source bundle (Rust 1.94 or later,

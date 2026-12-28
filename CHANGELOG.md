@@ -2,8 +2,8 @@
 
 ## Omarchy Enterprise 1.3.0
 
-Packages `omarchy-enterprise 1.3.0-12` and `omarchy-enterprise-rdp 1.3.0-2`, tested on Omarchy 4.6.1.
-Covered by the offline regression tests (896 for the console, 900 for Remote Desktop). Tried on the reference
+Packages `omarchy-enterprise 1.3.0-13` and `omarchy-enterprise-rdp 1.3.0-2`, tested on Omarchy 4.6.1.
+Covered by the offline regression tests (897 for the console, 900 for Remote Desktop). Tried on the reference
 workstation: the keyboard over Remote Desktop, the Windows apps on two monitors (placement, title bars, helper windows),
 the VM suspension when no app is open. GPU passthrough is experimental and has not been tried on a real PC with two
 GPUs.
@@ -52,6 +52,8 @@ GPUs.
   that straddles two monitors): it goes to the nearest monitor.
 - A floating app window that went past the edge of its monitor (Edge opening floating, larger than the space left) was
   cut: once it stops moving it is made to fit inside its monitor, as large as it can be (never while it is dragged).
+- Untitled windows (Edge's hover popups that have a sizing border) are treated as popups too: never resized in Windows,
+  and an untitled window not yet recognised as an app is never sent to Windows at Hyprland's size.
 - The shadows under menus and tooltips (separate translucent windows in Windows 11) and the fade and slide animations of
   menus and tooltips reached Omarchy as black translucent boxes: they are turned off for the account the apps run in
   (as the transparency effects already were), and shadows still open are hidden.

@@ -691,8 +691,8 @@ cat {q}/geometry.txt
         q = d / "queue"
         self.geometry(d)
         lines = [line.split("\t") for line in (q / "geometry.txt").read_text().splitlines()]
-        self.assertEqual(lines, [["100", "50", "800", "600", "0003A1B2", "Notepad"], ["900", "50", "400", "300", "0003A1C4", ""],
-                                 ["10", "10", "200", "100", "", "Old"]])
+        # the untitled window not named as an app (RAIL:0003A1C4: a popup) is not sent (1.3.0-13)
+        self.assertEqual(lines, [["100", "50", "800", "600", "0003A1B2", "Notepad"], ["10", "10", "200", "100", "", "Old"]])
 
     def test_popups_keep_the_size_and_place_windows_gives_them(self):
         # Edge's hover popups were placed and sized by Hyprland (a large cascaded floating window), sent back to Windows
@@ -777,6 +777,14 @@ sleep 0.2; kill $GEOMETRY_PID 2>/dev/null; pkill -P $GEOMETRY_PID 2>/dev/null; t
         self.assertIn('x = 1906, y = 1020, relative = false, window = "address:0xc1"', calls)
         self.assertIn('x = 1934, y = 60, relative = false, window = "address:0xc1"', calls)
         self.assertNotIn("0xc2", calls)
+
+    def test_untitled_windows_not_yet_named_are_never_sent_to_windows(self):
+        # An untitled RAIL window (a popup the starter has not listed yet) was sent to Windows at Hyprland's large
+        # cascaded size: a black box. Only titled or named app windows are sent.
+        d = self.tools_dir([" 0: +*eDP-1 1920/344x1200/215+0+0  eDP-1"], [self.mon(0, "eDP-1", 0, 0, 1920, 1200)],
+                           [self.win("Notepad", 0, 100, 50, 800, 600),
+                            self.win("", 0, 410, 173, 1100, 734) | {"class": "RAIL:000302A6", "initialClass": "RAIL:000302A6"}])
+        self.assertEqual(self.geometry(d), [["100", "50", "800", "600"]])
 
     def test_one_monitor(self):
         d = self.tools_dir([" 0: +*eDP-1 1920/344x1200/215+0+0  eDP-1"], [self.mon(0, "eDP-1", 0, 0, 1920, 1200)],

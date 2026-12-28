@@ -298,6 +298,7 @@ sync_geometry() {
         | select(((.class | startswith("oe-winapp")) or (.initialClass | test("^RAIL:[0-9A-Fa-f]+$"))) and .mapped and (.hidden | not))
         | select(.workspace.id as $w | any($ws[]; . == $w)) | select(.workspace.name != "special:oe-winapp-hidden")
         | select((.initialClass | test("^RAIL:")) as $r | ($r and ((.initialClass[5:] | ascii_upcase | sub("^0+"; "")) as $i | any($pops[]; . == $i))) | not)
+        | select(((.class | test("^RAIL:")) and ((.title // "") == "")) | not)
         | $m[.monitor | tostring] as $o | select($o != null)
         | "\(($o.xx + (.at[0] - $o.hx) * $o.p) | floor)\t\(($o.xy + (.at[1] - $o.hy) * $o.p) | floor)\t\((.size[0] * $o.p) | floor)\t\((.size[1] * $o.p) | floor)\t\((.initialClass | capture("^RAIL:(?<h>[0-9A-Fa-f]+)$") | .h) // "")\t\(.title | gsub("[\t\r\n]"; " "))"') || continue
       # Helper windows of the RemoteApp session (rdpinit, ShellAppRuntime) are 0x0 in Windows but became an empty
