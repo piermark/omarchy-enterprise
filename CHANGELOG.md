@@ -8,6 +8,12 @@ workstation: the keyboard over Remote Desktop, the Windows apps on two monitors 
 the VM suspension when no app is open. GPU passthrough is experimental and has not been tried on a real PC with two
 GPUs.
 
+### Installation
+
+- The packages an Active Directory workstation needs (`samba`, `sssd`, `krb5`, `smbclient`) stay optional, because
+  the Standalone profile does not need them; the installation guide (EN/IT) now says when to install them and gives
+  the command, the README points to it and the domain setup's missing-command error includes it (#5, #6).
+
 ### Remote Desktop (`omarchy-enterprise-rdp 1.3.0-2`)
 
 - Colours: with the hardware encoder (VA-API, the usual case) the picture was converted to BT.601 limited range, while

@@ -455,7 +455,7 @@ def preflight(host, profile):
     problems = []
     for tool in ("net", "kinit", "sssctl", "visudo", "testparm"):
         if not host.which(tool):
-            problems.append(f"missing command {tool} (packages samba, sssd, krb5, sudo)")
+            problems.append(f"missing command {tool} (packages samba, sssd, krb5, sudo; install with: sudo pacman -S --needed samba sssd krb5 smbclient)")
     synced = host.run("timedatectl", "show", "-p", "NTPSynchronized", "--value").stdout.strip()
     if synced != "yes":
         problems.append("the clock is not synchronised (NTP): Kerberos needs the domain's time")
