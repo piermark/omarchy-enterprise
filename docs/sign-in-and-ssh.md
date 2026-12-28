@@ -60,6 +60,25 @@ What it changes (each file is backed up and checked; if `sshd -t` fails, everyth
 
 sshd is reloaded: open SSH sessions stay.
 
+## Screens that light up again on the lock screen
+
+Some monitors, often on HDMI, disconnect a few seconds after the screen is switched off and come back
+switched on. On the lock screen, which switches the screens off after a few seconds, they then go dark
+and light up again in a loop. In Sign-in & SSH → *Screens that light up again on the lock screen*,
+*Test the monitors* switches the screens off for about 20 seconds (do not touch mouse or keyboard) and
+shows which monitors disconnected; *Keep connected* adds `video=<connector>:e` to the kernel command
+line through Omarchy (`omarchy-boot-cmdline`), so the monitor in standby is no longer seen as unplugged.
+Restart the PC to use it; *Release* takes it away. From a terminal:
+
+```
+omarchy-enterprise monitors test
+sudo omarchy-enterprise monitors hold HDMI-A-1
+sudo omarchy-enterprise monitors release HDMI-A-1
+```
+
+A connector kept connected stays a screen for Omarchy even when its monitor is unplugged: release it
+before moving the PC to a desk without that monitor.
+
 ## Enterprise Guard
 
 Guard watches these files (and the Remote Desktop settings) and reports any change:

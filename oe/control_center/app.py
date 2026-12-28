@@ -176,6 +176,7 @@ class Center(Adw.Application):
         elif self.route == "access":
             self.body.append(services_page.access_page(self, view.advanced or {}))
             self.body.append(services_page.screen_lock_section(self))
+            self.body.append(services_page.monitor_standby_section(self))
         elif self.route == "grouppolicy":
             self.body.append(services_page.group_policy_page(self, (view.advanced or {}).get("grouppolicy") or {}))
         elif self.route == "firewall":
@@ -184,6 +185,8 @@ class Center(Adw.Application):
             self.body.append(services_page.proxy_page(self, (view.advanced or {}).get("proxy") or {}))
         elif self.route == "vmware":
             self.body.append(services_page.vmware_page(self, (view.advanced or {}).get("vmware") or {}))
+        elif self.route == "printers":
+            self.body.append(services_page.printer_pjl_section(self))
         if self.route == "directory":
             self.body.append(label(_("Machine trust and SSSD validation require an administrator. Service activity and login acceptance are independent.")))
             self.body.append(label("omarchy-enterprise-admin diagnose", "monospace"))

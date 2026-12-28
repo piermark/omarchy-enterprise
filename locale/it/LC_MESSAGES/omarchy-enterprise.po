@@ -6061,3 +6061,90 @@ msgstr "Togliere la GPU dalla VM Windows?"
 
 msgid "A terminal opens: the Windows VM is shut down (save your work first) and made again without the GPU (same disk), the automatic suspension is set as before and the GPU goes back to Omarchy."
 msgstr "Si apre un terminale: la VM Windows viene spenta (prima salva il lavoro) e ricreata senza la GPU (stesso disco), la sospensione automatica torna come prima e la GPU torna a Omarchy."
+
+msgid "Screens that light up again on the lock screen"
+msgstr "Schermi che si riaccendono sulla schermata di blocco"
+
+msgid "Some monitors disconnect a few seconds after the screen switches off, and come back switched on: on the lock screen the screens then go dark and light up again in a loop. The test finds them; keeping their connector connected fixes it from the next restart."
+msgstr "Alcuni monitor si scollegano pochi secondi dopo lo spegnimento dello schermo e tornano accesi: sulla schermata di blocco gli schermi si spengono e si riaccendono di continuo. La prova li trova; tenere collegato il loro connettore risolve dal prossimo riavvio."
+
+msgid "Kept connected"
+msgstr "Tenuto collegato"
+
+msgid "Kept connected after the next restart"
+msgstr "Tenuto collegato dal prossimo riavvio"
+
+msgid "Released after the next restart"
+msgstr "Rilasciato dal prossimo riavvio"
+
+msgid "Disconnects in standby"
+msgstr "Si scollega in standby"
+
+msgid "Release"
+msgstr "Rilascia"
+
+msgid "Monitors"
+msgstr "Monitor"
+
+msgid "Keep connected"
+msgstr "Tieni collegato"
+
+msgid "Last test"
+msgstr "Ultima prova"
+
+msgid "Not available"
+msgstr "Non disponibile"
+
+msgid "Keeping a monitor connected needs Omarchy 4.x."
+msgstr "Tenere collegato un monitor richiede Omarchy 4.x."
+
+msgid "Disconnected in standby: {monitors}. Choose Keep connected, then restart the PC."
+msgstr "Si scollegano in standby: {monitors}. Scegli Tieni collegato, poi riavvia il PC."
+
+msgid "No monitor disconnected in standby."
+msgstr "Nessun monitor si è scollegato in standby."
+
+msgid "Monitor test"
+msgstr "Prova dei monitor"
+
+msgid "Test the monitors"
+msgstr "Prova i monitor"
+
+msgid "Test the monitors?"
+msgstr "Provare i monitor?"
+
+msgid "The screens switch off for about 20 seconds. Do not touch the mouse or the keyboard until they come back."
+msgstr "Gli schermi si spengono per circa 20 secondi. Non toccare mouse e tastiera finché non si riaccendono."
+
+msgid "Test"
+msgstr "Prova"
+
+msgid "Printers that print code instead of the document"
+msgstr "Stampanti che stampano codice invece del documento"
+
+msgid "A network printer added with the generic PostScript driver may print pages of code (%!PS-Adobe...). Adding PJL tells the printer the language before each job; it can be removed again."
+msgstr "Una stampante di rete aggiunta con il driver PostScript generico può stampare pagine di codice (%!PS-Adobe...). Aggiungendo PJL la stampante riceve la lingua prima di ogni lavoro; si può togliere di nuovo."
+
+msgid "No printer queue"
+msgstr "Nessuna stampante"
+
+msgid "PJL added"
+msgstr "PJL aggiunto"
+
+msgid "May print PostScript as text: add PJL"
+msgstr "Può stampare il PostScript come testo: aggiungi PJL"
+
+msgid "PostScript sent to the printer: add PJL if it prints code"
+msgstr "PostScript inviato alla stampante: aggiungi PJL se stampa codice"
+
+msgid "Nothing to do"
+msgstr "Niente da fare"
+
+msgid "Driver not readable"
+msgstr "Driver non leggibile"
+
+msgid "Add PJL"
+msgstr "Aggiungi PJL"
+
+msgid "Remove PJL"
+msgstr "Togli PJL"

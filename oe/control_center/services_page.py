@@ -1579,6 +1579,109 @@ def screen_lock_section(center):
     return box
 
 
+def monitor_standby_section(center):
+    """Sign-in & SSH page: monitors that disconnect in standby (screens lighting up again on the lock screen)."""
+    from .. import monitor_standby as ms
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(
+        box, _("Screens that light up again on the lock screen"),
+        _("Some monitors disconnect a few seconds after the screen switches off, and come back switched on: on the "
+          "lock screen the screens then go dark and light up again in a loop. The test finds them; keeping their "
+          "connector connected fixes it from the next restart."))
+    info = ms.status()
+    test = info.get("last_test") or {}
+    flapping = test.get("disconnected") or []
+    connected = [c["name"] for c in info["connectors"] if c["status"] == "connected"]
+    for name in sorted(set(connected) | set(info["held_next_boot"])):
+        if name in info["held_now"] and name in info["held_next_boot"]:
+            state_text = _("Kept connected")
+        elif name in info["held_next_boot"]:
+            state_text = _("Kept connected after the next restart")
+        elif name in info["held_now"]:
+            state_text = _("Released after the next restart")
+        elif name in flapping:
+            state_text = _("Disconnects in standby")
+        elif test:
+            state_text = _("OK")
+        else:
+            state_text = _("Not tested")
+        row = Adw.ActionRow(title=name, subtitle=state_text)
+        if info["boot_tools"]:
+            if name in info["held_next_boot"]:
+                row.add_suffix(button(_("Release"), lambda n=name: _run_oe_admin(
+                    center, _("Monitors"), ["monitors", "release", n], timeout=900)))
+            else:
+                hold_button = button(_("Keep connected"), lambda n=name: _run_oe_admin(
+                    center, _("Monitors"), ["monitors", "hold", n], timeout=900))
+                if name in flapping:
+                    hold_button.add_css_class("suggested-action")
+                row.add_suffix(hold_button)
+        rows.add(row)
+    if test:
+        rows.add(Adw.ActionRow(title=_("Last test"), subtitle=test.get("when", "")))
+    if not info["boot_tools"]:
+        rows.add(Adw.ActionRow(title=_("Not available"), subtitle=_("Keeping a monitor connected needs Omarchy 4.x.")))
+
+    def run_test():
+        def operation(_token):
+            try:
+                result = ms.run_test(out=lambda _line: None)
+            except (RuntimeError, OSError) as error:
+                return False, str(error)
+            found = result["disconnected"]
+            if found:
+                return True, _("Disconnected in standby: {monitors}. Choose Keep connected, then restart the PC.").format(
+                    monitors=", ".join(found))
+            return True, _("No monitor disconnected in standby.")
+
+        def finished(value):
+            _result(center, _("Monitor test"), *value)
+            center.refresh()
+
+        center.work(operation, finished, cancellable=False)
+
+    actions = Gtk.Box(spacing=8)
+    actions.append(button(_("Test the monitors"), lambda: dialog(
+        center.window, _("Test the monitors?"),
+        _("The screens switch off for about 20 seconds. Do not touch the mouse or the keyboard until they come back."),
+        _("Test"), run_test)))
+    box.append(actions)
+    return box
+
+
+def printer_pjl_section(center):
+    """Printers page: generic PostScript queues that print the code as text."""
+    from .. import printer_pjl as pp
+    box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+    rows = _section(
+        box, _("Printers that print code instead of the document"),
+        _("A network printer added with the generic PostScript driver may print pages of code (%!PS-Adobe...). "
+          "Adding PJL tells the printer the language before each job; it can be removed again."))
+    items = pp.status()
+    if not items:
+        rows.add(Adw.ActionRow(title=_("No printer queue")))
+    labels = {
+        "pjl": _("PJL added"),
+        "suggested": _("May print PostScript as text: add PJL"),
+        "possible": _("PostScript sent to the printer: add PJL if it prints code"),
+        "not-needed": _("Nothing to do"),
+        "unknown": _("Driver not readable"),
+    }
+    for item in items:
+        row = Adw.ActionRow(title=item["queue"], subtitle=f"{item['model'] or '?'} - {labels[item['advice']]}")
+        if item["advice"] in ("suggested", "possible"):
+            add = button(_("Add PJL"), lambda q=item["queue"]: _run_oe_admin(
+                center, _("Printers"), ["printers", "pjl", "add", q]))
+            if item["advice"] == "suggested":
+                add.add_css_class("suggested-action")
+            row.add_suffix(add)
+        elif item["advice"] == "pjl":
+            row.add_suffix(button(_("Remove PJL"), lambda q=item["queue"]: _run_oe_admin(
+                center, _("Printers"), ["printers", "pjl", "remove", q])))
+        rows.add(row)
+    return box
+
+
 def network_drives_section(center):
     """File Servers page: opt-in asynchronous network drives at login per AD group."""
     from .. import network_drives

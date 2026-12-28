@@ -2,8 +2,8 @@
 
 ## Omarchy Enterprise 1.3.0
 
-Packages `omarchy-enterprise 1.3.0-6` and `omarchy-enterprise-rdp 1.3.0-2`, tested on Omarchy 4.6.1.
-Covered by the offline regression tests (879 for the console, 900 for Remote Desktop). Tried on the reference
+Packages `omarchy-enterprise 1.3.0-7` and `omarchy-enterprise-rdp 1.3.0-2`, tested on Omarchy 4.6.1.
+Covered by the offline regression tests (892 for the console, 900 for Remote Desktop). Tried on the reference
 workstation: the keyboard over Remote Desktop, the Windows apps on two monitors (placement, title bars, helper windows),
 the VM suspension when no app is open. GPU passthrough is experimental and has not been tried on a real PC with two
 GPUs.
@@ -13,6 +13,17 @@ GPUs.
 - The packages an Active Directory workstation needs (`samba`, `sssd`, `krb5`, `smbclient`) stay optional, because
   the Standalone profile does not need them; the installation guide (EN/IT) now says when to install them and gives
   the command, the README points to it and the domain setup's missing-command error includes it (#5, #6).
+
+### Screens and printers
+
+- Screens that go dark and light up again on the lock screen: some monitors (seen with one on HDMI) disconnect a few
+  seconds after the screen is switched off and come back switched on, which wakes every screen; the lock screen switches
+  them off again after 5 seconds, in a loop. Sign-in & SSH → *Test the monitors* finds them, *Keep connected* adds
+  `video=<connector>:e` to the kernel command line through Omarchy's boot tools (from the next restart; *Release* takes
+  it away). Also `omarchy-enterprise monitors status|test|hold|release`.
+- A network printer with the generic PostScript driver printing pages of code (`%!PS-Adobe...`): Printers → *Add PJL*
+  tells the printer the language before each job (`@PJL ENTER LANGUAGE = POSTSCRIPT`), *Remove PJL* puts the previous
+  driver back. Also `omarchy-enterprise printers status|pjl add|pjl remove`.
 
 ### Remote Desktop (`omarchy-enterprise-rdp 1.3.0-2`)
 

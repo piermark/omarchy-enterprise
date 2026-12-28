@@ -9,6 +9,8 @@
 | Approval rejected | Generate a fresh plan from the original handoff. Compare ownership and dependency changes before approval. |
 | SMB entry missing | Check trusted policy deployment, native group membership, the ticket and the private bookmark ledger. |
 | Printer conflict | Verify the ownership description, endpoint and pending jobs locally. Keep the interrupted receipt for reconciliation. |
+| Screens go dark and light up again on the lock screen | Sign-in & SSH → Test the monitors, then Keep connected for the monitor that disconnects; restart. See [sign-in](sign-in-and-ssh.md#screens-that-light-up-again-on-the-lock-screen). |
+| A printer prints pages of code | Printers → Add PJL on the queue. See [printers](printers.md#a-printer-prints-pages-of-code). |
 | Windows guest unreachable | Keep the disk and container. Review claimed identity, lifecycle state, FreeRDP certificate support and network qualification. |
 
 For domain identity failures, check DNS SSSD uses to discover AD, clock
