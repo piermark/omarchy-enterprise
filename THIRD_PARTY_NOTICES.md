@@ -46,7 +46,7 @@ Andreasik (GitHub `slawomir-andreasik`), commit `30257e2162dc97f07183194e354569b
 Enterprise ([UPSTREAM.md](gpu-passthrough/UPSTREAM.md), [CHANGES.md](gpu-passthrough/CHANGES.md)). The pull request
 was submitted to the Omarchy repository, which is distributed under the MIT License below; it was closed without
 being merged. Each file keeps its copyright notice. GPU passthrough based on the work of Sławomir Andreasik
-(omacom/omarchy#3454), suggested by Dave (@EmmyBearAI) in #3.
+(omacom/omarchy#3454), suggested by Dave (@emmybearretro) in #3.
 
 MIT License
 

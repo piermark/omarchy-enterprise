@@ -1608,11 +1608,14 @@ def monitor_standby_section(center):
         row = Adw.ActionRow(title=name, subtitle=state_text)
         if info["boot_tools"]:
             if name in info["held_next_boot"]:
-                row.add_suffix(button(_("Release"), lambda n=name: _run_oe_admin(
-                    center, _("Monitors"), ["monitors", "release", n], timeout=900)))
+                release_button = button(_("Release"), lambda n=name: _run_oe_admin(
+                    center, _("Monitors"), ["monitors", "release", n], timeout=900))
+                release_button.set_valign(Gtk.Align.CENTER)
+                row.add_suffix(release_button)
             else:
                 hold_button = button(_("Keep connected"), lambda n=name: _run_oe_admin(
                     center, _("Monitors"), ["monitors", "hold", n], timeout=900))
+                hold_button.set_valign(Gtk.Align.CENTER)
                 if name in flapping:
                     hold_button.add_css_class("suggested-action")
                 row.add_suffix(hold_button)
@@ -1674,10 +1677,13 @@ def printer_pjl_section(center):
                 center, _("Printers"), ["printers", "pjl", "add", q]))
             if item["advice"] == "suggested":
                 add.add_css_class("suggested-action")
+            add.set_valign(Gtk.Align.CENTER)
             row.add_suffix(add)
         elif item["advice"] == "pjl":
-            row.add_suffix(button(_("Remove PJL"), lambda q=item["queue"]: _run_oe_admin(
-                center, _("Printers"), ["printers", "pjl", "remove", q])))
+            remove = button(_("Remove PJL"), lambda q=item["queue"]: _run_oe_admin(
+                center, _("Printers"), ["printers", "pjl", "remove", q]))
+            remove.set_valign(Gtk.Align.CENTER)
+            row.add_suffix(remove)
         rows.add(row)
     return box
 

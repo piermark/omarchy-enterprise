@@ -1,6 +1,6 @@
 # Passthrough completo della GPU (sperimentale)
 
-GPU passthrough based on the work of Sławomir Andreasik (omacom/omarchy#3454), suggested by Dave (@EmmyBearAI) in #3
+GPU passthrough based on the work of Sławomir Andreasik (omacom/omarchy#3454), suggested by Dave (@emmybearretro) in #3
 
 Gli script di [omacom/omarchy#3454](https://github.com/omacom/omarchy/pull/3454) (MIT, commit `30257e2`) danno una
 **seconda** scheda grafica alla VM Windows: Windows disegna con una GPU vera (CAD, visualizzatori grafici, video
@@ -175,4 +175,4 @@ Prevenzione: *Primary display = IGD* nel firmware e monitor sulla scheda madre.
   Copyright (c) David Heinemeier Hansson e i contributori di Omarchy; l'avviso di copyright è mantenuto in ogni file.
   La pull request è stata chiusa senza essere unita; Omarchy Enterprise prende il suo ultimo commit (`30257e2`) con
   la licenza MIT del repository Omarchy. Vedi [THIRD_PARTY_NOTICES.md](../../THIRD_PARTY_NOTICES.md).
-- Suggerito da Dave (@EmmyBearAI) nella issue #3.
+- Suggerito da Dave (@emmybearretro) nella issue #3.

@@ -39,7 +39,7 @@ components keep their own licenses; the Remote Desktop package contains hypr-rdp
 sspi forks (MIT option of MIT/Apache-2.0) and a patched aquamarine (BSD-3-Clause). Omarchy Enterprise is an
 unofficial, independent project and is not affiliated with or endorsed by Omarchy.
 
-GPU passthrough based on the work of Sławomir Andreasik (omacom/omarchy#3454), suggested by Dave (@EmmyBearAI) in
+GPU passthrough based on the work of Sławomir Andreasik (omacom/omarchy#3454), suggested by Dave (@emmybearretro) in
 #3; the scripts keep their MIT license and copyright (see THIRD_PARTY_NOTICES.md). Windows on demand was suggested by
 @jdeal1725-sys in #4.
 

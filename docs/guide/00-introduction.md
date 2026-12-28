@@ -11,7 +11,7 @@ changes with administrator authorization, a backup of every file and a check bef
   it and can shut down cleanly after a longer idle time (suggested by @jdeal1725-sys in #4).
 - **Check before installing:** the installer stops when an Omarchy update is pending or a restart is needed.
 - **GPU passthrough (experimental, off by default):** a second graphics card for the Windows VM, with a full undo.
-  GPU passthrough based on the work of Sławomir Andreasik (omacom/omarchy#3454), suggested by Dave (@EmmyBearAI)
+  GPU passthrough based on the work of Sławomir Andreasik (omacom/omarchy#3454), suggested by Dave (@emmybearretro)
   in #3.
 - **Remote Desktop fixes:** `mstsc` enters the session of the user at the workstation again (1.2.0–1.2.2 always
   opened a separate session), and *Log out* during a connection no longer leaves the physical monitor switched off.
@@ -58,7 +58,7 @@ changes with administrator authorization, a backup of every file and a check bef
 
 | Package | Version | Contents |
 | --- | --- | --- |
-| `omarchy-enterprise` (any) | 1.3.0-14 | Control Center, command-line tools, Enterprise Guard, Active Directory tools, login screen, Windows VM launcher |
+| `omarchy-enterprise` (any) | 1.3.0-15 | Control Center, command-line tools, Enterprise Guard, Active Directory tools, login screen, Windows VM launcher |
 | `omarchy-enterprise-rdp` (x86_64, optional) | 1.3.0-2 | Remote Desktop service, session agent, aquamarine update check |
 
 Both packages are signed with the project key and served by a signed pacman repository.

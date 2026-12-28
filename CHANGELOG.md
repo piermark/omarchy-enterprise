@@ -2,8 +2,8 @@
 
 ## Omarchy Enterprise 1.3.0
 
-Packages `omarchy-enterprise 1.3.0-14` and `omarchy-enterprise-rdp 1.3.0-2`, tested on Omarchy 4.6.1.
-Covered by the offline regression tests (898 for the console, 900 for Remote Desktop). Tried on the reference
+Packages `omarchy-enterprise 1.3.0-15` and `omarchy-enterprise-rdp 1.3.0-2`, tested on Omarchy 4.6.1.
+Covered by the offline regression tests (899 for the console, 900 for Remote Desktop). Tried on the reference
 workstation: the keyboard over Remote Desktop, the Windows apps on two monitors (placement, title bars, helper windows),
 the VM suspension when no app is open. GPU passthrough is experimental and has not been tried on a real PC with two
 GPUs.
@@ -24,6 +24,8 @@ GPUs.
 - A network printer with the generic PostScript driver printing pages of code (`%!PS-Adobe...`): Printers → *Add PJL*
   tells the printer the language before each job (`@PJL ENTER LANGUAGE = POSTSCRIPT`), *Remove PJL* puts the previous
   driver back. Also `omarchy-enterprise printers status|pjl add|pjl remove`.
+- The *Keep connected*, *Release*, *Add PJL* and *Remove PJL* buttons are centred in their rows (they filled the row's
+  height). README: what's new in 1.3.0, with new pictures of the Control Center (example data).
 
 ### Remote Desktop (`omarchy-enterprise-rdp 1.3.0-2`)
 
@@ -146,7 +148,7 @@ Suggested by @jdeal1725-sys in #4.
 
 ### Full GPU passthrough (experimental, #3)
 
-GPU passthrough based on the work of Sławomir Andreasik (omacom/omarchy#3454), suggested by Dave (@EmmyBearAI) in #3
+GPU passthrough based on the work of Sławomir Andreasik (omacom/omarchy#3454), suggested by Dave (@emmybearretro) in #3
 
 - Adapted to Omarchy 4.x (the pull request was written for Omarchy 3.1-3.2): kernel parameters in their own
   `omarchy-boot-cmdline` group (Limine and systemd-boot), VFIO modules in a mkinitcpio drop-in that also keeps
