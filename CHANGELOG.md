@@ -2,9 +2,19 @@
 
 ## Omarchy Enterprise 1.3.0
 
-Package `omarchy-enterprise 1.3.0-1`. The Remote Desktop package does not change (`omarchy-enterprise-rdp 1.2.3-1`).
+Packages `omarchy-enterprise 1.3.0-1` and `omarchy-enterprise-rdp 1.3.0-1`.
 The new features of 1.3.0 are covered by the offline regression tests (840 in total); they have not yet been tried on the
 reference workstation. GPU passthrough is experimental and has not been tried on a real PC with two GPUs.
+
+### Remote Desktop (`omarchy-enterprise-rdp 1.3.0-1`)
+
+- Upper and lower case: characters that the client sends as Unicode (touch keyboard, input methods, Remote Desktop
+  apps for macOS, iOS and Android) were typed inverted with Caps Lock on ("a" arrived as "A"). Shift now follows the
+  real Caps Lock state. Checked on a remote-session Hyprland with Omarchy's configuration: keys, Shift, Caps Lock,
+  lock synchronization, a Hyprland reload, Shift+Caps Lock and Unicode input type the case a Windows client expects.
+- Separate remote sessions draw on the render node of the boot display's GPU (`oe-rdp-render-node`), never on a GPU
+  given to the Windows VM or without a driver; until now always `/dev/dri/renderD128`. On a PC with one GPU nothing
+  changes.
 
 ### Windows VM on demand (#4)
 

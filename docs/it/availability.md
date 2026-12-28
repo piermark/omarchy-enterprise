@@ -7,7 +7,7 @@ offline o ambienti simulati. La versione 1.2.4 è stata provata su **Omarchy 4.6
 richiesta, controllo prima dell'installazione, passthrough GPU sperimentale) sono coperte
 solo dai test offline. Questa matrice separa ciò che è stato verificato lì da ciò che
 richiede ancora accettazione per i pacchetti 1.3.0 (`omarchy-enterprise 1.3.0-1`,
-`omarchy-enterprise-rdp 1.2.3-1`).
+`omarchy-enterprise-rdp 1.3.0-1`).
 
 | Stato | Significato |
 | --- | --- |

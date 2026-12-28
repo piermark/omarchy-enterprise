@@ -80,6 +80,20 @@ monitor**; otherwise it stops and explains which program or monitor. The boot di
 leave the host. The same buttons are in the Control Center (*GPU to the VM*, *GPU to the host*, *No driver*): each
 asks for confirmation and opens a terminal, where `sudo` asks for the password.
 
+### With Remote Desktop (`omarchy-enterprise-rdp`)
+
+Separate remote sessions (multisession mode) draw on the render node of the boot display's GPU, never on a GPU
+bound to `vfio-pci` (`omarchy-enterprise-rdp` 1.3.0 or later; 1.2.3 always used `/dev/dri/renderD128`). Check it with:
+
+```bash
+/usr/lib/oe-rdp/oe-rdp-render-node    # the render node remote sessions use
+```
+
+Keep the monitor on the GPU that stays with Omarchy (boot display). `gpu mode vm` refuses while any program,
+a remote session included, uses the GPU for Windows. Connections to the workstation session (the user at the PC) are not affected. The GPU
+variables the setup writes to `~/.config/uwsm/env*` are also read by remote sessions; this has not been tried on a
+PC with two GPUs.
+
 ## Looking Glass (optional)
 
 Looking Glass shows the Windows desktop of the passed-through GPU in an Omarchy window. It needs a monitor or a

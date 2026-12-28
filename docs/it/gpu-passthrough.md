@@ -80,6 +80,21 @@ piloti alcun monitor**; altrimenti si ferma e spiega quale programma o monitor. 
 lasciano mai l'host. Gli stessi pulsanti sono nel Centro di controllo (*GPU alla VM*, *GPU a Omarchy*, *Nessun
 driver*): ognuno chiede conferma e apre un terminale, dove `sudo` chiede la password.
 
+### Con il Desktop remoto (`omarchy-enterprise-rdp`)
+
+Le sessioni remote separate (modalità multisessione) disegnano sul nodo di rendering della GPU dello schermo di
+avvio, mai su una GPU assegnata a `vfio-pci` (`omarchy-enterprise-rdp` 1.3.0 o successivo; la 1.2.3 usava sempre
+`/dev/dri/renderD128`). Per controllarlo:
+
+```bash
+/usr/lib/oe-rdp/oe-rdp-render-node    # il nodo di rendering usato dalle sessioni remote
+```
+
+Tieni il monitor sulla GPU che resta a Omarchy (schermo di avvio). `gpu mode vm` si rifiuta
+finché un programma, comprese le sessioni remote, usa la GPU per Windows. Le connessioni alla sessione di postazione (l'utente al PC) non sono
+interessate. Anche le sessioni remote leggono le variabili GPU che la configurazione scrive in `~/.config/uwsm/env*`;
+non è stato provato su un PC con due GPU.
+
 ## Looking Glass (facoltativo)
 
 Looking Glass mostra il desktop Windows della GPU passata alla VM in una finestra di Omarchy. Serve un monitor o un

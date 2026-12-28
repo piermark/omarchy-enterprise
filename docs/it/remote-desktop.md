@@ -23,7 +23,7 @@ Active Directory ed entra con l'account di dominio, come su un PC Windows.
 ## Installazione
 
 ```sh
-sudo pacman -U omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst
+sudo pacman -U omarchy-enterprise-rdp-1.3.0-1-x86_64.pkg.tar.zst
 sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
 ```
 
@@ -33,7 +33,7 @@ sudo oe-rdp-setup --allowed-group "domain users@example.com" --sssd-gpo
 di **Configura questo PC**, `./install.sh --bootstrap … --rdp-package ARCHIVIO`, oppure:
 
 ```sh
-sudo omarchy-enterprise services-apply incoming-rdp enable --package omarchy-enterprise-rdp-1.2.3-1-x86_64.pkg.tar.zst
+sudo omarchy-enterprise services-apply incoming-rdp enable --package omarchy-enterprise-rdp-1.3.0-1-x86_64.pkg.tar.zst
 sudo omarchy-enterprise services-apply incoming-rdp disable
 ```
 
@@ -144,6 +144,8 @@ remoto**. Gli snapshot automatici di Omarchy permettono di avviare il sistema pr
 | `remote session failed to start … 224 (PAM …)` | SSSD nega il servizio `oe-rdp`: `oe-rdp-setup --sssd-gpo` oppure la GPO dei Servizi Desktop remoto |
 | `account is not the owner of the Hyprland session` | modalità postazione: entra solo l'utente collegato alla postazione |
 | `no RDP agent is running` | l'utente non ha una sessione grafica aperta o l'agente è fermo |
+| lettere maiuscole/minuscole sbagliate | il Caps Lock segue il client: fa fede la spia del PC Windows. Dalla 1.3.0 vale anche per i caratteri inviati come Unicode (tastiera touch, app per macOS, iOS e Android). Cliccare un'altra finestra e tornare su quella remota riallinea i tasti di blocco |
+| le nuove sessioni remote non partono su un PC con due GPU | `oe-rdp-render-node` mostra il nodo di rendering usato (la GPU dello schermo di avvio); `OE_RDP_RENDER_NODE` in un drop-in di `oe-rdp-session@.service` ne sceglie un altro |
 | monitor spento dopo la disconnessione | il monitor non accetta la riaccensione DDC/CI: premi il tasto; la sessione è comunque bloccata |
 | Hyprland: "you locked screen but the lockscreen app died" | la schermata di blocco di Omarchy si è chiusa con la sessione bloccata: `oe-rdp-lock-guard` la rimette entro circa 40 s (`journalctl --user -t oe-rdp-lock-guard`); a mano, da una console di testo come quell'utente: `omarchy-restart-shell` con l'Hyprland dello schermo |
 
