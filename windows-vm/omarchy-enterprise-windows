@@ -542,6 +542,11 @@ if [[ -n $APP_PATH ]]; then
   # Omarchy title bar is switched off.
   hyprctl eval 'hl.window_rule({ name = "oe-winapp-focus", match = { class = "^(oe-winapp.*|RAIL:[0-9A-Fa-f]+)$" }, no_follow_mouse = true })' >/dev/null 2>&1 || true
   hyprctl eval 'hl.window_rule({ name = "oe-winapp-frame", enabled = false })' >/dev/null 2>&1 || true
+  # Untitled RAIL windows are Windows popups (menus, tooltips, Edge link bubble and hover cards). On an Omarchy
+  # floating workspace every new window opened at the mode's size (up to 1100x734, centred, cascaded): a large black
+  # box at each mouse move over a link. Floating on their own account (o.window records it, so the floating mode
+  # leaves them alone) they keep the size and place Windows gives them. Once per Hyprland instance.
+  hyprctl eval 'if not _G.oe_winapp_popup_rule then _G.oe_winapp_popup_rule = true; if o and o.window then o.window({ class = "^RAIL:[0-9A-Fa-f]+$", title = "^$" }, { name = "oe-winapp-popup", float = true }) else hl.window_rule({ name = "oe-winapp-popup", match = { class = "^RAIL:[0-9A-Fa-f]+$", title = "^$" }, float = true }) end end' >/dev/null 2>&1 || true
   # RemoteApp: only the program's windows, as Omarchy windows (one class per app for the dock and rules)
   RDP_ARGS=("/u:$WIN_USER" "/p:$WIN_PASS" "/v:$HOST:$PORT" /sound /clipboard "/drive:oelaunch,$QUEUE" "/drive:home,$HOME"
     "/app:program:$CONHOST,cmd:$HEADLESS_PS $AGENT_SCRIPT,name:Windows apps")

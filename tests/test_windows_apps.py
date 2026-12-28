@@ -786,6 +786,13 @@ sleep 0.2; kill $GEOMETRY_PID 2>/dev/null; pkill -P $GEOMETRY_PID 2>/dev/null; t
                             self.win("", 0, 410, 173, 1100, 734) | {"class": "RAIL:000302A6", "initialClass": "RAIL:000302A6"}])
         self.assertEqual(self.geometry(d), [["100", "50", "800", "600"]])
 
+    def test_untitled_popups_float_on_their_own_account(self):
+        # Omarchy floating workspaces opened every new window at up to 1100x734: Edge link bubbles became large black
+        # boxes. Proved on a test Hyprland with the Omarchy config: an untitled RAIL window keeps its own size.
+        launcher = self.LAUNCHER.read_text()
+        self.assertIn('o.window({ class = "^RAIL:[0-9A-Fa-f]+$", title = "^$" }, { name = "oe-winapp-popup", float = true })', launcher)
+        self.assertIn("if not _G.oe_winapp_popup_rule then _G.oe_winapp_popup_rule = true;", launcher)
+
     def test_one_monitor(self):
         d = self.tools_dir([" 0: +*eDP-1 1920/344x1200/215+0+0  eDP-1"], [self.mon(0, "eDP-1", 0, 0, 1920, 1200)],
                            [self.win("Notepad", 0, 100, 50, 800, 600)])
