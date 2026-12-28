@@ -2,8 +2,8 @@
 
 ## Omarchy Enterprise 1.3.0
 
-Packages `omarchy-enterprise 1.3.0-7` and `omarchy-enterprise-rdp 1.3.0-2`, tested on Omarchy 4.6.1.
-Covered by the offline regression tests (892 for the console, 900 for Remote Desktop). Tried on the reference
+Packages `omarchy-enterprise 1.3.0-8` and `omarchy-enterprise-rdp 1.3.0-2`, tested on Omarchy 4.6.1.
+Covered by the offline regression tests (894 for the console, 900 for Remote Desktop). Tried on the reference
 workstation: the keyboard over Remote Desktop, the Windows apps on two monitors (placement, title bars, helper windows),
 the VM suspension when no app is open. GPU passthrough is experimental and has not been tried on a real PC with two
 GPUs.
@@ -44,6 +44,10 @@ GPUs.
 - With two monitors the apps of the Windows VM opened transparent (Notepad) or white (Edge): FreeRDP gave Windows only
   the monitor under the mouse, and Windows does not draw app windows outside its desktop. The launcher now gives
   Windows every monitor (`/multimon`, the monitor at X 0,0 as Windows' primary).
+- Large black boxes over Edge (and other apps) while moving the mouse over a page: the transparent popups Windows opens
+  (hover cards, link and status bubbles, menus) were placed by Hyprland as large cascaded floating windows, and that
+  size was sent back to Windows. Popups (no title bar and no sizing border, or tool windows) now keep the size and
+  place Windows gives them, in Windows and in Omarchy.
 - The window rectangles sent to Windows are X11 coordinates: XWayland lays the monitors out in Hyprland's monitor
   order, not at Hyprland's positions, so with the second monitor on the left Windows got positions one monitor
   away and a floating window kept sliding off screen.

@@ -287,13 +287,17 @@ sync_geometry() {
       # force_zero_scaling: monitors of different resolutions and scales side by side)
       mmap=$(jq -c --argjson x "$xmon" --argjson ox "$ox" --argjson oy "$oy" --argjson zs "${ZERO_SCALING:-1}" \
         'map((if $zs == 1 then (.scale // 1) else 1 end) as $p | {key: (.id | tostring), value: {hx: .x, hy: .y, p: $p,
-           xx: ($x[.name].x // (((.x - $ox) * $p) | floor)), xy: ($x[.name].y // (((.y - $oy) * $p) | floor))}}) | from_entries' <<<"$mon") || continue
+           xx: ($x[.name].x // (((.x - $ox) * $p) | floor)), xy: ($x[.name].y // (((.y - $oy) * $p) | floor)), xw: .width, xh: .height}}) | from_entries' <<<"$mon") || continue
       # Only windows on a workspace shown now: during a workspace switch the others are off screen, and Windows
       # moved them there too
       ws=$(jq -c '[.[] | .activeWorkspace.id, .specialWorkspace.id]' <<<"$mon")
-      cur=$(hyprctl clients -j 2>/dev/null | jq -r --argjson m "$mmap" --argjson ws "$ws" '.[]
+      # Popups (menus, tooltips, Edge's hover popups: fixed.txt "popup") keep the size Windows gives them: never sent back
+      pops=$(sed -nE 's/^0*([0-9A-Fa-f]+)\t[0-9]+\t[0-9]+\tpopup\t.*/\1/p' "$QUEUE/fixed.txt" 2>/dev/null | tr 'a-f' 'A-F' | jq -Rn '[inputs]')
+      [[ -n $pops ]] || pops='[]'
+      cur=$(hyprctl clients -j 2>/dev/null | jq -r --argjson m "$mmap" --argjson ws "$ws" --argjson pops "$pops" '.[]
         | select(((.class | startswith("oe-winapp")) or (.initialClass | test("^RAIL:[0-9A-Fa-f]+$"))) and .mapped and (.hidden | not))
         | select(.workspace.id as $w | any($ws[]; . == $w)) | select(.workspace.name != "special:oe-winapp-hidden")
+        | select((.initialClass | test("^RAIL:")) as $r | ($r and ((.initialClass[5:] | ascii_upcase | sub("^0+"; "")) as $i | any($pops[]; . == $i))) | not)
         | $m[.monitor | tostring] as $o | select($o != null)
         | "\(($o.xx + (.at[0] - $o.hx) * $o.p) | floor)\t\(($o.xy + (.at[1] - $o.hy) * $o.p) | floor)\t\((.size[0] * $o.p) | floor)\t\((.size[1] * $o.p) | floor)\t\((.initialClass | capture("^RAIL:(?<h>[0-9A-Fa-f]+)$") | .h) // "")\t\(.title | gsub("[\t\r\n]"; " "))"') || continue
       # Helper windows of the RemoteApp session (rdpinit, ShellAppRuntime) are 0x0 in Windows but became an empty
@@ -308,11 +312,21 @@ sync_geometry() {
       #            rest grey. Tiled again (Super+T) it floats back.
       #   min    - Omarchy's tile was smaller than the app's minimum size (the app was cut): floated at that size, once
       #   hidden - helper windows of Windows (input, shell, rdpinit) or of no size: hidden workspace (they must stay open)
+      #   popup  - menus, tooltips, Edge's hover popups (with Windows' position): floating exactly where and as large as
+      #            Windows has them; Hyprland's own placement (a large cascaded floating window) made them large black boxes
       if [[ -s $QUEUE/fixed.txt ]]; then
         listed=" "
         while read -r a w h fl kind hid; do
           [[ $a =~ ^0x[0-9a-f]+$ && $w =~ ^[0-9]+$ && $h =~ ^[0-9]+$ ]] || continue
           listed+="$a "
+          if [[ $kind == popup ]]; then
+            # w h = Windows' size in Hyprland units, hid = "x,y" Hyprland position of Windows' rectangle
+            [[ $hid =~ ^-?[0-9]+,-?[0-9]+$ ]] || continue
+            [[ ${sized[$a]:-} == "popup $w $h $hid" ]] && continue
+            sized[$a]="popup $w $h $hid"
+            hyprctl eval "hl.dispatch(hl.dsp.window.float({ action = \"on\", window = \"address:$a\" })) hl.dispatch(hl.dsp.window.resize({ x = $w, y = $h, relative = false, window = \"address:$a\" })) hl.dispatch(hl.dsp.window.move({ x = ${hid%,*}, y = ${hid#*,}, relative = false, window = \"address:$a\" }))" >/dev/null 2>&1
+            continue
+          fi
           if [[ $kind == hidden ]]; then
             [[ $hid == true ]] || hyprctl eval "hl.dispatch(hl.dsp.window.move({ workspace = \"special:oe-winapp-hidden\", follow = false, window = \"address:$a\" }))" >/dev/null 2>&1
             continue
@@ -321,12 +335,20 @@ sync_geometry() {
           sized[$a]="$w $h"
           hyprctl eval "hl.dispatch(hl.dsp.window.float({ action = \"on\", window = \"address:$a\" })) hl.dispatch(hl.dsp.window.resize({ x = $w, y = $h, relative = false, window = \"address:$a\" })) hl.dispatch(hl.dsp.window.center({ window = \"address:$a\" }))" >/dev/null 2>&1
         done < <(hyprctl clients -j 2>/dev/null | jq -r --rawfile f "$QUEUE/fixed.txt" --argjson m "$mmap" '
-          ($f | split("\n") | map(select(test("^[0-9A-Fa-f]+\t[0-9]+\t[0-9]+(\t(fixed|min|hidden))?$")) | split("\t")
-            | {key: (.[0] | ascii_upcase | sub("^0+"; "")), value: [(.[1] | tonumber), (.[2] | tonumber), (.[3] // "fixed")]}) | from_entries) as $fx
+          ($f | split("\n") | map(select(test("^[0-9A-Fa-f]+\t[0-9]+\t[0-9]+(\t(fixed|min|hidden|popup\t-?[0-9]+\t-?[0-9]+))?$")) | split("\t")
+            | {key: (.[0] | ascii_upcase | sub("^0+"; "")), value: [(.[1] | tonumber), (.[2] | tonumber), (.[3] // "fixed"),
+               ((.[4] // "0") | tonumber), ((.[5] // "0") | tonumber)]}) | from_entries) as $fx
           | .[] | select(.mapped and (.initialClass | test("^RAIL:[0-9A-Fa-f]+$")))
           | $fx[.initialClass[5:] | ascii_upcase | sub("^0+"; "")] as $s | select($s != null)
-          | ($m[.monitor | tostring].p // 1) as $p
-          | "\(.address) \(($s[0] / $p) | floor) \(($s[1] / $p) | floor) \(.floating) \($s[2]) \(.workspace.name == "special:oe-winapp-hidden")"' 2>/dev/null)
+          | if $s[2] == "popup" then
+              # the monitor whose X rectangle holds the top-left corner of the popup: its Hyprland position and scale
+              ([$m[] | select($s[3] >= .xx and $s[3] < .xx + .xw and $s[4] >= .xy and $s[4] < .xy + .xh)] | first) as $o
+              | select($o != null)
+              | "\(.address) \(($s[0] / $o.p) | floor) \(($s[1] / $o.p) | floor) \(.floating) popup \((($o.hx + ($s[3] - $o.xx) / $o.p) | floor)),\((($o.hy + ($s[4] - $o.xy) / $o.p) | floor))"
+            else
+              ($m[.monitor | tostring].p // 1) as $p
+              | "\(.address) \(($s[0] / $p) | floor) \(($s[1] / $p) | floor) \(.floating) \($s[2]) \(.workspace.name == "special:oe-winapp-hidden")"
+            end' 2>/dev/null)
         # a window no longer listed (a later tile fitted) is floated again if it is once more too small
         for k in "${!sized[@]}"; do [[ $listed == *" $k "* ]] || unset "sized[$k]"; done
       fi

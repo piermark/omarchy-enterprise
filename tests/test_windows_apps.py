@@ -694,6 +694,42 @@ cat {q}/geometry.txt
         self.assertEqual(lines, [["100", "50", "800", "600", "0003A1B2", "Notepad"], ["900", "50", "400", "300", "0003A1C4", ""],
                                  ["10", "10", "200", "100", "", "Old"]])
 
+    def test_popups_keep_the_size_and_place_windows_gives_them(self):
+        # Edge's hover popups were placed and sized by Hyprland (a large cascaded floating window), sent back to Windows
+        # and made that large: big black boxes. A popup (fixed.txt "popup", Windows' rectangle) is never sent back and
+        # is put where Windows has it. Omarchy: HDMI-A-3 left (0), DP-2 right (1920); XWayland: DP-2 at 0, HDMI-A-3 at 1920
+        d = self.tools_dir(
+            [" 0: +*DP-2 1920/527x1080/296+0+0  DP-2", " 1: +HDMI-A-3 1920/527x1080/296+1920+0  HDMI-A-3"],
+            [self.mon(0, "DP-2", 1920), self.mon(1, "HDMI-A-3", 0)],
+            [self.win("Edge", 0, 1930, 38, 1896, 1030) | {"initialClass": "RAIL:000101DA", "address": "0xa1"},
+             self.win("", 0, 2402, 245, 1100, 734) | {"class": "RAIL:00030326", "initialClass": "RAIL:00030326",
+                                                      "address": "0xb2", "floating": True}])
+        (d / "hyprctl").write_text(f"""#!/bin/bash
+case "$1 $2" in
+  "monitors -j") cat {d}/monitors.json ;;
+  "clients -j") cat {d}/clients.json ;;
+  *) printf '%s\\n' "$*" >> {d}/calls ;;
+esac
+""")
+        q = d / "queue"
+        q.mkdir()
+        (q / "fixed.txt").write_text("00030326\t322\t158\tpopup\t2100\t300\n")
+        script = self.functions("x_monitors", "sync_geometry") + f"""
+QUEUE={q}; ZERO_SCALING=1
+sync_geometry
+for i in $(seq 1 40); do [[ -s {q}/geometry.txt && -s {d}/calls ]] && break; sleep 0.1; done
+sleep 0.2; kill $GEOMETRY_PID 2>/dev/null; pkill -P $GEOMETRY_PID 2>/dev/null; true
+"""
+        r = self.run_bash(d, script)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        lines = [line.split("\t")[4] for line in (q / "geometry.txt").read_text().splitlines()]
+        self.assertEqual(lines, ["000101DA"])
+        calls = (d / "calls").read_text()
+        # X 2100,300 is on HDMI-A-3 (X 1920..3840), which Hyprland has at 0: Hyprland 180,300
+        self.assertIn("x = 322, y = 158", calls)
+        self.assertIn('x = 180, y = 300, relative = false, window = "address:0xb2"', calls)
+        self.assertNotIn("0xa1", calls)
+
     def test_one_monitor(self):
         d = self.tools_dir([" 0: +*eDP-1 1920/344x1200/215+0+0  eDP-1"], [self.mon(0, "eDP-1", 0, 0, 1920, 1200)],
                            [self.win("Notepad", 0, 100, 50, 800, 600)])
