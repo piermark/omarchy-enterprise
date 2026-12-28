@@ -579,7 +579,9 @@ class RemoteAppMonitorTests(unittest.TestCase):
         launcher = (ROOT / "windows-vm" / "omarchy-enterprise-windows").read_text()
         self.assertIn('"$QUEUE"/fixed.txt', launcher)
         self.assertIn('hl.dsp.window.resize({ x = $w, y = $h, relative = false', launcher)
-        self.assertIn('[[ ${sized[$a]:-} == "$w $h" && $fl == true ]] && continue', launcher)
+        self.assertIn('[[ ${sized[$a]:-} == "$w $h" && ( $fl == true || $kind == min ) ]] && continue', launcher)
+        self.assertIn('[[ $kind == hidden ]]', launcher)
+        self.assertIn('select(.workspace.name != "special:oe-winapp-hidden")', launcher)
         # the first window of a new app is not tiled when it cannot be resized
         settle = launcher[launcher.index("settle_new_window() {"):]
         self.assertLess(settle.index('fixed.txt" && exit 0'), settle.index('action = \\"off\\"'))

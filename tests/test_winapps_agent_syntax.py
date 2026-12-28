@@ -111,6 +111,15 @@ class AgentSyntaxTests(unittest.TestCase):
         self.assertIn('[IO.File]::WriteAllText("$q\\fixed.txt"', agent)
         # moved only (SWP_NOSIZE) when Omarchy's rectangle comes back
         self.assertIn("$sf=0x14;if($fseen.TryGetValue($h,[ref]$v) -and $v){$sf=0x15}", agent)
+        # minimum size: asked to float, never placed smaller than the app accepts
+        self.assertIn("SendMinMax(h, 0x24, IntPtr.Zero, ref m, 2, 200, out r)", agent)
+        self.assertIn('$minw[[long]$h]="$fw`t$fh"', agent)
+        self.assertIn("$fw+$b[0]+$b[2],$fh+$b[1]+$b[3],$sf)", agent)
+        # helper windows of Windows are listed to be hidden
+        for name in ("'textinputhost'", "'shellappruntime'", "'rdpinit'"):
+            self.assertIn(name, agent)
+        self.assertIn('"\\t0\\t0\\thidden"', agent)
+        self.assertLess(agent.index(" if($z){G;O"), agent.index('[IO.File]::WriteAllText("$q\\fixed.txt"'))
 
     def test_local_state_edit(self):
         # the same two rules as the agent (.NET and Python regular expressions agree here)
@@ -163,7 +172,7 @@ class AgentSyntaxTests(unittest.TestCase):
         self.assertIn('$f=$l -split "`t",6', g)
         self.assertIn("if([OE.W5]::Shown($c)){$t=[OE.W5]::Text($c);if($t -eq $k -or", g)
         self.assertIn("if(-not $k -or $cnt[$k] -ne 1){continue}", g)   # by title only when unique and not empty
-        self.assertIn("[int]$f[2]+$b[0]+$b[2],[int]$f[3]+$b[1]+$b[3]", g)   # the visible frame fills the Omarchy window
+        self.assertIn("$fw+$b[0]+$b[2],$fh+$b[1]+$b[3]", g)   # the visible frame fills the Omarchy window
         self.assertNotIn("L \"placed a window at $tg (border $($b -join ','); Windows now $($r.L),$($r.T) $($r.R-$r.L)x$($r.B-$r.T)) $k", g)
 
     @unittest.skipUnless(shutil.which("pwsh"), "PowerShell is not installed")

@@ -2,7 +2,7 @@
 
 ## Omarchy Enterprise 1.3.0
 
-Packages `omarchy-enterprise 1.3.0-4` and `omarchy-enterprise-rdp 1.3.0-1`.
+Packages `omarchy-enterprise 1.3.0-5` and `omarchy-enterprise-rdp 1.3.0-1`.
 The new features of 1.3.0 are covered by the offline regression tests (872 in total); they have not yet been tried on the
 reference workstation. GPU passthrough is experimental and has not been tried on a real PC with two GPUs.
 
@@ -49,6 +49,9 @@ reference workstation. GPU passthrough is experimental and has not been tried on
   now fills the Omarchy window exactly (it was a few pixels narrower).
 - Windows that cannot be resized in Windows (dialogs such as PuTTY's configuration) float in Omarchy at their own size,
   centred, as fixed-size dialogs of Linux apps do: tiled they were larger, with the app in a corner and the rest grey.
+- A Windows app tiled smaller than its minimum size (it looked cut) floats at that minimum; helper windows of Windows
+  (TextInputHost, ShellAppRuntime, start menu, search, rdpinit, windows of no size) go to a hidden workspace instead of
+  becoming empty tiles or a grey layer.
 - GPU for the Windows VM in one button: **Use the GPU in the VM** (Control Center, Windows VM; `omarchy-enterprise
   gpu use-in-vm`) installs Looking Glass if missing, shuts the VM down, gives the set-up GPU to the VM, adds a compose
   file of its own (GPU and its audio, Looking Glass shared memory, SPICE) and makes the container again without

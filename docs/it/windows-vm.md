@@ -109,7 +109,9 @@ tengono. `APP_TITLE_BARS=windows` in `windows-vm.conf` o in `~/.config/omarchy-e
 barre di Windows (per le finestre aperte dopo la connessione successiva).
 Le finestre che in Windows non si possono ridimensionare (dialoghi come la configurazione di PuTTY) restano
 flottanti alla loro misura, centrate, come i dialoghi a misura fissa delle app Linux; le finestre ridimensionabili si
-affiancano.
+affiancano. Un'app affiancata in uno spazio più piccolo della sua misura minima in Windows (sembrava tagliata) diventa
+flottante a quella misura. Le finestre di servizio di Windows (input, shell, menu Start) vanno in uno spazio di lavoro
+nascosto invece di diventare riquadri vuoti.
 I menu di Windows 11 (per esempio *File* nel Blocco note) sono traslucidi e in RemoteApp apparivano come un rettangolo
 grigio vuoto: a ogni connessione il PowerShell nascosto disattiva gli *Effetti di trasparenza* dell'account Windows
 (Impostazioni → Personalizzazione → Colori; `EnableTransparency=0` nel suo registro), se sono attivi. Anche il desktop

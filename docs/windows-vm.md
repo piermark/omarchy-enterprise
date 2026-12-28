@@ -106,7 +106,9 @@ Programs that draw their own title bar (Edge, Chrome, Office, the new Notepad) k
 `windows-vm.conf` or in `~/.config/omarchy-enterprise-windows.conf` keeps Windows' title bars (for windows opened
 after the next connection).
 Windows that cannot be resized in Windows (dialogs such as PuTTY's configuration) float at their own size,
-centred, as fixed-size dialogs of Linux apps do; resizable windows tile.
+centred, as fixed-size dialogs of Linux apps do; resizable windows tile. An app tiled smaller than its minimum size in
+Windows (it looked cut) floats at that minimum instead. Helper windows of Windows (input, shell, start menu) go to a
+hidden workspace instead of becoming empty tiles.
 Windows 11 menus (for example *File* in Notepad) are translucent, and RemoteApp showed them as an empty grey rectangle:
 at each connection the hidden PowerShell turns off the *Transparency effects* of the Windows account (Settings →
 Personalization → Colors; `EnableTransparency=0` in its registry), if they are on. The full Windows desktop of the same
