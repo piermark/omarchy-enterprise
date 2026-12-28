@@ -268,7 +268,7 @@ agent_gone() {
 sync_geometry() {
   (
     exec 9>&-
-    declare -A sized=()
+    declare -A sized=() still=()
     prev= prev_mon= xmon='{}' theme_seen=$(stat -c %Y "$HOME/.local/state/omarchy/current/theme/colors.toml" 2>/dev/null)
     while sleep 0.5; do
       # Theme changed in Omarchy: the starter applies the new one to the open apps
@@ -306,6 +306,30 @@ sync_geometry() {
           and (.workspace.name != "special:oe-winapp-hidden")) | .address'); do
         [[ $a =~ ^0x[0-9a-f]+$ ]] && hyprctl eval "hl.dispatch(hl.dsp.window.move({ workspace = \"special:oe-winapp-hidden\", follow = false, window = \"address:$a\" }))" >/dev/null 2>&1
       done
+      # A floating app window that goes past the edge of its monitor (Edge opened floating, larger than the space left)
+      # was cut: the part outside is drawn by Windows on the other monitor, or nowhere. Once it has stopped moving
+      # (never while it is dragged) it is made to fit inside the monitor, as large as it can be.
+      # (windows in fixed.txt are left out: popups, fixed-size dialogs and apps at their minimum size have their own rules)
+      keep=$(sed -nE 's/^0*([0-9A-Fa-f]+)\t.*/\1/p' "$QUEUE/fixed.txt" 2>/dev/null | tr 'a-f' 'A-F' | jq -Rn '[inputs]')
+      [[ -n $keep ]] || keep='[]'
+      while read -r a nw nh nx ny key; do
+        [[ $a =~ ^0x[0-9a-f]+$ && $nw =~ ^[0-9]+$ && $nh =~ ^[0-9]+$ && $nx =~ ^-?[0-9]+$ && $ny =~ ^-?[0-9]+$ ]] || continue
+        if [[ ${still[$a]:-} != "$key" ]]; then still[$a]=$key; continue; fi
+        unset 'still[$a]'
+        hyprctl eval "hl.dispatch(hl.dsp.window.resize({ x = $nw, y = $nh, relative = false, window = \"address:$a\" })) hl.dispatch(hl.dsp.window.move({ x = $nx, y = $ny, relative = false, window = \"address:$a\" }))" >/dev/null 2>&1
+      done < <(hyprctl clients -j 2>/dev/null | jq -r --argjson mon "$mon" --argjson pops "$keep" '
+        ($mon | map({key: (.id | tostring), value: .}) | from_entries) as $mm
+        | .[] | select(((.class | startswith("oe-winapp")) or (.initialClass | test("^RAIL:[0-9A-Fa-f]+$"))) and .mapped and (.hidden | not) and .floating)
+        | select((.workspace.name // "" | startswith("special:")) | not)
+        | select((.initialClass | test("^RAIL:")) as $r | ($r and ((.initialClass[5:] | ascii_upcase | sub("^0+"; "")) as $i | any($pops[]; . == $i))) | not)
+        | $mm[.monitor | tostring] as $o | select($o != null)
+        | ($o.reserved // [0, 0, 0, 0]) as $r | ($o.scale // 1) as $sc
+        | {x: ($o.x + $r[0]), y: ($o.y + $r[1]), w: ((($o.width / $sc) | floor) - $r[0] - $r[2]), h: ((($o.height / $sc) | floor) - $r[1] - $r[3])} as $A
+        | select($A.w > 100 and $A.h > 100)
+        | select(.at[0] < $A.x or .at[1] < $A.y or .at[0] + .size[0] > $A.x + $A.w or .at[1] + .size[1] > $A.y + $A.h)
+        | ([.size[0], $A.w] | min) as $nw | ([.size[1], $A.h] | min) as $nh
+        | ([[.at[0], $A.x] | max, $A.x + $A.w - $nw] | min) as $nx | ([[.at[1], $A.y] | max, $A.y + $A.h - $nh] | min) as $ny
+        | "\(.address) \($nw) \($nh) \($nx) \($ny) \(.at[0]),\(.at[1]),\(.size[0]),\(.size[1])"')
       # fixed.txt from the starter in the VM: window id, visible width and height, and what to do:
       #   fixed  - cannot be resized in Windows (dialogs such as PuTTY's configuration): floating at its own size,
       #            centred, as fixed-size dialogs of Linux apps; tiled it was larger, with the app in a corner and the

@@ -748,6 +748,36 @@ sleep 0.2; kill $GEOMETRY_PID 2>/dev/null; pkill -P $GEOMETRY_PID 2>/dev/null; t
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertEqual((d / "calls").exists(), again, where)
 
+    def test_floating_window_past_its_monitor_is_made_to_fit_once_it_stops(self):
+        # Edge floating at 2366,209 1906x1020 on DP-2 (Hyprland 1920..3840, bar 26 px on top) went 432 px past the right
+        # edge: cut. Once still, it fits inside the monitor; a window being dragged (moving) is left alone.
+        d = self.tools_dir(
+            [" 0: +*DP-2 1920/527x1080/296+0+0  DP-2", " 1: +HDMI-A-3 1920/527x1080/296+1920+0  HDMI-A-3"],
+            [self.mon(0, "DP-2", 1920) | {"reserved": [0, 26, 0, 0]}, self.mon(1, "HDMI-A-3", 0)],
+            [self.win("Edge", 0, 2366, 209, 1906, 1020) | {"address": "0xc1", "floating": True},
+             self.win("Notepad", 1, 100, 100, 800, 600) | {"address": "0xc2", "floating": True}])
+        (d / "hyprctl").write_text(f"""#!/bin/bash
+case "$1 $2" in
+  "monitors -j") cat {d}/monitors.json ;;
+  "clients -j") cat {d}/clients.json ;;
+  *) printf '%s\\n' "$*" >> {d}/calls ;;
+esac
+""")
+        q = d / "queue"
+        q.mkdir()
+        script = self.functions("x_monitors", "sync_geometry") + f"""
+QUEUE={q}; ZERO_SCALING=1
+sync_geometry
+for i in $(seq 1 40); do [[ -s {d}/calls ]] && break; sleep 0.1; done
+sleep 0.2; kill $GEOMETRY_PID 2>/dev/null; pkill -P $GEOMETRY_PID 2>/dev/null; true
+"""
+        r = self.run_bash(d, script)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        calls = (d / "calls").read_text()
+        self.assertIn('x = 1906, y = 1020, relative = false, window = "address:0xc1"', calls)
+        self.assertIn('x = 1934, y = 60, relative = false, window = "address:0xc1"', calls)
+        self.assertNotIn("0xc2", calls)
+
     def test_one_monitor(self):
         d = self.tools_dir([" 0: +*eDP-1 1920/344x1200/215+0+0  eDP-1"], [self.mon(0, "eDP-1", 0, 0, 1920, 1200)],
                            [self.win("Notepad", 0, 100, 50, 800, 600)])
